@@ -91,7 +91,7 @@ const KillSwitchRow: React.FC<{ styles: any }> = ({ styles }) => {
             : 'Stops the reply being written, running tools, and background AI work (study, quizzes, learning paths) now. Holds new AI work until you release it, and clears every yes given to a chat for a tool.'}
         </Text>
       </View>
-      <TouchableOpacity testID="tool-kill-switch" accessibilityRole="button"
+      <TouchableOpacity testID="tool-kill-switch" accessibilityRole="button" accessibilityLabel={engaged ? 'Release stopped tools' : 'Stop all tools'}
         onPress={engaged ? release : engage} style={styles.killButton}>
         <Text style={styles.killButtonText}>{engaged ? 'Release' : 'Stop all'}</Text>
       </TouchableOpacity>
@@ -175,7 +175,7 @@ const IndividualToolDisclosure: React.FC<{
   onToggleTool: (id: string) => void;
 }> = ({ safeMode, open, tools, enabled, keyState, styles, colors, onToggleOpen, onToggleTool }) => (
   <>
-    {!safeMode && <TouchableOpacity onPress={onToggleOpen} style={styles.individualTools} accessibilityRole="button" testID="tools-individual-toggle">
+    {!safeMode && <TouchableOpacity onPress={onToggleOpen} style={styles.individualTools} accessibilityRole="button" accessibilityLabel={open ? 'Hide individual capabilities' : 'Show individual capabilities'} accessibilityState={{ expanded: open }} testID="tools-individual-toggle">
       <Text style={styles.scopeReset}>{open ? 'Hide individual capabilities' : 'Show individual capabilities'}</Text>
       <Text style={styles.toolDescription}>Open this for a specific capability or finer control. Unrelated tools stay out of each model request.</Text>
     </TouchableOpacity>}
@@ -275,6 +275,7 @@ export const ToolsScreen: React.FC = () => {
   const allGroupTools = visibleGroups.flatMap(g => g.tools);
   const readyGroupTools = allGroupTools.filter(id => isToolKeyReady(id, keyState));
   const blockedGroupKeys = blockedToolKeyRequirements(allGroupTools, keyState);
+  const resetToolsLabel = `Use ${conv?.agentId && agentName ? String(agentName).concat("'s") : 'the default'} tools again`;
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -288,7 +289,7 @@ export const ToolsScreen: React.FC = () => {
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
         )}
-        {!inWideFrame && <Text style={styles.headerTitle}>{conv ? 'Tools for this chat' : 'Default tools'}</Text>}
+        {!inWideFrame && <Text style={styles.headerTitle} accessibilityRole="header">{conv ? 'Tools for this chat' : 'Default tools'}</Text>}
         <View style={styles.headerFill} />
         <ConnectButton />
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Agent activity" onPress={() => navigation.navigate('AgentActivity')}
@@ -307,8 +308,8 @@ export const ToolsScreen: React.FC = () => {
                 : `Using ${source === 'agent' ? String(agentName ?? 'the agent').concat('\'s default tools') : 'the default tools'}. Changing one here changes this chat only.`}
           </Text>
           {source === 'chat' && (
-            <TouchableOpacity style={styles.linkHint} onPress={() => resetChatTools(conv!.id)} testID="tools-reset" accessibilityRole="button">
-              <Text style={styles.scopeReset}>Use {conv?.agentId && agentName ? `${agentName}'s` : 'the default'} tools again</Text>
+            <TouchableOpacity style={styles.linkHint} onPress={() => resetChatTools(conv!.id)} testID="tools-reset" accessibilityRole="button" accessibilityLabel={resetToolsLabel}>
+              <Text style={styles.scopeReset}>{resetToolsLabel}</Text>
             </TouchableOpacity>
           )}
         </View>

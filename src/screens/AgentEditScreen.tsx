@@ -414,7 +414,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   kindCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: SPACING.md, minHeight: SIZES.touchTarget },
   kindCardOn: { borderColor: colors.primary, backgroundColor: colors.surface },
   kindName: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
-  kindHint: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
+  kindHint: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: SPACING.xxs },
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -460,7 +460,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   contentContainer: {
     padding: SPACING.lg,
-    paddingBottom: 100,
+    paddingBottom: SPACING.xxl * 3 + SPACING.xs,
   },
   label: {
     ...TYPOGRAPHY.label,

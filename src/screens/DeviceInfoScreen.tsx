@@ -14,6 +14,7 @@ import { ElsewhereFeaturesCard } from '../components/ElsewhereFeaturesCard';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useAppStore } from '../stores';
 import { hardwareService } from '../services';
 import { ConnectButton } from '../connect/ConnectButton';
@@ -31,11 +32,12 @@ export const DeviceInfoScreen: React.FC = () => {
   // The LIMIT (available + footprint) is what iOS actually caps this app at — the real
   // reason a model can be refused on a high-RAM device. Total RAM alone is misleading.
   const [proc, setProc] = useState<{ availableMB: number; footprintMB: number; limitMB: number } | null>(null);
+  const [procFailed, setProcFailed] = useState(false);
   useEffect(() => {
     let alive = true;
     hardwareService.getProcessMemory()
-      .then((p) => { if (alive) setProc(p); })
-      .catch(() => {});
+      .then((p) => { if (alive) { setProc(p); setProcFailed(false); } })
+      .catch(() => { if (alive) setProcFailed(true); });
     return () => { alive = false; };
   }, []);
   const gb = (mb: number) => `${(mb / 1024).toFixed(1)} GB`;
@@ -43,7 +45,7 @@ export const DeviceInfoScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back"
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" testID="device-info-back"
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -72,15 +74,15 @@ export const DeviceInfoScreen: React.FC = () => {
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Available Now</Text>
-            <Text style={styles.infoValue}>{proc ? gb(proc.availableMB) : '…'}</Text>
+            <Text style={styles.infoValue}>{proc ? gb(proc.availableMB) : procFailed ? 'Unavailable' : '…'}</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>App Footprint</Text>
-            <Text style={styles.infoValue}>{proc ? gb(proc.footprintMB) : '…'}</Text>
+            <Text style={styles.infoValue}>{proc ? gb(proc.footprintMB) : procFailed ? 'Unavailable' : '…'}</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Process Limit</Text>
-            <Text style={styles.infoValue}>{proc ? gb(proc.limitMB) : '…'}</Text>
+            <Text style={styles.infoValue}>{proc ? gb(proc.limitMB) : procFailed ? 'Unavailable' : '…'}</Text>
           </View>
           <View style={[styles.infoRow, styles.lastRow]}>
             <Text style={styles.infoLabel}>Device Tier</Text>
@@ -148,7 +150,10 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     gap: SPACING.md,
   },
   backButton: {
-    padding: SPACING.xs,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   title: {
     ...TYPOGRAPHY.h2,

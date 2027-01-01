@@ -195,15 +195,15 @@ export const SettingsScreen: React.FC = () => {
         {__DEV__ && (
           <AnimatedEntry index={11} staggerMs={40} trigger={focusTrigger}>
             <View style={styles.devButtonGroup}>
-              <TouchableOpacity style={styles.devButton} onPress={handleResetOnboarding}>
+              <TouchableOpacity style={styles.devButton} onPress={handleResetOnboarding} accessibilityRole="button" accessibilityLabel="Reset onboarding" testID="settings-dev-reset-onboarding">
                 <Icon name="rotate-ccw" size={14} color={colors.textMuted} />
                 <Text style={styles.devButtonText}>Reset Onboarding</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.devButton} onPress={resetChecklist}>
+              <TouchableOpacity style={styles.devButton} onPress={resetChecklist} accessibilityRole="button" accessibilityLabel="Reset onboarding checklist" testID="settings-dev-reset-checklist">
                 <Icon name="list" size={14} color={colors.textMuted} />
                 <Text style={styles.devButtonText}>Reset Onboarding Checklist</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.devButton} onPress={() => setShowDebugLogs(true)}>
+              <TouchableOpacity style={styles.devButton} onPress={() => setShowDebugLogs(true)} accessibilityRole="button" accessibilityLabel="Open debug logs" testID="settings-dev-debug-logs">
                 <Icon name="terminal" size={14} color={colors.textMuted} />
                 <Text style={styles.devButtonText}>Debug Logs</Text>
               </TouchableOpacity>
@@ -255,12 +255,12 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, fontWeight: '400' as const, color: colors.text },
-  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
+  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: SPACING.xxs },
   devButton: {
     flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const,
     gap: SPACING.sm, paddingVertical: SPACING.md, marginTop: SPACING.lg, minHeight: 48,
     borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' as const, borderRadius: 6,
   },
-  devButtonGroup: { gap: 12 },
+  devButtonGroup: { gap: SPACING.md },
   devButtonText: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
 });

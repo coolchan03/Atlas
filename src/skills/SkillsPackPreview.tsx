@@ -41,7 +41,7 @@ export function PackPreview({ pack, colors, onAdd, onCancel }: { pack: ParsedSki
   const countText = shown.length ? `Showing ${shown.length} of ${pack.length} skills. ${excludedText}` : 'No skill matches your search.';
   return (
     <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="skill-pack-preview">
-      <Text style={[styles.title, { color: colors.text }]}>{allIncluded ? `Add ${pack.length} skills?` : `Add ${selected.length} of ${pack.length} skills?`}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{allIncluded ? `Add ${pack.length} skills?` : `Add ${selected.length} of ${pack.length} skills?`}</Text>
       <TextInput
         value={query}
         onChangeText={setQuery}

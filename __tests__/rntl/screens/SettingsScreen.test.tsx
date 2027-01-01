@@ -95,6 +95,13 @@ describe('SettingsScreen', () => {
     expect(getByText('Settings')).toBeTruthy();
   });
 
+  it('labels the dev onboarding buttons as buttons for screen readers', () => {
+    const view = render(<SettingsScreen />);
+    expect(view.getByRole('button', { name: 'Reset onboarding' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Reset onboarding checklist' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Open debug logs' })).toBeTruthy();
+  });
+
   it('renders version number', () => {
     const { getByText } = render(<SettingsScreen />);
     expect(getByText(/Version 1\.0\.0/)).toBeTruthy();

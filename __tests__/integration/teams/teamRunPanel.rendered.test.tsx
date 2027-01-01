@@ -1,6 +1,7 @@
 /** AG06 and AG20: the team run panel shows the canonical deliverable, budget, checkpoints, tasks and resume/stop state. */
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { TeamRunPanel } from '../../../src/screens/TeamRunPanel';
 import { useTeamStore, type TeamRunRecord } from '../../../src/teams/store';
 import type { Team } from '../../../src/teams/types';
@@ -73,4 +74,18 @@ test('shows honest reviewed, unverified and draft labels and artifact file handl
   expect(screen.getByTestId('team-artifact-note.md')).toHaveTextContent(/saved at \/docs\/team-workspaces\/team-p\/note.md · fnv1a-1/);
   expect(screen.getByTestId('team-artifact-diff')).toBeTruthy();
   expect(screen.getByTestId('team-artifact-rollback')).toBeTruthy();
+});
+
+test('asks before rolling back the files a run exported', () => {
+  const base = record().deliverable!;
+  const exportRecord = {
+    id: 'artifact-export-team-p-r1', workspaceRoot: '/docs/team-workspaces/team-p', exportRoot: '/docs/team-workspaces/team-p/.atlasexports/x',
+    exportedAt: '2026-01-01T00:00:00.000Z', handles: [],
+  };
+  useTeamStore.setState({ runs: { [team.id]: record({ deliverable: { ...base, artifactExport: exportRecord } }) } });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const screen = render(<TeamRunPanel team={team} />);
+  fireEvent.press(screen.getByTestId('team-artifact-rollback'));
+  expect(alert).toHaveBeenCalledWith('Roll back team files?', expect.stringContaining('restores'), expect.any(Array));
+  alert.mockRestore();
 });

@@ -184,6 +184,14 @@ function mcpServersIn(body: string): string[] {
   return [...names];
 }
 
+function requiredMcpServers(skill: ParsedSkill): string[] {
+  return (skill.mcpRequirements ?? []).map((item) => item.server?.trim()).filter((name): name is string => !!name);
+}
+
+function connectedMcp(runtime: SkillRuntime): boolean {
+  return runtime.hasMcp === true || Object.values(runtime.mcpConnections ?? {}).some((connection) => connection?.connected === true);
+}
+
 const PYTHON_NAMES = new Set(['python', 'python3', 'py', 'pip', 'pip3']);
 /** Windows names Python "python" or "py", so any of them answers a skill that asks for "python3" or "pip". */
 const programPresent = (name: string, available: string[]): boolean =>
@@ -294,14 +302,20 @@ export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime
   const blockedScripts = scriptsRun ? [] : scripts;
   const known = Array.from(new Set([...registryToolIds(), ...availableTools]));
   const tools = referencedTools(skill.body ?? '', known);
-  const mcpServers = mcpServersIn(skill.body ?? '');
+  const mcpServers = Array.from(new Set([...mcpServersIn(skill.body ?? ''), ...requiredMcpServers(skill)]));
   const missingPrograms = programs.filter((name) => !programPresent(name, availablePrograms));
   const missingTools = tools.filter((name) => !availableTools.includes(name));
-  const missingMcp = mcpServers.length > 0 && rt.hasMcp !== true;
+  const missingMcp = mcpServers.length > 0 && !connectedMcp(rt);
   const problems: string[] = [];
-  if (missingPrograms.length) problems.push(`This skill needs program ${missingPrograms.map((p) => `"${p}"`).join(', ')}, which this session cannot run.`);
+  if (missingPrograms.length) {
+    const names = missingPrograms.map((p) => `"${p}"`).join(', ');
+    problems.push(`This skill needs program ${names}, which this session cannot run.`);
+  }
   if (blockedScripts.length) problems.push(`This skill needs its own script (${blockedScripts.join(', ')}), which Atlantis does not install or run.`);
-  if (missingTools.length) problems.push(`This skill needs tool ${missingTools.map((t) => `"${t}"`).join(', ')}, which is not available in this chat.`);
+  if (missingTools.length) {
+    const names = missingTools.map((t) => `"${t}"`).join(', ');
+    problems.push(`This skill needs tool ${names}, which is not available in this chat.`);
+  }
   if (missingMcp) problems.push('This skill needs an MCP server connection, which is not set up in this chat.');
   const blocked = problems.length > 0;
   const instructionOnly = !blocked && tools.length === 0 && programs.length === 0 && scripts.length === 0 && mcpServers.length === 0;

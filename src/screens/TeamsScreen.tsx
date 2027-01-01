@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useTeamStore } from '../teams/store';
 import { TEAM_PRESETS } from '../teams/presets';
@@ -110,7 +111,7 @@ export const TeamsScreen: React.FC = () => {
         <Text style={styles.sectionTitle}>Your teams</Text>
         {teams.length === 0 && <Text style={styles.hint}>No teams yet. Make your own, or start from a preset below.</Text>}
         {teams.map((team) => (
-          <TouchableOpacity key={team.id} testID={`team-${team.id}`} style={styles.card} onPress={() => openTeam(team)} activeOpacity={0.75}>
+          <TouchableOpacity key={team.id} testID={`team-${team.id}`} style={styles.card} onPress={() => openTeam(team)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={`Open ${team.name}. ${summary(team)}`}>
             <View style={styles.cardText}>
               <Text style={styles.name}>{team.name}</Text>
               <Text style={styles.desc}>
@@ -119,7 +120,7 @@ export const TeamsScreen: React.FC = () => {
               <Text style={styles.meta} testID={`team-status-${team.id}`}>{summary(team)}</Text>
               <Text style={styles.meta}>Made {new Date(team.createdAt).toLocaleString()}</Text>
             </View>
-            <TouchableOpacity testID={`team-chat-${team.id}`} onPress={() => chatWith(team.id)} accessibilityRole="button" accessibilityLabel={`Chat with ${team.name}`} hitSlop={SPACING.md}>
+            <TouchableOpacity testID={`team-chat-${team.id}`} onPress={() => chatWith(team.id)} accessibilityRole="button" accessibilityLabel={`Chat with ${team.name}`} style={styles.chatButton}>
               <Icon name="message-circle" size={18} color={colors.primary} />
             </TouchableOpacity>
           </TouchableOpacity>
@@ -127,7 +128,7 @@ export const TeamsScreen: React.FC = () => {
 
         <Text style={styles.sectionTitle}>Start from a preset</Text>
         {TEAM_PRESETS.map((preset) => (
-          <TouchableOpacity key={preset.id} testID={`preset-${preset.id}`} style={styles.card} onPress={() => startFromPreset(preset.id)} activeOpacity={0.75}>
+          <TouchableOpacity key={preset.id} testID={`preset-${preset.id}`} style={styles.card} onPress={() => startFromPreset(preset.id)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={`${preset.name}. ${preset.description}`}>
             <View style={styles.cardText}>
               <Text style={styles.name}>{preset.name}</Text>
               <Text style={styles.desc}>{preset.description}</Text>
@@ -148,6 +149,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   hint: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginBottom: SPACING.sm },
   card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.md, ...shadows.small },
   cardText: { flex: 1 },
+  chatButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   name: { ...TYPOGRAPHY.body, color: colors.text },
   desc: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
   meta: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted, marginTop: 4 },

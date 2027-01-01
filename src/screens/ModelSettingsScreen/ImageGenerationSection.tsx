@@ -58,7 +58,10 @@ const ImageGpuSection: React.FC = () => {
       <ImageBackendModePicker backend={model?.backend} />
       {settings.imageBackendMode !== 'cpu' && model?.backend === 'mnn' && (
         <TouchableOpacity style={[styles.toggleRow, styles.clearCacheRow]}
-          onPress={handleClearCache} disabled={clearing}>
+          onPress={handleClearCache} disabled={clearing}
+          accessibilityRole="button"
+          accessibilityLabel={clearing ? 'Clearing GPU cache' : 'Clear GPU cache'}
+          accessibilityState={{ disabled: clearing, busy: clearing }}>
           <Text style={styles.clearCacheText}>
             {clearing ? 'Clearing…' : 'Clear GPU Cache'}
           </Text>

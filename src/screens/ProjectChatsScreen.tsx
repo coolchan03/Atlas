@@ -235,6 +235,8 @@ export const ProjectChatsScreen: React.FC = () => {
           accessibilityLabel={item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
           onPress={() => handleChatPress(item)}
           onLongPress={() => chatOptions.open(item)}
+          accessibilityActions={[{ name: 'longpress', label: 'Chat options' }]}
+          onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'longpress') chatOptions.open(item); }}
         >
           <View style={styles.chatIcon}>
             <Icon name="message-circle" size={14} color={colors.textMuted} />
@@ -264,7 +266,7 @@ export const ProjectChatsScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
             {project?.name || 'Chats'}
           </Text>
         </View>

@@ -20,7 +20,7 @@ const MIGRATED_FILES = [
   'src/components/FloatingAddButton.tsx',
 ];
 /** Raw spacing matches left in legacy files on 2026-12-31. Do not let this grow. */
-const LEGACY_RAW_SPACING_BASELINE = 1914;
+const LEGACY_RAW_SPACING_BASELINE = 1682;
 
 function rawSpacing(text: string): string[] {
   return [...text.matchAll(RAW_SPACING)].map((match) => `${match[1]}: ${match[2]}`);

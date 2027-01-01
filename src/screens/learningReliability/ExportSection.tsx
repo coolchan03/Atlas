@@ -15,8 +15,8 @@ export const ExportSection: React.FC = () => {
     try { Alert.alert('Saved', await job()); } catch (e: any) { Alert.alert('Could not export', whatToTry(e)); } finally { setBusy(false); }
   };
   const button = (label: string, testID: string, job: () => Promise<string>) => (
-    <TouchableOpacity onPress={() => run(job)} disabled={busy} style={[s.button, { borderColor: colors.primary }]} accessibilityRole="button" testID={testID}>
-      <Text style={{ color: colors.primary }}>{label}</Text>
+    <TouchableOpacity onPress={() => run(job)} disabled={busy} style={[s.button, { borderColor: busy ? colors.border : colors.primary }]} accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} testID={testID}>
+      <Text style={{ color: busy ? colors.textMuted : colors.primary }}>{busy ? 'Working…' : label}</Text>
     </TouchableOpacity>
   );
   return (
@@ -29,7 +29,7 @@ export const ExportSection: React.FC = () => {
         {button('Verified knowledge', 'export-verified', async () => { const r = await exportKnowledgeFile({ everything: false, includePassages: false }); return `${r.records} records saved to ${r.path}`; })}
         {button('Everything, including unreviewed', 'export-all', async () => { const r = await exportKnowledgeFile({ everything: true, includePassages: false }); return `${r.records} records saved to ${r.path}`; })}
       </View>
-      <TextInput testID="export-base-model" value={baseModel} onChangeText={setBaseModel} placeholder="Base model for training (the exact name)" placeholderTextColor={colors.textMuted}
+      <TextInput testID="export-base-model" value={baseModel} onChangeText={setBaseModel} accessibilityLabel="Base model name for training" placeholder="Base model for training (the exact name)" placeholderTextColor={colors.textMuted}
         style={[s.input, { color: colors.text, borderColor: colors.border }]} />
       {button('Training data', 'export-training', async () => {
         const r = await exportTrainingFiles(baseModel);

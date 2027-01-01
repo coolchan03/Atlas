@@ -14,6 +14,15 @@ describe('built-in Skills library', () => {
     expect(SKILL_CATEGORIES.flatMap((c) => c.names)).toEqual(expect.arrayContaining(['sales-outreach', 'lead-finder', 'tax-prep']));
   });
 
+  it('exports every bundled pack through PACK_SKILLS, including the consulting deck pack', () => {
+    const { BUNDLED_PACKS } = require('../../../src/skills/catalog');
+    const { PACK_SKILLS, HIREYOURMCK_SKILL_NAMES } = require('../../../src/skills/packs');
+    expect(PACK_SKILLS).toHaveLength(590);
+    expect(HIREYOURMCK_SKILL_NAMES.length).toBeGreaterThan(0);
+    for (const name of HIREYOURMCK_SKILL_NAMES) expect(PACK_SKILLS.some((s: { name: string }) => s.name === name)).toBe(true);
+    expect(BUNDLED_PACKS).toHaveLength(15);
+  });
+
   it('has no API-only, script-backed or third-party service category', () => {
     const ids = SKILL_CATEGORIES.map((c) => c.id);
     for (const old of ['channel', 'social', 'sellbird', 'easel', 'accountant', 'cpa', 'openaccountant', 'tidyflow', 'profilespider', 'socialcrawl', 'benai']) {

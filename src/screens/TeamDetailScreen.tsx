@@ -7,6 +7,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useProjectStore } from '../stores/projectStore';
 import { generateId } from '../utils/generateId';
 import { useTeamStore } from '../teams/store';
@@ -164,12 +165,12 @@ export const TeamDetailScreen: React.FC = () => {
 
         <Text style={styles.label}>Project (saves the transcript here)</Text>
         <View style={styles.chips}>
-          <TouchableOpacity testID="project-none" onPress={() => update({ projectId: undefined })} style={[styles.chip, !team.projectId && styles.chipOn]}>
-            <Text style={styles.chipText}>None</Text>
+          <TouchableOpacity testID="project-none" onPress={() => update({ projectId: undefined })} accessibilityRole="button" accessibilityState={{ selected: !team.projectId }} accessibilityLabel="No project" style={[styles.chip, !team.projectId && styles.chipOn]}>
+            <Text style={[styles.chipText, !team.projectId && styles.chipTextOn]}>None</Text>
           </TouchableOpacity>
           {projects.map((p) => (
-            <TouchableOpacity key={p.id} testID={`project-${p.id}`} onPress={() => update({ projectId: p.id })} style={[styles.chip, team.projectId === p.id && styles.chipOn]}>
-              <Text style={styles.chipText}>{p.name}</Text>
+            <TouchableOpacity key={p.id} testID={`project-${p.id}`} onPress={() => update({ projectId: p.id })} accessibilityRole="button" accessibilityState={{ selected: team.projectId === p.id }} accessibilityLabel={`Project ${p.name}`} style={[styles.chip, team.projectId === p.id && styles.chipOn]}>
+              <Text style={[styles.chipText, team.projectId === p.id && styles.chipTextOn]}>{p.name}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -226,27 +227,27 @@ export const TeamDetailScreen: React.FC = () => {
           <View key={c.id} style={styles.card}>
             <View style={styles.row}>
               <Text style={[styles.name, styles.flex]}>{c.name}</Text>
-              <TouchableOpacity testID={`check-remove-${c.id}`} onPress={() => removeCheck(c.id)} accessibilityLabel="Remove check" hitSlop={10}>
+              <TouchableOpacity testID={`check-remove-${c.id}`} onPress={() => removeCheck(c.id)} accessibilityRole="button" accessibilityLabel={`Remove check ${c.name}`} style={styles.iconBtn}>
                 <Icon name="trash-2" size={18} color={colors.error} />
               </TouchableOpacity>
             </View>
             {c.kind === 'outline' && (
-              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.items.join(', ')} placeholder="Outline points" placeholderTextColor={colors.textMuted} onChange={(t) => updateCheck(c.id, { items: splitList(t) })} />
+              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.items.join(', ')} placeholder="Outline points" placeholderTextColor={colors.textMuted} accessibilityLabel={`${c.name} outline points`} onChange={(t) => updateCheck(c.id, { items: splitList(t) })} />
             )}
             {c.kind === 'banned' && (
-              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.words.join(', ')} placeholder="Words to flag" placeholderTextColor={colors.textMuted} onChange={(t) => updateCheck(c.id, { words: splitList(t) })} />
+              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.words.join(', ')} placeholder="Words to flag" placeholderTextColor={colors.textMuted} accessibilityLabel={`${c.name} words to flag`} onChange={(t) => updateCheck(c.id, { words: splitList(t) })} />
             )}
             {c.kind === 'documents' && (
-              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.required.join(', ')} placeholder="Document names" placeholderTextColor={colors.textMuted} onChange={(t) => updateCheck(c.id, { required: splitList(t) })} />
+              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.required.join(', ')} placeholder="Document names" placeholderTextColor={colors.textMuted} accessibilityLabel={`${c.name} document names`} onChange={(t) => updateCheck(c.id, { required: splitList(t) })} />
             )}
             {c.kind === 'phrase' && (
-              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.phrase} placeholder="Phrase to find" placeholderTextColor={colors.textMuted} onChangeText={(phraseText) => updateCheck(c.id, { phrase: phraseText, name: `Phrase: ${phraseText}` })} />
+              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.phrase} placeholder="Phrase to find" placeholderTextColor={colors.textMuted} accessibilityLabel={`${c.name} phrase`} onChangeText={(phraseText) => updateCheck(c.id, { phrase: phraseText, name: `Phrase: ${phraseText}` })} />
             )}
           </View>
         ))}
         <View style={styles.row}>
-          <TextInput testID="check-phrase" style={[styles.input, styles.flex]} value={phrase} onChangeText={setPhrase} placeholder="Add a phrase to find" placeholderTextColor={colors.textMuted} />
-          <TouchableOpacity testID="check-add" onPress={addPhraseCheck} style={styles.addBtn} accessibilityLabel="Add phrase check">
+          <TextInput testID="check-phrase" style={[styles.input, styles.flex]} value={phrase} onChangeText={setPhrase} placeholder="Add a phrase to find" placeholderTextColor={colors.textMuted} accessibilityLabel="New phrase to find" />
+          <TouchableOpacity testID="check-add" onPress={addPhraseCheck} style={styles.addBtn} accessibilityRole="button" accessibilityLabel="Add phrase check">
             <Icon name="plus" size={18} color={colors.primary} />
           </TouchableOpacity>
         </View>
@@ -254,11 +255,11 @@ export const TeamDetailScreen: React.FC = () => {
         <TeamRunPanel team={team} initialTask={route.params?.task} />
 
         <View style={styles.row}>
-          <TouchableOpacity testID="team-clone" onPress={copy} style={styles.actionBtn}>
+          <TouchableOpacity testID="team-clone" onPress={copy} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Clone team">
             <Icon name="copy" size={16} color={colors.primary} />
             <Text style={styles.actionText}>Clone</Text>
           </TouchableOpacity>
-          <TouchableOpacity testID="team-delete" onPress={remove} style={styles.actionBtn}>
+          <TouchableOpacity testID="team-delete" onPress={remove} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Delete team">
             <Icon name="trash-2" size={16} color={colors.error} />
             <Text style={[styles.actionText, { color: colors.error }]}>Delete team</Text>
           </TouchableOpacity>
@@ -284,12 +285,13 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   name: { ...TYPOGRAPHY.body, color: colors.text },
   meta: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted, marginBottom: SPACING.xs },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm },
-  chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   chipOn: { borderColor: colors.primary },
   chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
   chipTextOn: { color: colors.primary },
-  roleBtn: { alignSelf: 'flex-start' as const, marginBottom: SPACING.xs, paddingVertical: SPACING.xs },
-  addBtn: { padding: SPACING.sm },
-  actionBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, padding: SPACING.sm },
+  roleBtn: { alignSelf: 'flex-start' as const, marginBottom: SPACING.xs, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
+  addBtn: { padding: SPACING.sm, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
+  iconBtn: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
+  actionBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, padding: SPACING.sm, minHeight: SIZES.touchTarget },
   actionText: { ...TYPOGRAPHY.body, color: colors.primary },
 });

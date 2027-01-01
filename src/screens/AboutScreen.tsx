@@ -249,7 +249,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, color: colors.text },
-  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
+  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: SPACING.xxs },
   stampSection: {
     width: '100%' as const,
     marginTop: SPACING.md,
@@ -258,7 +258,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderColor: colors.border,
     borderRadius: 8,
     backgroundColor: colors.surface,
-    gap: 2,
+    gap: SPACING.xxs,
   },
   stampHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, marginBottom: SPACING.xs },
   stampTitle: { ...TYPOGRAPHY.bodySmall, color: colors.text },

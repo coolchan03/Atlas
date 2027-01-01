@@ -236,17 +236,17 @@ function MakeMusic() {
           {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => instrumentalPlayer.seek(s)} />}
           <SongRecognitionCard />
           <View style={styles.options}>
-            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.previous().catch((e) => Alert.alert('Playback', whatToTry(e)))} accessibilityLabel="Previous instrumental" testID="music-previous"><Icon name="skip-back" size={18} color={colors.primary} /></TouchableOpacity>
-            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={togglePlayer} disabled={!activeTrack} accessibilityLabel={playing ? 'Pause instrumental' : 'Play instrumental'} testID="music-play-pause"><Icon name={playing ? 'pause' : 'play'} size={18} color={colors.primary} /></TouchableOpacity>
-            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.next().catch((e) => Alert.alert('Playback', whatToTry(e)))} accessibilityLabel="Next instrumental" testID="music-next"><Icon name="skip-forward" size={18} color={colors.primary} /></TouchableOpacity>
-            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.stop()} accessibilityLabel="Stop instrumental" testID="music-stop"><Icon name="square" size={18} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.previous().catch((e) => Alert.alert('Playback', whatToTry(e)))} disabled={!activeTrack} accessibilityRole="button" accessibilityLabel="Previous instrumental" accessibilityState={{ disabled: !activeTrack }} testID="music-previous"><Icon name="skip-back" size={18} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={togglePlayer} disabled={!activeTrack} accessibilityRole="button" accessibilityLabel={playing ? 'Pause instrumental' : 'Play instrumental'} accessibilityState={{ disabled: !activeTrack, busy: playback.loading !== null }} testID="music-play-pause"><Icon name={playing ? 'pause' : 'play'} size={18} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.next().catch((e) => Alert.alert('Playback', whatToTry(e)))} disabled={!activeTrack} accessibilityRole="button" accessibilityLabel="Next instrumental" accessibilityState={{ disabled: !activeTrack }} testID="music-next"><Icon name="skip-forward" size={18} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.stop()} disabled={!activeTrack} accessibilityRole="button" accessibilityLabel="Stop instrumental" accessibilityState={{ disabled: !activeTrack }} testID="music-stop"><Icon name="square" size={18} color={colors.primary} /></TouchableOpacity>
           </View>
         </View>
 
         {!!score && <View style={[styles.result, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="music-result">
           <Text style={[styles.title, { color: colors.text }]}>{score.title}</Text>
           <Text style={{ color: colors.textSecondary }}>{Math.round(score.bpm)} BPM · saved on this phone</Text>
-          <TouchableOpacity onPress={another} disabled={busy} testID="music-another" style={[styles.action, { borderColor: colors.primary }]}><Text style={{ color: colors.primary }}>Make another version</Text></TouchableOpacity>
+          <TouchableOpacity onPress={another} disabled={busy} testID="music-another" accessibilityRole="button" accessibilityLabel="Make another version" accessibilityState={{ disabled: busy, busy }} style={[styles.action, { borderColor: colors.primary }]}><Text style={{ color: colors.primary }}>Make another version</Text></TouchableOpacity>
         </View>}
 
         <Text style={[styles.title, { color: colors.text }]}>My tracks ({tracks.length})</Text>
@@ -255,7 +255,7 @@ function MakeMusic() {
           onPlay={(t) => { setSelected(t.id); void play(t); }} onShare={(t) => { void shareItem({ title: t.title, file: t.path }); }}
           onEdit={(t) => navigation.navigate('ScoreEditor', { scorePath: t.scorePath })} onVariation={(t) => { void makeVariation(t); }} onContinue={(t) => { void extendTune(t); }} onMakeLoop={(t) => { void makeLoop(t); }} onDelete={remove} />
 
-        <TouchableOpacity onPress={() => setSettingsOpen((v) => !v)} accessibilityRole="button" testID="music-settings-toggle" style={styles.settingsToggle}>
+        <TouchableOpacity onPress={() => setSettingsOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: settingsOpen }} testID="music-settings-toggle" style={styles.settingsToggle}>
           <Text style={[styles.title, { color: colors.text }]}>Sound and playback</Text>
           <Icon name={settingsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
         </TouchableOpacity>
@@ -271,8 +271,8 @@ function MakeMusic() {
             </View>
             <View style={styles.switchRow}>
               <Text style={[styles.flex, { color: colors.text }]}>Volume {Math.round(volume * 100)}%</Text>
-              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(-0.1)} accessibilityLabel="Lower music volume" testID="music-volume-down"><Icon name="volume-1" size={18} color={colors.text} /></TouchableOpacity>
-              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(0.1)} accessibilityLabel="Raise music volume" testID="music-volume-up"><Icon name="volume-2" size={18} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(-0.1)} disabled={volume <= 0} accessibilityRole="button" accessibilityLabel="Lower music volume" accessibilityState={{ disabled: volume <= 0 }} testID="music-volume-down"><Icon name="volume-1" size={18} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(0.1)} disabled={volume >= 1} accessibilityRole="button" accessibilityLabel="Raise music volume" accessibilityState={{ disabled: volume >= 1 }} testID="music-volume-up"><Icon name="volume-2" size={18} color={colors.text} /></TouchableOpacity>
             </View>
             <SoundfontCard />
           </View>
@@ -309,17 +309,17 @@ function playerStateText(playback: { error: string | null; loading: string | nul
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  modes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8 },
-  miniApps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 4 },
+  modes: { flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
+  miniApps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingTop: SPACING.xs },
   title: { fontSize: FONT_SIZE.title, fontWeight: '400' },
-  body: { padding: 16, gap: 12, paddingBottom: 48 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { borderWidth: 1, borderRadius: 18, padding: 10 },
-  action: { borderWidth: 1, borderRadius: 10, padding: 12, alignItems: 'center', marginVertical: 3 },
+  body: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl + SPACING.lg },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  option: { borderWidth: 1, borderRadius: 18, padding: SPACING.sm + SPACING.xxs, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  action: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, alignItems: 'center', marginVertical: SPACING.xs, minHeight: 48, justifyContent: 'center' },
   small: { fontSize: FONT_SIZE.small },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   statusText: { flex: 1 },
-  result: { borderWidth: 1, borderRadius: 10, padding: 14, gap: 7 },
+  result: { borderWidth: 1, borderRadius: 10, padding: SPACING.md + SPACING.xxs, gap: SPACING.sm },
   flex: { flex: 1 },
   settingsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.md },
   settings: { gap: SPACING.md },

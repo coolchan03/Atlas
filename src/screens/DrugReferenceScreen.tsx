@@ -81,12 +81,18 @@ export const DrugReferenceScreen: React.FC = () => {
   const [open, setOpen] = useState<DrugLabel | null>(null);
 
   const search = async () => {
-    if (!query.trim()) return;
+    if (!query.trim() || busy) return;
     setBusy(true); setNote(''); setOpen(null);
-    const r = await lookupDrug(query);
-    setResults(r.labels);
-    setNote(r.source === 'saved' ? `No connection to the FDA service (${r.reason}). Showing labels saved on this phone.` : r.labels.length ? '' : 'The FDA label data has nothing under that name. Try the generic name or check the spelling.');
-    setBusy(false);
+    try {
+      const r = await lookupDrug(query);
+      setResults(r.labels);
+      setNote(r.source === 'saved' ? `No connection to the FDA service (${r.reason}). Showing labels saved on this phone.` : r.labels.length ? '' : 'The FDA label data has nothing under that name. Try the generic name or check the spelling.');
+    } catch {
+      setResults([]);
+      setNote('Could not look up that medicine. Check your connection, then try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const list = results ?? saved;
@@ -98,10 +104,11 @@ export const DrugReferenceScreen: React.FC = () => {
           The FDA's printed label for a medicine: what it is for, dose, warnings, who must not use it, and interactions. A first lookup needs a connection; every label you open is kept here for later with no signal. This is the manufacturer's text, not medical advice.
         </Text>
         <View style={styles.row}>
-          <TextInput testID="drug-query" value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" autoCapitalize="none"
+          <TextInput testID="drug-query" value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" autoCapitalize="none" autoCorrect={false}
+            accessibilityLabel="Medicine name"
             placeholder="Medicine name, such as ibuprofen" placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-          <TouchableOpacity accessibilityLabel="Search" onPress={search} disabled={busy || !query.trim()} style={[styles.action, { borderColor: colors.primary }]} testID="drug-search" accessibilityRole="button">
+          <TouchableOpacity accessibilityLabel="Search" onPress={search} disabled={busy || !query.trim()} style={[styles.action, { borderColor: colors.primary }, (busy || !query.trim()) && styles.actionDisabled]} testID="drug-search" accessibilityRole="button" accessibilityState={{ disabled: busy || !query.trim(), busy }}>
             {busy ? <ActivityIndicator color={colors.primary} /> : <Icon name="search" size={20} color={colors.primary} />}
           </TouchableOpacity>
         </View>
@@ -117,7 +124,7 @@ export const DrugReferenceScreen: React.FC = () => {
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>{subtitle(l)}</Text>
                 </TouchableOpacity>
                 {!results && (
-                  <TouchableOpacity style={ICON_BUTTON} onPress={() => remove(l.id)} accessibilityLabel={`Remove ${nameOf(l)}`} testID={`drug-remove-${l.id}`}>
+                  <TouchableOpacity style={ICON_BUTTON} onPress={() => remove(l.id)} accessibilityRole="button" accessibilityLabel={`Remove ${nameOf(l)}`} testID={`drug-remove-${l.id}`}>
                     <Icon name="trash-2" size={18} color={colors.textMuted} />
                   </TouchableOpacity>
                 )}
@@ -136,7 +143,8 @@ const styles = StyleSheet.create({
   block: { gap: SPACING.sm },
   row: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'center' },
   input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: SPACING.md },
-  action: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, alignItems: 'center', justifyContent: 'center' },
+  action: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, alignItems: 'center', justifyContent: 'center', minWidth: 48, minHeight: 48 },
+  actionDisabled: { opacity: 0.5 },
   back: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   title: { ...TYPOGRAPHY.h2 },
   sectionTitle: { ...TYPOGRAPHY.h3 },

@@ -24,6 +24,7 @@ import { listingBytes, mapState, roomFor, type MapState } from '../atlasMaps/map
 import { ErrorState } from '../components/ErrorState';
 import { HUE, NIGHT, ON_COLOR, scrim } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ConnectButton } from '../connect/ConnectButton';
 import { ICON_BUTTON } from '../constants/touch';
 
@@ -38,77 +39,79 @@ const BORDERWIDTH_0 = 0;
 const COLOR_DC2626 = HUE.red600;
 const uiStyles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
-  padTight: { padding: 6 },
+  padTight: { padding: SPACING.xs + SPACING.xxs, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { ...TYPOGRAPHY.h2, color: COLOR_FFF, marginLeft: SPACING.sm, flex: 1 },
-  headerButton: { flexDirection: 'row', alignItems: 'center', padding: 6 },
-  headerActionText: { color: COLOR_FFF, marginLeft: 6, fontWeight: '400' },
-  card: { borderRadius: 12, padding: SPACING.md, marginBottom: 10 },
+  headerButton: { flexDirection: 'row', alignItems: 'center', padding: SPACING.xs + SPACING.xxs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.sm },
+  headerActionText: { color: COLOR_FFF, marginLeft: SPACING.xs + SPACING.xxs, fontWeight: '400' },
+  card: { borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.sm + SPACING.xxs },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },
   cardTitle: { fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
-  sectionTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', marginTop: 6 },
-  meta: { fontSize: FONT_SIZE.compact, marginTop: 2 },
-  rowSpaced: { flexDirection: 'row', marginTop: 10 },
+  sectionTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', marginTop: SPACING.xs + SPACING.xxs },
+  meta: { fontSize: FONT_SIZE.compact, marginTop: SPACING.xxs },
+  rowSpaced: { flexDirection: 'row', marginTop: SPACING.sm + SPACING.xxs },
   button: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  buttonSmall: { borderRadius: 8, paddingVertical: SPACING.sm, marginRight: SPACING.sm },
-  buttonLabel: { marginLeft: 6, fontWeight: '400' },
+  buttonSmall: { borderRadius: 8, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, marginRight: SPACING.sm, minHeight: SIZES.touchTarget },
+  buttonLabel: { marginLeft: SPACING.xs + SPACING.xxs, fontWeight: '400' },
   buttonOutline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  buttonPadded: { borderRadius: 8, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md },
-  mlSmall: { marginLeft: 6 },
+  buttonPadded: { borderRadius: 8, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
+  mlSmall: { marginLeft: SPACING.xs + SPACING.xxs },
   hint: { fontSize: FONT_SIZE.caption, marginTop: SPACING.xs },
-  gapSmall: { marginTop: 6 },
+  gapSmall: { marginTop: SPACING.xs + SPACING.xxs },
   cardPadded: { borderRadius: 12, padding: SPACING.md },
-  label: { fontWeight: '400', marginBottom: 6 },
+  label: { fontWeight: '400', marginBottom: SPACING.xs + SPACING.xxs },
   metaCompact: { fontSize: FONT_SIZE.compact },
-  listRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1 },
-  listRowText: { flex: 1, marginLeft: 10 },
+  listRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACING.sm + SPACING.xxs, minHeight: SIZES.touchTarget, borderTopWidth: 1 },
+  listRowText: { flex: 1, marginLeft: SPACING.sm + SPACING.xxs },
   listRowTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   listRowMeta: { fontSize: FONT_SIZE.small },
   alignEnd: { alignItems: 'flex-end' },
   textRegular: { fontWeight: '400' },
-  listRowMetaInline: { fontSize: FONT_SIZE.small, marginLeft: 2 },
-  hintSpaced: { fontSize: FONT_SIZE.caption, marginTop: 6 },
-  buttonRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: 10 },
+  listRowMetaInline: { fontSize: FONT_SIZE.small, marginLeft: SPACING.xxs },
+  hintSpaced: { fontSize: FONT_SIZE.caption, marginTop: SPACING.xs + SPACING.xxs },
+  buttonRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm + SPACING.xxs },
   flexOne: { flex: 1 },
-  actionButton: { borderRadius: 10, padding: SPACING.md, alignItems: 'center' },
-  actionMeta: { fontSize: FONT_SIZE.small, marginTop: 2 },
+  actionButton: { borderRadius: 10, padding: SPACING.md, alignItems: 'center', minHeight: SIZES.touchTarget, justifyContent: 'center' },
+  actionMeta: { fontSize: FONT_SIZE.small, marginTop: SPACING.xxs },
   mapArea: { flex: 1, minHeight: 280 },
   overlayCenter: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   overlayScrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: BACKGROUNDCOLOR_RGBA_120_0_0_0_45 },
   overlayContent: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
-  overlayTitle: { fontSize: FONT_SIZE.section, fontWeight: '400', marginTop: 10, textAlign: 'center' },
-  overlayText: { textAlign: 'center', marginTop: 6 },
-  topGap: { marginTop: 14 },
-  primaryButton: { borderRadius: 10, paddingHorizontal: 18, paddingVertical: SPACING.md },
+  overlayTitle: { fontSize: FONT_SIZE.section, fontWeight: '400', marginTop: SPACING.sm + SPACING.xxs, textAlign: 'center' },
+  overlayText: { textAlign: 'center', marginTop: SPACING.xs + SPACING.xxs },
+  topGap: { marginTop: SPACING.md + SPACING.xxs },
+  primaryButton: { borderRadius: 10, paddingHorizontal: SPACING.lg + SPACING.xxs, paddingVertical: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   primaryButtonText: { color: COLOR_FFF, fontWeight: '400' },
   splitRow: { flex: 1, flexDirection: 'row' },
   sidebar: { width: 380, flexGrow: 0 },
   padMedium: { padding: SPACING.md },
   sheetMax: { maxHeight: '45%', flexGrow: 0 },
-  padComfort: { padding: 10 },
+  padComfort: { padding: SPACING.sm + SPACING.xxs },
   modalScrim: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'center', padding: SPACING.xl },
   modalCard: { borderRadius: 14, padding: SPACING.lg, maxWidth: 520, width: '100%', alignSelf: 'center' },
   modalTitle: { fontSize: FONT_SIZE.section, fontWeight: '400' },
   modalMeta: { fontSize: FONT_SIZE.small, marginTop: SPACING.xs },
-  modalField: { borderRadius: 8, padding: SPACING.md, marginTop: 10 },
+  modalField: { borderRadius: 8, padding: SPACING.md, marginTop: SPACING.sm + SPACING.xxs },
   modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: SPACING.md, gap: SPACING.lg },
+  modalAction: { minWidth: 64, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   modalText: { fontSize: FONT_SIZE.subtitle },
   modalTextStrong: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   modalRowHeader: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, borderBottomWidth: 1 },
   modalRowTitle: { fontSize: FONT_SIZE.heading, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
-  modalContent: { padding: 14, maxWidth: 820, width: '100%', alignSelf: 'center' },
+  modalContent: { padding: SPACING.md + SPACING.xxs, maxWidth: 820, width: '100%', alignSelf: 'center' },
   infoCard: { borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.sm },
   infoCardTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', textTransform: 'capitalize' },
-  padSmall: { padding: SPACING.sm },
+  padSmall: { padding: SPACING.sm, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  inlineAction: { minHeight: SIZES.touchTarget, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: SPACING.md },
   mbMedium: { marginBottom: SPACING.md },
   errorText: { color: COLOR_DC2626, marginTop: SPACING.xs },
-  choiceButton: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 6 },
+  choiceButton: { borderRadius: 10, padding: SPACING.md + SPACING.xxs, alignItems: 'center', justifyContent: 'center', minHeight: SIZES.touchTarget, marginTop: SPACING.xs + SPACING.xxs },
   choiceButtonText: { color: COLOR_FFF, fontWeight: '400', fontSize: FONT_SIZE.subtitle },
-  choiceButtonOutline: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: SPACING.sm, borderWidth: 1 },
+  choiceButtonOutline: { borderRadius: 10, padding: SPACING.md + SPACING.xxs, alignItems: 'center', justifyContent: 'center', minHeight: SIZES.touchTarget, marginTop: SPACING.sm, borderWidth: 1 },
   choiceRow: { flexDirection: 'row', alignItems: 'center', marginTop: SPACING.lg },
-  emptyText: { fontSize: FONT_SIZE.small, marginTop: 14 },
-  mtLarge: { marginTop: 40 },
-  placeCard: { borderRadius: 10, padding: 14, marginBottom: 6 },
-  placeTitle: { fontSize: FONT_SIZE.subtitle, marginLeft: 10, flex: 1, textTransform: 'capitalize' },
+  emptyText: { fontSize: FONT_SIZE.small, marginTop: SPACING.md + SPACING.xxs },
+  mtLarge: { marginTop: SPACING.xxl + SPACING.sm },
+  placeCard: { borderRadius: 10, padding: SPACING.md + SPACING.xxs, marginBottom: SPACING.xs + SPACING.xxs, minHeight: SIZES.touchTarget },
+  placeTitle: { fontSize: FONT_SIZE.subtitle, marginLeft: SPACING.sm + SPACING.xxs, flex: 1, textTransform: 'capitalize' },
 });
 
 
@@ -188,9 +191,9 @@ export const MapsScreen: React.FC = () => {
 
   const header = inWideFrame ? null : (
     <View style={[uiStyles.headerRow, { backgroundColor: night ? BACKGROUNDCOLOR_2A0000 : accent }]}>
-      <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.padTight}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={() => navigation.goBack()} style={uiStyles.padTight}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
       <Text style={uiStyles.headerTitle}>Maps</Text>
-      <TouchableOpacity onPress={() => setManager(true)} style={uiStyles.headerButton}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Maps on phone" hitSlop={8} onPress={() => setManager(true)} style={uiStyles.headerButton}>
         <Icon name="layers" size={20} color={ON_COLOR} /><Text style={uiStyles.headerActionText}>Maps on phone</Text>
       </TouchableOpacity>
       <ConnectButton />
@@ -217,11 +220,11 @@ export const MapsScreen: React.FC = () => {
             {here.speed > 0.5 ? ` · ${imperial ? String((here.speed * 2.23694).toFixed(0)).concat(' mph') : String((here.speed * 3.6).toFixed(0)).concat(' km/h')}` : ''}
           </Text>
           <View style={uiStyles.rowSpaced}>
-            <TouchableOpacity onPress={() => Linking.openURL(`sms:?body=${encodeURIComponent(locationText(here, imperial))}`).catch(() => Alert.alert('No texting app found'))}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Text my location" hitSlop={6} onPress={() => Linking.openURL(`sms:?body=${encodeURIComponent(locationText(here, imperial))}`).catch(() => Alert.alert('No texting app found'))}
               style={[uiStyles.button, { borderColor: accent }, uiStyles.buttonSmall]}>
               <Icon name="message-square" size={15} color={accent} /><Text style={[{ color: accent }, uiStyles.buttonLabel]}>Text my location</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => shareItem({ text: locationText(here, imperial) })}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share my location" hitSlop={6} onPress={() => { void shareItem({ text: locationText(here, imperial) }).catch(() => Alert.alert('Could not share your location')); }}
               style={[uiStyles.buttonOutline, { borderColor: colors.border }, uiStyles.buttonPadded]}>
               <Icon name="share-2" size={15} color={colors.textSecondary} /><Text style={[{ color: colors.textSecondary }, uiStyles.mlSmall]}>Share</Text>
             </TouchableOpacity>
@@ -242,7 +245,7 @@ export const MapsScreen: React.FC = () => {
         const d = here ? distanceM(here, w) : null;
         const b = here ? bearingDeg(here, w) : null;
         return (
-          <TouchableOpacity key={w.id} onPress={() => goTo(w.lat, w.lon, Math.max(mapCenter?.zoom || 0, 15))}
+          <TouchableOpacity key={w.id} accessibilityRole="button" accessibilityHint="Shows this place on the map. Long press for rename, copy or delete." onPress={() => goTo(w.lat, w.lon, Math.max(mapCenter?.zoom || 0, 15))}
             onLongPress={() => Alert.alert(w.name, fmtCoord(w.lat, w.lon), [
               { text: 'Rename', onPress: () => setNaming({ id: w.id, lat: w.lat, lon: w.lon, name: w.name }) },
               { text: 'Copy coordinates', onPress: () => Clipboard.setString(`${w.lat.toFixed(6)}, ${w.lon.toFixed(6)}`) },
@@ -273,15 +276,15 @@ export const MapsScreen: React.FC = () => {
 
   const actions = (
     <View style={uiStyles.buttonRow}>
-      <TouchableOpacity onPress={centerMe} style={[uiStyles.flexOne, { backgroundColor: follow ? accent : colors.surface }, uiStyles.actionButton]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: follow }} onPress={centerMe} style={[uiStyles.flexOne, { backgroundColor: follow ? accent : colors.surface }, uiStyles.actionButton]}>
         <Icon name="navigation" size={18} color={follow ? ON_COLOR : colors.text} />
         <Text style={[{ color: follow ? COLOR_FFF : colors.text }, uiStyles.actionMeta]}>Center on me</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => mapCenter ? setNaming({ lat: mapCenter.lat, lon: mapCenter.lon, name: '' }) : Alert.alert('Open a map first')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
+      <TouchableOpacity accessibilityRole="button" onPress={() => mapCenter ? setNaming({ lat: mapCenter.lat, lon: mapCenter.lon, name: '' }) : Alert.alert('Open a map first')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
         <Icon name="plus-circle" size={18} color={colors.text} />
         <Text style={[{ color: colors.text }, uiStyles.actionMeta]}>Save spot (+)</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => here ? setNaming({ lat: here.lat, lon: here.lon, name: '' }) : Alert.alert('No GPS fix yet')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
+      <TouchableOpacity accessibilityRole="button" onPress={() => here ? setNaming({ lat: here.lat, lon: here.lon, name: '' }) : Alert.alert('No GPS fix yet')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
         <Icon name="map-pin" size={18} color={colors.text} />
         <Text style={[{ color: colors.text }, uiStyles.actionMeta]}>Save my position</Text>
       </TouchableOpacity>
@@ -292,7 +295,7 @@ export const MapsScreen: React.FC = () => {
     <View style={[uiStyles.mapArea, { backgroundColor: night ? BACKGROUNDCOLOR_1A0000 : BACKGROUNDCOLOR_E5E7EB }]}>
       {AtlasMapView && current && !mapError ? (
         <>
-          <AtlasMapView style={uiStyles.flexOne} mapPath={current} center={center} markers={markers} me={me} />
+          <AtlasMapView style={uiStyles.flexOne} mapPath={current} center={center} markers={markers} me={me} accessibilityLabel="Offline map" />
           <View pointerEvents="none" style={uiStyles.overlayCenter}>
             <Icon name="plus" size={28} color={night ? NIGHT.accent : HUE.gray900} />
           </View>
@@ -308,7 +311,7 @@ export const MapsScreen: React.FC = () => {
             {mapError || 'Download the map for your state or country while you have internet (Wi-Fi recommended). After that it works with no internet at all. GPS, coordinates and saved places work even without a map.'}
           </Text>
           {!!AtlasMapView && (
-            <TouchableOpacity onPress={() => setManager(true)} style={[uiStyles.topGap, { backgroundColor: accent }, uiStyles.primaryButton]}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setManager(true)} style={[uiStyles.topGap, { backgroundColor: accent }, uiStyles.primaryButton]}>
               <Text style={uiStyles.primaryButtonText}>Get a map</Text>
             </TouchableOpacity>
           )}
@@ -344,11 +347,12 @@ export const MapsScreen: React.FC = () => {
             <Text style={[{ color: colors.text }, uiStyles.modalTitle]}>{naming?.id ? 'Rename place' : 'Save this place'}</Text>
             {!!naming && <Text style={[{ color: colors.textMuted }, uiStyles.modalMeta]}>{fmtCoord(naming.lat, naming.lon)}</Text>}
             <TextInput autoFocus value={naming?.name || ''} onChangeText={(t) => setNaming((n) => (n ? { ...n, name: t } : n))} onSubmitEditing={savePlace}
+              accessibilityLabel="Place name" autoCorrect={false} returnKeyType="done"
               placeholder="e.g. Camp, Car, Spring, Shelter" placeholderTextColor={colors.textMuted}
               style={[{ backgroundColor: colors.background, color: colors.text }, uiStyles.modalField]} />
             <View style={uiStyles.modalFooter}>
-              <TouchableOpacity onPress={() => setNaming(null)}><Text style={[{ color: colors.textSecondary }, uiStyles.modalText]}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity onPress={savePlace}><Text style={[{ color: accent }, uiStyles.modalTextStrong]}>Save</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" onPress={() => setNaming(null)} style={uiStyles.modalAction}><Text style={[{ color: colors.textSecondary }, uiStyles.modalText]}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" onPress={savePlace} style={uiStyles.modalAction}><Text style={[{ color: accent }, uiStyles.modalTextStrong]}>Save</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -442,7 +446,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
     <Modal visible={visible} animationType="slide" onRequestClose={() => (path === null ? onClose() : setPath(path ? path.replace(/[^/]+\/$/, '') : null))}>
       <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]}>
         <View style={[uiStyles.modalRowHeader, { borderBottomColor: colors.border }]}>
-          <TouchableOpacity accessibilityLabel={path === null ? 'Close' : 'Go back'} onPress={() => (path === null ? onClose() : setPath(path ? path.replace(/[^/]+\/$/, '') : null))} style={uiStyles.padTight}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={path === null ? 'Close map manager' : 'Go back'} hitSlop={8} onPress={() => (path === null ? onClose() : setPath(path ? path.replace(/[^/]+\/$/, '') : null))} style={uiStyles.padTight}>
             <Icon name={path === null ? 'x' : 'arrow-left'} size={22} color={colors.text} />
           </TouchableOpacity>
           <Text style={[{ color: colors.text }, uiStyles.modalRowTitle]} numberOfLines={1}>
@@ -453,7 +457,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={uiStyles.modalContent}>
             {local.map((m) => (
               <View key={m.path} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.path ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
-                <TouchableOpacity style={uiStyles.flexOne} onPress={() => { setCurrent(m.path); onClose(); }}>
+                <TouchableOpacity accessibilityRole="button" style={uiStyles.flexOne} onPress={() => { setCurrent(m.path); onClose(); }}>
                   <Text style={[{ color: colors.text }, uiStyles.infoCardTitle]}>{m.name}</Text>
                   <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>{mb(m.size)}{current === m.path ? ' · in use' : ' · tap to use'}</Text>
                 </TouchableOpacity>
@@ -465,31 +469,36 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
             {removeError && (
               <View style={[{ backgroundColor: colors.surface }, uiStyles.infoCard]} testID="maps-delete-error" accessibilityRole="alert">
                 <Text style={uiStyles.errorText}>{removeError.message}</Text>
-                <TouchableOpacity onPress={() => { void removeInstalled({ path: removeError.path, name: removeError.name }); }} disabled={removingPath !== null} accessibilityRole="button" testID="maps-delete-retry">
+                <TouchableOpacity onPress={() => { void removeInstalled({ path: removeError.path, name: removeError.name }); }} disabled={removingPath !== null} accessibilityRole="button" accessibilityLabel="Retry deleting map" accessibilityState={{ disabled: removingPath !== null, busy: removingPath !== null }} style={uiStyles.inlineAction} testID="maps-delete-retry">
                   <Text style={{ color: accent }}>{removingPath ? 'Removing…' : 'Retry'}</Text>
                 </TouchableOpacity>
               </View>
             )}
             {external.map((m) => (
               <View key={m.uri} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.uri ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
-                <TouchableOpacity style={uiStyles.flexOne} onPress={() => { setCurrent(m.uri); onClose(); }}>
+                <TouchableOpacity accessibilityRole="button" style={uiStyles.flexOne} onPress={() => { setCurrent(m.uri); onClose(); }}>
                   <Text style={[{ color: colors.text }, uiStyles.listRowTitle]}>{m.name}</Text>
                   <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>From your files{current === m.uri ? ' · in use' : ' · tap to use'}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity accessibilityLabel="Close" onPress={() => removeExternal(m.uri)} style={uiStyles.padSmall}><Icon name="x" size={18} color={colors.textSecondary} /></TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${m.name} from the list`} hitSlop={8} onPress={() => removeExternal(m.uri)} style={uiStyles.padSmall}><Icon name="x" size={18} color={colors.textSecondary} /></TouchableOpacity>
               </View>
             ))}
             {!local.length && !external.length && <Text style={[{ color: colors.textSecondary }, uiStyles.mbMedium]}>No maps yet. A US state is usually 50-400 MB, a small country 50-800 MB.</Text>}
-            {downloading.map((k) => (
-              <View key={k} style={[{ backgroundColor: colors.surface }, uiStyles.infoCard]}>
-                <Text style={{ color: colors.text }}>Downloading {k.split('/').pop()!.replace('.map', '').replace(/[-_]/g, ' ')}: {Math.round((progress[k] || 0) * 100)}%</Text>
-                <TouchableOpacity onPress={() => cancelMapDownload(k)}><Text style={uiStyles.errorText}>Cancel</Text></TouchableOpacity>
-              </View>
-            ))}
-            <TouchableOpacity onPress={() => setPath('')} style={[{ backgroundColor: accent }, uiStyles.choiceButton]}>
+            {downloading.map((k) => {
+              const label = k.split('/').pop()!.replace('.map', '').replace(/[-_]/g, ' ');
+              return (
+                <View key={k} style={[{ backgroundColor: colors.surface }, uiStyles.infoCard]}>
+                  <Text style={{ color: colors.text }}>Downloading {label}: {Math.round((progress[k] || 0) * 100)}%</Text>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Cancel download of ${label}`} onPress={() => cancelMapDownload(k)} style={uiStyles.inlineAction}>
+                    <Text style={uiStyles.errorText}>Cancel download</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+            <TouchableOpacity accessibilityRole="button" onPress={() => setPath('')} style={[{ backgroundColor: accent }, uiStyles.choiceButton]}>
               <Text style={uiStyles.choiceButtonText}>Download a map (needs internet)</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={openFile} style={[uiStyles.choiceButtonOutline, { borderColor: colors.border }]}>
+            <TouchableOpacity accessibilityRole="button" onPress={openFile} style={[uiStyles.choiceButtonOutline, { borderColor: colors.border }]}>
               <Text style={{ color: colors.text }}>Open a .map or .zip file already on the phone</Text>
             </TouchableOpacity>
             <Text style={[{ color: colors.textSecondary }, uiStyles.emptyText]}>Where to find map files</Text>
@@ -518,7 +527,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
             renderItem={({ item: e }) => {
               const p = progress[e.path];
               return (
-                <TouchableOpacity onPress={() => (e.isDir ? setPath(e.path) : p === undefined && get(e))}
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${e.name}${e.isDir ? ', folder' : ', map'}`} onPress={() => (e.isDir ? setPath(e.path) : p === undefined && get(e))}
                   style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.placeCard]}>
                   <Icon name={e.isDir ? 'folder' : 'download'} size={18} color={e.isDir ? colors.textSecondary : accent} />
                   <Text style={[{ color: colors.text }, uiStyles.placeTitle]}>{e.name}</Text>

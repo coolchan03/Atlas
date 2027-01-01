@@ -42,6 +42,10 @@ function confirmThen(copy: ConfirmationCopy, action: () => void): void {
   ]);
 }
 
+function failureText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function shortDate(value?: string | number): string {
   if (typeof value === 'number') return new Date(value).toLocaleDateString();
   if (!value) return '';
@@ -61,23 +65,36 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
   const [storeConflicts, setStoreConflicts] = useState<StoreConflict[]>([]);
   const [receipts, setReceipts] = useState<ResolutionReceipt[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const report = useSyncConflictCount((s) => s.report);
   const load = useCallback(async () => {
-    const items = listItemConflicts();
-    const stores = await listStoreConflicts();
-    const history = await listResolutionReceipts();
-    setItemConflicts(items);
-    setStoreConflicts(stores);
-    setReceipts(history);
-    report(items.length + stores.length);
+    try {
+      const items = listItemConflicts();
+      const stores = await listStoreConflicts();
+      const history = await listResolutionReceipts();
+      setItemConflicts(items);
+      setStoreConflicts(stores);
+      setReceipts(history);
+      report(items.length + stores.length);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(failureText(error));
+    }
   }, [report]);
   useEffect(() => { void load(); }, [load]);
   const total = itemConflicts.length + storeConflicts.length;
-  if (!total && !alwaysShow) return null;
+  if (!total && !alwaysShow && !loadError) return null;
 
   const applyChoice = async (conflict: ItemConflict, choice: ConflictChoice) => {
-    await resolveItemConflictRecorded(conflict.kind, conflict.id, { choice });
-    await load();
+    setBusy(true);
+    try {
+      await resolveItemConflictRecorded(conflict.kind, conflict.id, { choice });
+      await load();
+    } catch (error) {
+      Alert.alert('Could not save that choice', failureText(error));
+    } finally {
+      setBusy(false);
+    }
   };
   const choose = (conflict: ItemConflict, choice: ConflictChoice) => {
     if (!requiresConfirmation('single', choice)) { void applyChoice(conflict, choice); return; }
@@ -87,13 +104,13 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
   const putBack = (conflict: StoreConflict) => {
     const copy = confirmationFor({ scope: 'single', action: 'restore', label: conflict.name });
     confirmThen(copy, () => {
-      void restoreStoreConflictRecorded(conflict.id).then(load);
+      void restoreStoreConflictRecorded(conflict.id).then(load).catch((error) => Alert.alert('Could not put that version back', failureText(error)));
     });
   };
   const dismiss = (conflict: StoreConflict) => {
     const copy = confirmationFor({ scope: 'single', action: 'dismiss', label: conflict.name });
     confirmThen(copy, () => {
-      void dismissStoreConflictRecorded(conflict.id).then(load);
+      void dismissStoreConflictRecorded(conflict.id).then(load).catch((error) => Alert.alert('Could not dismiss that conflict', failureText(error)));
     });
   };
 
@@ -102,6 +119,8 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
     try {
       await resolveAllItemConflictsRecorded(choice);
       await load();
+    } catch (error) {
+      Alert.alert('Could not save those choices', failureText(error));
     } finally {
       setBusy(false);
     }
@@ -112,11 +131,13 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
     confirmThen(copy, () => { void runBulkItems(choice); });
   };
 
-  const countLead = total === 0
-    ? 'No sync conflicts. Choose which version to keep here when the same thing changed on two devices.'
-    : total === 1
-      ? '1 conflict needs your choice.'
-      : `${total} conflicts need your choice.`;
+  const countLead = loadError
+    ? 'Sync conflicts could not be checked.'
+    : total === 0
+      ? 'No sync conflicts. Choose which version to keep here when the same thing changed on two devices.'
+      : total === 1
+        ? '1 conflict needs your choice.'
+        : `${total} conflicts need your choice.`;
 
   const runStoreBulk = async (action: 'restore' | 'dismiss') => {
     setBusy(true);
@@ -124,6 +145,8 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
       if (action === 'restore') await restoreAllStoreConflictsRecorded();
       else await dismissAllStoreConflictsRecorded();
       await load();
+    } catch (error) {
+      Alert.alert('Could not update those conflicts', failureText(error));
     } finally {
       setBusy(false);
     }
@@ -153,7 +176,15 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
         {countLead}
         {total > 0 ? ' When the same thing changed on two devices, sync keeps both versions so nothing is lost.' : ''}
       </Text>
-      {total === 0 && (
+      {!!loadError && (
+        <View testID="sync-conflicts-load-error">
+          <Text style={[styles.note, { color: colors.error }]}>Could not check sync conflicts: {loadError}</Text>
+          <TouchableOpacity style={styles.retryButton} accessibilityRole="button" accessibilityLabel="Try loading sync conflicts again" testID="sync-conflicts-retry" onPress={() => { void load(); }}>
+            <Text style={[styles.action, { color: colors.primary }]}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      {total === 0 && !loadError && (
         <Text style={[styles.note, { color: colors.textMuted }]} testID="sync-conflicts-empty">
           Nothing needs a choice now. Keep using two devices as usual; any future conflict appears here.
         </Text>
@@ -205,16 +236,16 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
             </Text>
             <View style={styles.actions}>
               {conflict.hasOriginal && (
-                <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel={`Keep the original ${kind.label.toLowerCase()}`}
+                <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} accessibilityLabel={`Keep the original ${kind.label.toLowerCase()}`}
                   onPress={() => choose(conflict, 'original')} testID={`conflict-keep-original-${conflict.id}`}>
                   <Text style={[styles.action, { color: colors.primary }]}>Keep original</Text>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel={conflict.hasOriginal ? 'Use the copy instead' : 'Keep the copy'}
+              <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} accessibilityLabel={conflict.hasOriginal ? 'Use the copy instead' : 'Keep the copy'}
                 onPress={() => choose(conflict, 'fork')} testID={`conflict-keep-fork-${conflict.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>{conflict.hasOriginal ? 'Use the copy instead' : 'Keep the copy'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel="Keep both versions"
+              <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} accessibilityLabel="Keep both versions"
                 onPress={() => choose(conflict, 'both')} testID={`conflict-keep-both-${conflict.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Keep both</Text>
               </TouchableOpacity>
@@ -245,11 +276,11 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
           <Text style={[styles.grow, { color: colors.text }]} numberOfLines={1}>
             {conflict.name}, {shortDate(conflict.replacedAt)}
           </Text>
-          <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel={`Put back this device's earlier version of ${conflict.name}`}
+          <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} accessibilityLabel={`Put back this device's earlier version of ${conflict.name}`}
             onPress={() => putBack(conflict)} testID={`conflict-restore-${conflict.id}`}>
             <Text style={[styles.action, { color: colors.primary }]}>Put back</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel={`Dismiss this conflict for ${conflict.name}`}
+          <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} accessibilityLabel={`Dismiss this conflict for ${conflict.name}`}
             onPress={() => dismiss(conflict)} testID={`conflict-dismiss-${conflict.id}`}>
             <Text style={[styles.action, { color: colors.textMuted }]}>Dismiss</Text>
           </TouchableOpacity>
@@ -279,5 +310,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 48 },
   grow: { flex: 1 },
   button: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: SPACING.sm },
+  retryButton: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignSelf: 'flex-start' as const },
   action: { ...TYPOGRAPHY.bodySmall },
 });

@@ -76,7 +76,7 @@ export const ModelsScreen: React.FC = () => {
         vm.setModelFiles([]);
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [route.params?.initialTab, route.params?.repairModelId]),
+    }, [route.params?.initialTab, route.params?.repairModelId, route.params?.initialSearchQuery]),
   );
 
   const { twoPane } = useLayoutClass();
@@ -92,7 +92,7 @@ export const ModelsScreen: React.FC = () => {
       <View style={isShowingDetail ? collapsedStyle.hidden : undefined}>
         {/* Header */}
         <View style={styles.header}>
-          {!inWideFrame && <Text style={styles.title}>Models</Text>}
+          {!inWideFrame && <Text style={styles.title} accessibilityRole="header">Models</Text>}
           <TouchableOpacity
             style={[styles.downloadManagerButton, uiStyles.downloadManagerRow]}
             onPress={() => vm.setActiveTab('installed')}

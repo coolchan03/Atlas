@@ -99,11 +99,11 @@ export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; star
           </View>
         )}
         <View style={styles.inputRow}>
-          <TouchableOpacity onPress={() => { void attach(); }} style={styles.send} accessibilityRole="button" accessibilityLabel="Attach files for the team" testID="team-chat-attach">
+          <TouchableOpacity onPress={() => { void attach(); }} disabled={busy} style={styles.send} accessibilityRole="button" accessibilityLabel="Attach files for the team" accessibilityState={{ disabled: busy }} testID="team-chat-attach">
             <Icon name="paperclip" size={18} color={colors.primary} />
           </TouchableOpacity>
           <TextInput value={text} onChangeText={setText} multiline style={styles.input} placeholder="Ask the team" placeholderTextColor={colors.textMuted} accessibilityLabel="Message to the team" testID="team-chat-input" />
-          <TouchableOpacity onPress={() => { void send(); }} disabled={busy || !text.trim()} style={styles.send} accessibilityRole="button" accessibilityLabel="Send to the team" testID="team-chat-send">
+          <TouchableOpacity onPress={() => { void send(); }} disabled={busy || !text.trim()} style={styles.send} accessibilityRole="button" accessibilityLabel="Send to the team" accessibilityState={{ disabled: busy || !text.trim(), busy }} testID="team-chat-send">
             <Icon name="send" size={18} color={busy || !text.trim() ? colors.textMuted : colors.primary} />
           </TouchableOpacity>
         </View>

@@ -94,12 +94,26 @@ export function buildSkillSetup(skill: ParsedSkill, runtime: SkillRuntime, capab
   const programs = programPlan(capability, runtime);
   const missingScripts = scripts.filter((item) => !item.runnable).map((item) => item.path);
   const missingPrograms = [...capability.missingPrograms];
-  const recipeOnly = capability.instructionOnly && missingScripts.length === 0 && missingPrograms.length === 0;
+  const secretMissing = (skill.requiresSecrets ?? []).some((name) => runtime.secretStates?.[name] !== 'ready');
+  const mcpMissing = (skill.mcpRequirements ?? []).some((requirement) => {
+    const connections = runtime.mcpConnections ?? {};
+    const connection = connections[requirement.server]
+      ?? Object.entries(connections).find(([key]) => key.toLowerCase() === requirement.server.toLowerCase())?.[1];
+    if (!connection || connection.connected !== true) return true;
+    if (!requirement.tool) return false;
+    const tool = connection.tools?.[requirement.tool];
+    if (!tool) return true;
+    if (requirement.schemaHash && tool.schemaHash !== requirement.schemaHash) return true;
+    const have = tool.requiredParams ?? [];
+    return (requirement.requiredParams ?? []).some((param) => !have.includes(param));
+  });
+  const externalRequirement = (skill.requiresSecrets?.length ?? 0) > 0 || (skill.mcpRequirements?.length ?? 0) > 0 || skill.requiresApproval === true;
+  const recipeOnly = capability.instructionOnly && !externalRequirement && missingScripts.length === 0 && missingPrograms.length === 0;
   let executionClass: SkillExecutionClass;
   if (recipeOnly) executionClass = 'recipe-only';
   else if (missingScripts.length) executionClass = 'needs-script';
   else if (missingPrograms.length) executionClass = 'needs-binary';
-  else if (capability.blocked) executionClass = 'blocked';
+  else if (capability.blocked || secretMissing || mcpMissing) executionClass = 'blocked';
   else executionClass = 'executable';
   const labels: Record<SkillExecutionClass, string> = {
     'recipe-only': 'Recipe only: text instructions, nothing is run',

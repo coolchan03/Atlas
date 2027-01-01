@@ -93,6 +93,14 @@ it('recommends the highest clean step count and saves it for that voice only', a
   expect(useVoiceProfiles.getState().profiles[0].steps).toBeUndefined();
 });
 
+it('marks the Run button as a button and exposes disabled and busy state', () => {
+  const { view } = setup(report([]));
+  const runButton = view.getByTestId('voice-lab-run');
+  expect(runButton.props.accessibilityRole).toBe('button');
+  expect(runButton.props.accessibilityLabel).toBe('Run the voice test');
+  expect(runButton.props.accessibilityState).toMatchObject({ disabled: false, busy: false });
+});
+
 it('says so when the engine cannot run the lab', async () => {
   const { rtl, native, view } = setup(report([]));
   native.voiceLab.mockRejectedValueOnce(new Error('The lab needs a cloned Pocket TTS voice'));

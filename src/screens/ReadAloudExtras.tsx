@@ -42,8 +42,8 @@ export const ReadAloudExtras: React.FC<{ text: string; title: string; canSave: b
         ))}
       </View>
       {minutes > 0 && <Text style={[styles.meta, { color: colors.textSecondary }]}>Reading pauses at the end of the part being read when the time is up, and keeps your place.</Text>}
-      <TouchableOpacity onPress={save} disabled={!canSave || saving} testID="read-aloud-save" accessibilityRole="button"
-        style={[styles.action, { borderColor: colors.primary }, (!canSave || saving) && styles.dim]}>
+      <TouchableOpacity onPress={save} disabled={!canSave || saving} testID="read-aloud-save" accessibilityRole="button" accessibilityLabel="Save as audio file"
+        accessibilityState={{ disabled: !canSave || saving, busy: saving }} style={[styles.action, { borderColor: colors.primary }, (!canSave || saving) && styles.dim]}>
         {saving ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Save as audio file</Text>}
       </TouchableOpacity>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>One file holds about {Math.round(MAX_SAVE_CHARS / 1000)} thousand characters (around 20 minutes), made on this device in the voice chosen above.</Text>
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   label: { ...TYPOGRAPHY.h3 },
   meta: { ...TYPOGRAPHY.bodySmall },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
-  action: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, alignItems: 'center' },
+  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, justifyContent: 'center', minHeight: 48 },
+  action: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   dim: { opacity: 0.5 },
 });

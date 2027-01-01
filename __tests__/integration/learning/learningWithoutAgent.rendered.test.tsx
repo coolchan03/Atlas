@@ -21,6 +21,9 @@ it('keeps lessons with the learning history (learning is for the default chat), 
 
   const agentsBefore = JSON.stringify(useAgentStore.getState().agents);
   const view = rtl.render(React.createElement(LearningScreen));
+  expect(view.getByLabelText('Go back').props.accessibilityRole).toBe('button');
+  expect(view.getByTestId('learning-reliability-dashboard').props.accessibilityRole).toBe('button');
+  expect(view.getByTestId('open-knowledge').props.accessibilityRole).toBe('button');
   rtl.fireEvent.changeText(view.getByPlaceholderText(/None yet/), '- Always give an example');
   expect(useLearningStore.getState().get(NO_AGENT).lessons).toBe('- Always give an example');
   expect(JSON.stringify(useAgentStore.getState().agents)).toBe(agentsBefore);
@@ -67,7 +70,10 @@ it('each expert learns on its own: adding Taxes does not touch General, and only
   const navigate = jest.fn();
   (global as any).__navigate = navigate;
   const list = rtl.render(React.createElement(LearningListScreen));
+  expect(list.getByLabelText('Learning reliability: evidence, mistakes and review').props.accessibilityRole).toBe('button');
+  expect(list.getByTestId('new-expert-add').props.accessibilityState).toEqual({ disabled: true });
   rtl.fireEvent.changeText(list.getByTestId('new-expert-input'), 'Taxes');
+  expect(list.getByTestId('new-expert-add').props.accessibilityState).toEqual({ disabled: false });
   rtl.fireEvent.press(list.getByTestId('new-expert-add'));
   const taxes = useLearningStore.getState().experts[0];
   expect(taxes.name).toBe('Taxes');
@@ -152,6 +158,8 @@ it('does not make a second subject with the same name, and an empty one can be d
   const { useLearningStore } = require('../../../src/learning/store');
   useLearningStore.setState({ experts: [{ id: 'expert-taxes-aaaa', name: 'Taxes' }, { id: 'expert-taxes-bbbb', name: 'Taxes' }], state: {}, config: {} });
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const navigate = jest.fn();
+  (global as any).__navigate = navigate;
   const list = rtl.render(React.createElement(LearningListScreen));
 
   // Typing a name that exists opens that subject instead of adding another.
@@ -159,9 +167,13 @@ it('does not make a second subject with the same name, and an empty one can be d
   rtl.fireEvent.press(list.getByTestId('new-expert-add'));
   expect(useLearningStore.getState().experts).toHaveLength(2);
 
-  // A duplicate made earlier can be deleted, after asking.
+  // The delete control is a sibling of the card button, so a tap on it never opens the subject.
+  navigate.mockClear();
   rtl.fireEvent.press(list.getByTestId('delete-subject-expert-taxes-bbbb'));
+  expect(navigate).not.toHaveBeenCalled();
   const buttons = alert.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>;
   rtl.act(() => { buttons.find((b) => b.text === 'Delete')!.onPress!(); });
   expect(useLearningStore.getState().experts.map((e: { id: string }) => e.id)).toEqual(['expert-taxes-aaaa']);
+  rtl.fireEvent.press(list.getByTestId('subject-expert-taxes-aaaa'));
+  expect(navigate).toHaveBeenCalledWith('Learning', { agentId: 'expert-taxes-aaaa' });
 });

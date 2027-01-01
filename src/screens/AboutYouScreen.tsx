@@ -46,12 +46,12 @@ export const AboutYouScreen: React.FC = () => {
         {ABOUT_FIELDS.map(f => (
           <View key={f.key}>
             <Text style={styles.label}>{f.label}</Text>
-            <TextInput testID={`about-${f.key}`} value={about[f.key]} onChangeText={v => setAbout(f.key, v)}
+            <TextInput testID={`about-${f.key}`} accessibilityLabel={f.label} value={about[f.key]} onChangeText={v => setAbout(f.key, v)}
               placeholder={f.placeholder} placeholderTextColor={colors.textMuted} multiline={f.multiline} style={styles.input} />
           </View>
         ))}
         <Text style={styles.label}>Always remember (standing instructions)</Text>
-        <TextInput testID="ai-custom" value={ai.custom ?? ''} onChangeText={custom => setAi({ custom: custom.slice(0, 1200) })}
+        <TextInput testID="ai-custom" accessibilityLabel="Always remember instructions" value={ai.custom ?? ''} onChangeText={custom => setAi({ custom: custom.slice(0, 1200) })}
           placeholder="e.g. Use metric units. I am studying nursing. Call me Sam."
           placeholderTextColor={colors.textMuted} multiline style={styles.input} />
         <AboutImportCard />

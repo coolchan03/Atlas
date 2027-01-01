@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, NativeModules, StyleSheet, Text, TextInput, TouchableOpacity, View, findNodeHandle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView, { WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SIZES } from '../design/tokens';
 import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
 import { tapScript } from '../services/browser/browserTap';
@@ -47,7 +48,7 @@ export const BrowserScreen: React.FC = () => {
   const revoke = useSiteGrants((st) => st.revoke);
   const handoff = useBrowserHandoff();
 
-  const showTab = (id: string) => {
+  const showTab = useCallback((id: string) => {
     const tab = tabsRef.current.find((t) => t.id === id);
     if (!tab) return;
     const changed = activeIdRef.current !== id;
@@ -59,9 +60,9 @@ export const BrowserScreen: React.FC = () => {
       lastShotSize.current = null;
       browserService.tabChanged(tab.url);
     }
-  };
+  }, []);
 
-  const closeTab = (id: string) => {
+  const closeTab = useCallback((id: string) => {
     delete webRefs.current[id];
     loaded.current.delete(id);
     let remaining = tabsRef.current.filter((t) => t.id !== id);
@@ -74,7 +75,7 @@ export const BrowserScreen: React.FC = () => {
     setTabs(remaining);
     browserService.hostTabClosed(id);
     if (activeIdRef.current === id) showTab(remaining[0].id);
-  };
+  }, [showTab]);
 
   const addBlankTab = () => {
     const id = `tab-${(nextId.current += 1)}`;
@@ -149,7 +150,7 @@ export const BrowserScreen: React.FC = () => {
     };
     browserService.attach(bridge);
     return () => browserService.detach(bridge);
-  }, []);
+  }, [closeTab, showTab]);
 
   const updateTab = (id: string, patch: Partial<BrowserTabView>) => {
     const next = tabsRef.current.map((t) => (t.id === id ? { ...t, ...patch } : t));
@@ -253,7 +254,7 @@ export const BrowserScreen: React.FC = () => {
           <Icon name="plus" size={18} color={colors.primary} />
         </TouchableOpacity>
       </View>
-      {note ? <Text style={[styles.description, { color: colors.error }]} testID="browser-note">{note}</Text> : null}
+      {note ? <Text style={[styles.description, { color: colors.error }]} testID="browser-note" accessibilityRole="alert">{note}</Text> : null}
       {handoff.active && (
         <View style={[styles.handoff, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="browser-handoff">
           <Text style={[styles.description, { color: colors.text }]}>{handoff.message}</Text>
@@ -272,7 +273,7 @@ export const BrowserScreen: React.FC = () => {
           {sites.map((host) => (
             <View key={host} style={styles.siteRow}>
               <Text style={[styles.siteHost, { color: colors.text }]}>{host}</Text>
-              <TouchableOpacity onPress={() => revoke(host)} accessibilityRole="button" accessibilityLabel={`Stop allowing ${host}`} testID={`revoke-${host}`}>
+              <TouchableOpacity onPress={() => revoke(host)} accessibilityRole="button" accessibilityLabel={`Stop allowing ${host}`} hitSlop={10} testID={`revoke-${host}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Remove</Text>
               </TouchableOpacity>
             </View>
@@ -280,7 +281,7 @@ export const BrowserScreen: React.FC = () => {
         </View>
       )}
       <ApplySitesSection address={address} />
-      {loading && <ActivityIndicator style={styles.spinner} color={colors.primary} />}
+      {loading && <ActivityIndicator style={styles.spinner} color={colors.primary} accessibilityLabel="Loading page" />}
       {tabs.map((tab, index) => (
         <View key={tab.id} style={[styles.webWrap, tab.id !== activeId && styles.hidden]}>
           <WebView
@@ -311,17 +312,17 @@ const styles = StyleSheet.create({
   description: { ...TYPOGRAPHY.bodySmall, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm },
   bar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: SPACING.lg, borderWidth: 1, paddingLeft: SPACING.md },
   input: { flex: 1, paddingVertical: SPACING.sm, ...TYPOGRAPHY.body },
-  go: { padding: SPACING.md },
+  go: { padding: SPACING.md, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   tabStrip: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, gap: SPACING.xs },
   tab: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 6, maxWidth: 180 },
-  tabPick: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 36, justifyContent: 'center', flexShrink: 1 },
+  tabPick: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, justifyContent: 'center', flexShrink: 1 },
   tabText: { ...TYPOGRAPHY.bodySmall, maxWidth: 130 },
-  tabClose: { paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xs, minHeight: 36, justifyContent: 'center' },
-  newTab: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 36, justifyContent: 'center' },
+  tabClose: { paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  newTab: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   spinner: { marginVertical: SPACING.xs },
   sites: { marginHorizontal: SPACING.lg, borderWidth: 1, paddingBottom: SPACING.sm },
   handoff: { marginHorizontal: SPACING.lg, marginBottom: SPACING.sm, borderWidth: 1, borderRadius: 8, paddingBottom: SPACING.xs },
-  resume: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs },
+  resume: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   siteRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
   siteHost: { ...TYPOGRAPHY.bodySmall },
   action: { ...TYPOGRAPHY.bodySmall },

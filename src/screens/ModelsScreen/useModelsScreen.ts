@@ -46,11 +46,16 @@ export function useModelsScreen() {
 
   const handleRefresh = async () => {
     text.setIsRefreshing(true);
-    await text.loadDownloadedModels();
-    await image.loadDownloadedImageModels();
-    if (text.hasSearched && text.searchQuery.trim()) await text.handleSearch();
-    if (activeTab === 'image') await image.loadHFModels(true);
-    text.setIsRefreshing(false);
+    try {
+      await text.loadDownloadedModels();
+      await image.loadDownloadedImageModels();
+      if (text.hasSearched && text.searchQuery.trim()) await text.handleSearch();
+      if (activeTab === 'image') await image.loadHFModels(true);
+    } catch (error) {
+      setAlertState(showAlert('Refresh Failed', getErrorMessage(error)));
+    } finally {
+      text.setIsRefreshing(false);
+    }
   };
 
   const handleImportImageModelZip = (sourceUri: string, fileName: string) =>

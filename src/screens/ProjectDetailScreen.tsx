@@ -110,8 +110,8 @@ export const ProjectDetailScreen: React.FC = () => {
     }
     const modelId = activeTextModelId || activeModelId || downloadedModels[0]?.id;
     if (modelId) {
-      const newConversationId = createConversation(modelId, undefined, projectId);
-      navigation.navigate('Chat', { conversationId: newConversationId, projectId, ...(starter ? { starter } : {}) });
+      try { const newConversationId = createConversation(modelId, undefined, projectId); navigation.navigate('Chat', { conversationId: newConversationId, projectId, ...(starter ? { starter } : {}) }); }
+      catch (e) { setAlertState(showAlert('Cannot start chat', whatToTry(e))); }
     }
   };
 
@@ -157,6 +157,8 @@ export const ProjectDetailScreen: React.FC = () => {
           accessibilityLabel={item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
           onPress={() => handleChatPress(item)}
           onLongPress={() => chatOptions.open(item)}
+          accessibilityActions={[{ name: 'longpress', label: 'Chat options' }]}
+          onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'longpress') chatOptions.open(item); }}
         >
           <View style={styles.chatIcon}>
             <Icon name="message-circle" size={14} color={colors.textMuted} />
@@ -359,16 +361,16 @@ export const ProjectDetailScreen: React.FC = () => {
       <ProjectPinGate projectId={projectId} />
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={styles.projectIcon}>
             <ProjectBadge project={project} size={16} color={colors.primary} letterStyle={styles.projectIconText} iconTestID="project-header-icon" />
           </View>
-          <Text style={styles.headerTitle} numberOfLines={1}>{project.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{project.name}</Text>
         </View>
-        <TouchableOpacity accessibilityLabel="Edit" onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={styles.editButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit project" onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={styles.editButton}>
           <Icon name="edit-2" size={16} color={colors.textSecondary} />
         </TouchableOpacity>
         <ConnectButton />
@@ -396,7 +398,7 @@ export const ProjectDetailScreen: React.FC = () => {
           />
         )}
         <Button title={project.isArchived ? 'Unarchive project' : 'Archive project'} variant="ghost" size="medium" numberOfLines={2}
-          onPress={() => updateProject(project.id, { isArchived: !project.isArchived })}
+          onPress={() => { try { updateProject(project.id, { isArchived: !project.isArchived }); } catch (e) { setAlertState(showAlert('Cannot archive project', whatToTry(e))); } }}
           icon={<Icon name={project.isArchived ? 'inbox' : 'archive'} size={16} color={colors.primary} />} testID="project-archive-toggle" />
         <Button
           title="Delete Project"

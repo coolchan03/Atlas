@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -136,7 +137,7 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
         {results.map((r) => (
           <Card key={r.id} style={styles.card} testID={`quality-check-${r.id}`}>
             <View style={styles.head}>
-              <Icon name={ICON[r.status]} size={18} color={colorFor(r.status)} />
+              <Icon name={ICON[r.status]} size={18} color={colorFor(r.status)} accessibilityLabel={statusWord(r.status)} />
               <Text style={styles.name}>{r.name}</Text>
               <Text style={styles.time} testID={`quality-check-${r.id}-time`}>{formatMs(r.ms)}</Text>
             </View>
@@ -167,6 +168,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   name: { ...TYPOGRAPHY.h3, color: colors.text, flex: 1 },
   time: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
   detail: { color: colors.textSecondary },
-  copyButton: { alignSelf: 'flex-start' as const, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 44, justifyContent: 'center' as const },
+  copyButton: { alignSelf: 'flex-start' as const, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   copyText: { ...TYPOGRAPHY.body, color: colors.text },
 });

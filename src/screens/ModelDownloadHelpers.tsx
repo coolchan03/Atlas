@@ -8,7 +8,8 @@ import {
   } from 'react-native';
 import { Card } from '../components';
 import type { ThemeColors } from '../theme';
-import { TYPOGRAPHY, SPACING, FONTS,  FONT_SIZE } from '../constants';
+import { TYPOGRAPHY, SPACING, FONTS, FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 import { huggingFaceService } from '../services';
 import { ModelFile, RemoteModel, RemoteServer } from '../types';
 import logger from '../utils/logger';
@@ -79,7 +80,8 @@ export const ServerCard: React.FC<{
           </View>
         )}
         {!isConnecting && !isConnected && (
-          <TouchableOpacity style={[styles.connectButton, { borderColor: colors.primary }]} onPress={onConnect} testID={`discovered-server-${server.id}-connect`}>
+          <TouchableOpacity style={[styles.connectButton, { borderColor: colors.primary }]} onPress={onConnect} testID={`discovered-server-${server.id}-connect`}
+            accessibilityRole="button" accessibilityLabel={`Connect to ${server.name}`}>
             <Text style={[styles.connectButtonText, { color: colors.primary }]}>Connect</Text>
           </TouchableOpacity>
         )}
@@ -110,7 +112,7 @@ export const NetworkSection: React.FC<{
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Network Models</Text>
+      <Text style={styles.sectionTitle} accessibilityRole="header">Network Models</Text>
 
       {isCheckingNetwork && !hasServers && (
         <View style={styles.scanningRow}>
@@ -144,6 +146,9 @@ export const NetworkSection: React.FC<{
           style={[styles.actionButton, { borderColor: colors.primary }]}
           onPress={onScanNetwork}
           disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Scan network for servers"
+          accessibilityState={{ disabled: busy, busy }}
         >
           {busy
             ? <ActivityIndicator size="small" color={colors.primary} />
@@ -152,6 +157,8 @@ export const NetworkSection: React.FC<{
         <TouchableOpacity
           style={[styles.actionButton, { borderColor: colors.primary }]}
           onPress={onAddManually}
+          accessibilityRole="button"
+          accessibilityLabel="Add a server manually"
         >
           <Text style={[styles.actionButtonText, { color: colors.primary }]}>Add Server</Text>
         </TouchableOpacity>
@@ -189,6 +196,9 @@ const serverCardStyles = (colors: ThemeColors) => ({
     color: colors.textSecondary,
   },
   connectButton: {
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: SPACING.md,
@@ -244,6 +254,7 @@ const networkSectionStyles = (colors: ThemeColors) => ({
   },
   actionButton: {
     flex: 1,
+    minHeight: SIZES.touchTarget,
     borderWidth: 1,
     borderRadius: 8,
     paddingVertical: SPACING.sm + 2,

@@ -55,6 +55,8 @@ function setup(s: Scenario = {}) {
 describe('the image model test', () => {
   it('passes the engine test with a rendered PNG, then lets the person confirm it looks right', async () => {
     const { view, press, dream, active } = setup();
+    expect(view.getByRole('header', { name: 'Test image model' })).toBeTruthy();
+    expect(view.getByLabelText('Start test').props.accessibilityRole).toBe('button');
     await press('Start test');
     expect(view.getByText(/Native 1-step engine test passed/)).toBeTruthy();
     expect(dream.generateImage).toHaveBeenCalled();
@@ -66,9 +68,12 @@ describe('the image model test', () => {
   it('marks a wrong image, runs the other test modes, and turns on the extras', async () => {
     const { view, press, dream, rtl } = setup({ model: { backend: 'sdcpp', nativeImageFamily: 'sd15', supportFiles: [] } });
     await press('Quality render');
+    expect(view.getByLabelText('Quality render test mode').props.accessibilityState).toEqual({ selected: true, disabled: false });
     await rtl.act(async () => { view.UNSAFE_getAllByType(require('react-native').Switch).forEach((s: any) => s.props.onValueChange(true)); });
     await press('Start test');
     expect(view.getByText(/Confirm the subject visually/)).toBeTruthy();
+    expect(view.getByLabelText('Mark image looks correct').props.accessibilityRole).toBe('button');
+    expect(view.getByLabelText('Mark image wrong').props.accessibilityRole).toBe('button');
     expect(dream.generateImage.mock.calls[0][0]).toMatchObject({ skipLoRA: false, skipUpscaler: false });
     await press('Looks correct');
     await press('Test again');

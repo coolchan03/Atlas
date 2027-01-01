@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- The onboarding model screen keeps startup, network, curated and download sections together. */
 import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
@@ -11,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Card, ModelCard } from '../components';
 import { ModelFitNotice } from '../components/ModelFitNotice';
+import { ErrorState } from '../components/ErrorState';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { RemoteServerModal } from '../components/RemoteServerModal';
 import { useTheme, useThemedStyles } from '../theme';
@@ -133,9 +135,12 @@ export function downloadProgressFor(
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- The screen owns startup, retry, network health and download handlers together.
 export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [filesLoading, setFilesLoading] = useState(true);
+  const [initError, setInitError] = useState<string | null>(null);
+  const [initAttempt, setInitAttempt] = useState(0);
   const [recommendedModels, setRecommendedModels] = useState<typeof RECOMMENDED_MODELS>([]);
   const [modelFiles, setModelFiles] = useState<Record<string, ModelFile[]>>({});
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
@@ -161,6 +166,9 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
   // Init hardware + model recommendations
   useEffect(() => {
     let cancelled = false;
+    setIsLoading(true);
+    setFilesLoading(true);
+    setInitError(null);
     (async () => {
       try {
         const info = await hardwareService.getDeviceInfo();
@@ -183,12 +191,13 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
         });
       } catch (error) {
         logger.error('Error initializing:', error);
+        if (!cancelled) setInitError(error instanceof Error ? error.message : 'Could not read device information.');
       } finally {
         if (!cancelled) { setIsLoading(false); setFilesLoading(false); }
       }
     })();
     return () => { cancelled = true; };
-  }, [setDeviceInfo, setModelRecommendation]);
+  }, [setDeviceInfo, setModelRecommendation, initAttempt]);
 
   // Health-check persisted servers — only show reachable ones. Checks may overlap when a scan
   // adds a server while an automatic check is already running. Let them both finish, but only the
@@ -352,12 +361,23 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
     </SafeAreaView>
   );
 
+  if (initError) return (
+    <SafeAreaView style={styles.container}>
+      <View testID="model-download-init-error" style={styles.loadingContainer}>
+        <ErrorState
+          message={`Atlantis could not read this device. ${initError}`}
+          retry={{ label: 'Try again', onPress: () => setInitAttempt((attempt) => attempt + 1) }}
+        />
+      </View>
+    </SafeAreaView>
+  );
+
   return (
     <SafeAreaView style={styles.container}>
       <View testID="model-download-screen" style={styles.container}>
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            <Text style={styles.title}>Set Up Your AI</Text>
+            <Text style={styles.title} accessibilityRole="header">Set Up Your AI</Text>
             <Text style={styles.subtitle}>
               Connect to a model server on your network, or download one to run directly on your device.
             </Text>
@@ -380,7 +400,7 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
           </View>
           <View style={wide.isWide ? styles.column : undefined}>
 
-          <Text style={styles.sectionTitle}>Download to Your Device</Text>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Download to Your Device</Text>
 
           <Card style={styles.deviceCard}>
             <View style={styles.deviceInfo}>

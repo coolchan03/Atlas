@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm, minHeight: 48, borderBottomWidth: StyleSheet.hairlineWidth },
   grow: { flex: 1, minWidth: 0 },
   name: { ...TYPOGRAPHY.body },
-  itemNote: { ...TYPOGRAPHY.meta, marginTop: 2 },
+  itemNote: { ...TYPOGRAPHY.meta, marginTop: SPACING.xxs },
   size: { ...TYPOGRAPHY.meta },
   note: { ...TYPOGRAPHY.meta, marginTop: SPACING.sm },
   freeButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, minHeight: 48, borderWidth: 1, borderRadius: 8, marginTop: SPACING.sm, paddingHorizontal: SPACING.md },

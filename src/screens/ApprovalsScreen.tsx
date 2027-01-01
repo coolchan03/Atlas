@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useApprovalQueue, type ApprovalItem } from '../services/approvals/approvalQueue';
 import { FEEDBACK_LABELS, useReplyFeedback } from '../services/replyFeedback';
@@ -10,8 +11,12 @@ import { EmptyState } from '../components/EmptyState';
 
 /** Approve opens the share sheet with the draft; the draft leaves the list only once it was actually shared. */
 async function approve(item: ApprovalItem): Promise<void> {
-  const result = await Share.share({ title: item.title, message: item.body });
-  if (result.action === Share.sharedAction) useApprovalQueue.getState().remove(item.id);
+  try {
+    const result = await Share.share({ title: item.title, message: item.body });
+    if (result.action === Share.sharedAction) useApprovalQueue.getState().remove(item.id);
+  } catch (e) {
+    Alert.alert('Could not open the share sheet', e instanceof Error ? e.message : 'Try again.');
+  }
 }
 
 /** Feedback on replies waiting for a decision. Approve makes it a rule; Reject drops it. Nothing else changes either way. */
@@ -31,10 +36,10 @@ const FeedbackReview: React.FC = () => {
           <Text style={[styles.title, { color: colors.text }]}>{FEEDBACK_LABELS[item.kind]}</Text>
           <Text style={[styles.body, { color: colors.text }]}>{item.excerpt}</Text>
           <View style={styles.actions}>
-            <TouchableOpacity onPress={() => approveFeedback(item.id)} accessibilityRole="button" testID={`feedback-approve-${item.id}`}>
+            <TouchableOpacity onPress={() => approveFeedback(item.id)} accessibilityRole="button" style={styles.actionButton} testID={`feedback-approve-${item.id}`}>
               <Text style={[styles.action, { color: colors.primary }]}>Approve as rule</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => rejectFeedback(item.id)} accessibilityRole="button" testID={`feedback-reject-${item.id}`}>
+            <TouchableOpacity onPress={() => rejectFeedback(item.id)} accessibilityRole="button" style={styles.actionButton} testID={`feedback-reject-${item.id}`}>
               <Text style={[styles.action, { color: colors.textSecondary }]}>Reject</Text>
             </TouchableOpacity>
           </View>
@@ -63,10 +68,10 @@ export const ApprovalsScreen: React.FC = () => {
             <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
             <Text style={[styles.body, { color: colors.text }]}>{item.body}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity onPress={() => approve(item)} accessibilityRole="button" testID={`approval-approve-${item.id}`}>
+              <TouchableOpacity onPress={() => { void approve(item); }} accessibilityRole="button" style={styles.actionButton} testID={`approval-approve-${item.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Approve</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => remove(item.id)} accessibilityRole="button" testID={`approval-dismiss-${item.id}`}>
+              <TouchableOpacity onPress={() => remove(item.id)} accessibilityRole="button" style={styles.actionButton} testID={`approval-dismiss-${item.id}`}>
                 <Text style={[styles.action, { color: colors.textSecondary }]}>Dismiss</Text>
               </TouchableOpacity>
             </View>
@@ -88,4 +93,5 @@ const styles = StyleSheet.create({
   body: { ...TYPOGRAPHY.body },
   actions: { flexDirection: 'row', gap: SPACING.lg, paddingTop: SPACING.xs },
   action: { ...TYPOGRAPHY.bodySmall },
+  actionButton: { minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
 });

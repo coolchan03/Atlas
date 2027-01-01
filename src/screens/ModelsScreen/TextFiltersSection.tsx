@@ -28,6 +28,7 @@ export const TextFiltersSection: React.FC<Props> = ({
     <TouchableOpacity
       style={[styles.filterPill, isActive && styles.filterPillActive]}
       accessibilityRole="button"
+      accessibilityLabel={`Filter by ${label}`}
       accessibilityState={{ expanded: filterState.expandedDimension === dim }}
       onPress={() => toggleFilterDimension(dim)}
       testID={`filter-pill-${dim}`}
@@ -57,7 +58,7 @@ export const TextFiltersSection: React.FC<Props> = ({
         {renderPill({ label: sizeLabel, isActive: filterState.size !== 'all', dim: 'size' })}
         {renderPill({ label: quantLabel, isActive: filterState.quant !== 'all', dim: 'quant' })}
         {hasActiveFilters && (
-          <TouchableOpacity style={styles.clearFiltersButton} accessibilityRole="button" onPress={clearFilters}>
+          <TouchableOpacity style={styles.clearFiltersButton} accessibilityRole="button" accessibilityLabel="Clear model filters" onPress={clearFilters}>
             <Text style={styles.clearFiltersText}>Clear</Text>
           </TouchableOpacity>
         )}
@@ -67,7 +68,8 @@ export const TextFiltersSection: React.FC<Props> = ({
         <View style={styles.filterExpandedContent}>
           <View style={styles.filterChipWrap}>
             {MODEL_ORGS.map(org => (
-              <TouchableOpacity key={org.key} style={[styles.filterChip, filterState.orgs.includes(org.key) && styles.filterChipActive]} onPress={() => toggleOrg(org.key)}>
+              <TouchableOpacity key={org.key} style={[styles.filterChip, filterState.orgs.includes(org.key) && styles.filterChipActive]} onPress={() => toggleOrg(org.key)}
+                accessibilityRole="button" accessibilityState={{ selected: filterState.orgs.includes(org.key) }}>
                 <Text style={[styles.filterChipText, filterState.orgs.includes(org.key) && styles.filterChipTextActive]}>{org.label}</Text>
               </TouchableOpacity>
             ))}
@@ -79,7 +81,8 @@ export const TextFiltersSection: React.FC<Props> = ({
         <View style={styles.filterExpandedContent}>
           <View style={styles.filterChipWrap}>
             {MODEL_TYPE_OPTIONS.map(option => (
-              <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.type === option.key && styles.filterChipActive]} onPress={() => setTypeFilter(option.key)}>
+              <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.type === option.key && styles.filterChipActive]} onPress={() => setTypeFilter(option.key)}
+                accessibilityRole="button" accessibilityState={{ selected: filterState.type === option.key }}>
                 <Text style={[styles.filterChipText, filterState.type === option.key && styles.filterChipTextActive]}>{option.label}</Text>
               </TouchableOpacity>
             ))}
@@ -99,6 +102,8 @@ export const TextFiltersSection: React.FC<Props> = ({
                   filterState.source === option.key && option.color ? { backgroundColor: `${option.color}25`, borderColor: option.color } : undefined,
                 ]}
                 onPress={() => setSourceFilter(option.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filterState.source === option.key }}
               >
                 <Text style={[
                   styles.filterChipText,
@@ -117,7 +122,8 @@ export const TextFiltersSection: React.FC<Props> = ({
         <View style={styles.filterExpandedContent}>
           <View style={styles.filterChipWrap}>
             {SIZE_OPTIONS.map(option => (
-              <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.size === option.key && styles.filterChipActive]} onPress={() => setSizeFilter(option.key)}>
+              <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.size === option.key && styles.filterChipActive]} onPress={() => setSizeFilter(option.key)}
+                accessibilityRole="button" accessibilityState={{ selected: filterState.size === option.key }}>
                 <Text style={[styles.filterChipText, filterState.size === option.key && styles.filterChipTextActive]}>{option.label}</Text>
               </TouchableOpacity>
             ))}
@@ -129,7 +135,8 @@ export const TextFiltersSection: React.FC<Props> = ({
         <View style={styles.filterExpandedContent}>
           <View style={styles.filterChipWrap}>
             {QUANT_OPTIONS.map(option => (
-              <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.quant === option.key && styles.filterChipActive]} onPress={() => setQuantFilter(option.key)}>
+              <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.quant === option.key && styles.filterChipActive]} onPress={() => setQuantFilter(option.key)}
+                accessibilityRole="button" accessibilityState={{ selected: filterState.quant === option.key }}>
                 <Text style={[styles.filterChipText, filterState.quant === option.key && styles.filterChipTextActive]}>{option.label}</Text>
               </TouchableOpacity>
             ))}

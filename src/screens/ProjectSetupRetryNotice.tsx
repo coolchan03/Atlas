@@ -11,7 +11,7 @@ export const ProjectSetupRetryNotice: React.FC<{ state: { error: string } | null
   return (
     <View style={[styles.box, { borderColor: colors.error, backgroundColor: colors.surface }]} testID="project-setup-error" accessibilityRole="alert">
       <Text style={[styles.text, { color: colors.error }]}>The project was saved, but its setup files could not be written: {state.error}</Text>
-      <TouchableOpacity onPress={onRetry} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }} testID="project-retry-setup" style={[styles.button, { backgroundColor: colors.primary }]}>
+      <TouchableOpacity onPress={onRetry} disabled={busy} accessibilityRole="button" accessibilityLabel="Retry project setup" accessibilityState={{ disabled: busy, busy }} testID="project-retry-setup" style={[styles.button, { backgroundColor: colors.primary }]}>
         <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{busy ? 'Retrying setup…' : 'Retry setup'}</Text>
       </TouchableOpacity>
     </View>
@@ -19,7 +19,7 @@ export const ProjectSetupRetryNotice: React.FC<{ state: { error: string } | null
 };
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm, marginTop: 20 },
+  box: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm, marginTop: SPACING.lg + SPACING.xs },
   text: { ...TYPOGRAPHY.bodySmall, fontSize: FONT_SIZE.small },
   button: { minHeight: SIZES.touchTarget, justifyContent: 'center', borderRadius: 9, padding: SPACING.md },
   buttonText: { textAlign: 'center', ...TYPOGRAPHY.body },

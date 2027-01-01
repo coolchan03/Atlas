@@ -8,6 +8,7 @@ import { AppPermissionsCard } from '../components/AppPermissionsCard';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { NudgesCard } from '../components/NudgesCard';
 import { DefaultAssistantCard } from '../assistant/DefaultAssistantCard';
 import { ConnectButton } from '../connect/ConnectButton';
@@ -18,9 +19,9 @@ export const AssistantAccessScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="assistant-access-screen">
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" testID="assistant-access-back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Shelly settings</Text>
@@ -44,7 +45,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface,
   },
-  backButton: { width: 36, padding: SPACING.xs },
+  backButton: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
 });

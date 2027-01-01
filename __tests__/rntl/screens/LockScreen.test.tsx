@@ -160,6 +160,27 @@ describe('LockScreen', () => {
     expect(getByText('Enter your passphrase to unlock')).toBeTruthy();
   });
 
+  it('labels the lock title and passphrase field for screen readers', () => {
+    const { getByRole, getByLabelText } = render(<LockScreen {...defaultProps} />);
+    expect(getByRole('header', { name: 'App Locked' })).toBeTruthy();
+    expect(getByLabelText('Passphrase')).toBeTruthy();
+  });
+
+  it('ignores a second submit while a passphrase check is already running', async () => {
+    let finish!: (ok: boolean) => void;
+    mockVerifyPassphrase.mockReturnValue(new Promise<boolean>((resolve) => { finish = resolve; }));
+    const view = render(<LockScreen {...defaultProps} />);
+    const input = view.getByPlaceholderText('Enter passphrase');
+    fireEvent.changeText(input, 'secret');
+    await act(async () => {
+      fireEvent(input, 'submitEditing');
+      fireEvent(input, 'submitEditing');
+    });
+    expect(mockVerifyPassphrase).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(true); await Promise.resolve(); });
+    expect(defaultProps.onUnlock).toHaveBeenCalled();
+  });
+
   it('shows footer with security message', () => {
     const { getByText } = render(<LockScreen {...defaultProps} />);
     expect(getByText('Your data is protected and stored locally')).toBeTruthy();

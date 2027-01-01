@@ -67,6 +67,31 @@ export function skillKeyLink(skill: ParsedSkill): SkillKeyLink | undefined {
   return undefined;
 }
 
+/** The first MCP requirement that the live connections do not satisfy, as a plain reason. */
+function mcpRequirementProblem(skill: ParsedSkill, runtime: SkillRuntime): { reason: string; missing: string } | null {
+  const connections = runtime.mcpConnections ?? {};
+  for (const requirement of skill.mcpRequirements ?? []) {
+    const found = connections[requirement.server] ?? Object.entries(connections).find(([key]) => key.toLowerCase() === requirement.server.toLowerCase())?.[1];
+    if (!found || found.connected !== true) {
+      return { reason: `Needs MCP server ${requirement.server}. Connect it before you switch the skill on.`, missing: `MCP server ${requirement.server}` };
+    }
+    if (!requirement.tool) continue;
+    const tool = found.tools?.[requirement.tool];
+    if (!tool) {
+      return { reason: `Needs MCP tool ${requirement.server}.${requirement.tool}. Connect that server with this tool before you switch the skill on.`, missing: `MCP tool ${requirement.server}.${requirement.tool}` };
+    }
+    if (requirement.schemaHash && tool.schemaHash !== requirement.schemaHash) {
+      return { reason: `The MCP tool ${requirement.server}.${requirement.tool} schema does not match. Update the server or the skill before you switch it on.`, missing: `MCP schema ${requirement.server}.${requirement.tool}` };
+    }
+    const have = tool.requiredParams ?? [];
+    const absent = (requirement.requiredParams ?? []).filter((param) => !have.includes(param));
+    if (absent.length) {
+      return { reason: `The MCP tool ${requirement.server}.${requirement.tool} is missing fields: ${absent.join(', ')}.`, missing: `MCP fields ${requirement.server}.${requirement.tool}` };
+    }
+  }
+  return null;
+}
+
 /** Whether one skill may be switched on in this runtime, and the exact reason when it may not. */
 export function skillActivationCheck(skill: ParsedSkill, runtime: SkillRuntime = defaultSkillRuntime()): SkillActivationCheck {
   const capability = analyzeSkillCapability(skill, runtime);
@@ -87,6 +112,10 @@ export function skillActivationCheck(skill: ParsedSkill, runtime: SkillRuntime =
       ? `Needs API key ${keyName}. Skills are instructions only. Add this key in the matching tool settings (Web search, GitHub or Remote servers)${keyUrl ? ' from the key page below' : ''} before you switch the skill on.`
       : `Needs sign-in ${keyName}. Skills are instructions only, so connect the matching service before you switch the skill on.`;
     return { allowed: false, reason, missing, keyName, keyUrl, capability };
+  }
+  const mcpProblem = mcpRequirementProblem(skill, runtime);
+  if (mcpProblem) {
+    return { allowed: false, reason: mcpProblem.reason, missing: [mcpProblem.missing], keyName, keyUrl, capability };
   }
   return { allowed: true, reason: '', missing: [], capability };
 }

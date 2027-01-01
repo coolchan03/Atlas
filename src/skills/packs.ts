@@ -100,6 +100,7 @@ export const PACK_SKILLS: ParsedSkill[] = [
   ...FINANCESKILLS,
   ...B2BOUTREACH_SKILLS,
   ...INVOICEORGANIZER_SKILLS,
+  ...HIREYOURMCK_SKILLS,
 ];
 
 export const SOCIAL_SKILL_NAMES = SOCIAL_SKILLS.map((s) => s.name);
@@ -115,6 +116,7 @@ export const OPENACCOUNTANT_SKILL_NAMES = OPENACCOUNTANT_SKILLS.map((s) => s.nam
 export const FINANCESKILLS_NAMES = FINANCESKILLS.map((s) => s.name);
 export const B2BOUTREACH_SKILL_NAMES = B2BOUTREACH_SKILLS.map((s) => s.name);
 export const INVOICEORGANIZER_SKILL_NAMES = INVOICEORGANIZER_SKILLS.map((s) => s.name);
+export const HIREYOURMCK_SKILL_NAMES = HIREYOURMCK_SKILLS.map((s) => s.name);
 export const ACCOUNTANT_SKILL_NAMES = ACCOUNTANT_PACK_SKILLS.map((s) => s.name);
 
 /** Every Sellbird playbook and prompt as reference text for the built-in sales-outreach skill. */

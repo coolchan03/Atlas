@@ -71,7 +71,7 @@ export const VoiceLabScreen: React.FC = () => {
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
         <View style={styles.row}>
           {LAB_SAMPLES.map((x) => (
-            <TouchableOpacity key={x.label} onPress={() => setText(x.text)} accessibilityRole="button" testID={`voice-lab-sample-${x.label}`}
+            <TouchableOpacity key={x.label} onPress={() => setText(x.text)} accessibilityRole="button" accessibilityLabel={`Use sample: ${x.label}`} accessibilityState={{ selected: text === x.text }} testID={`voice-lab-sample-${x.label}`}
               style={[styles.chip, { borderColor: text === x.text ? colors.primary : colors.border, backgroundColor: colors.surface }]}>
               <Text style={{ color: colors.text }}>{x.label}</Text>
             </TouchableOpacity>
@@ -86,8 +86,8 @@ export const VoiceLabScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
-        <TouchableOpacity onPress={runGate.onPress} disabled={runDisabled} testID="voice-lab-run" accessibilityRole="button"
-          style={[styles.action, { borderColor: colors.primary }, runDisabled && styles.dim]}>
+        <TouchableOpacity onPress={runGate.onPress} disabled={runDisabled} testID="voice-lab-run" accessibilityRole="button" accessibilityLabel="Run the voice test"
+          accessibilityState={{ disabled: runDisabled, busy }} style={[styles.action, { borderColor: colors.primary }, runDisabled && styles.dim]}>
           {busy ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Run the test</Text>}
         </TouchableOpacity>
         <ActionGateNotice message={runGate.notice} testID="voice-lab-run-gate" />
@@ -167,8 +167,8 @@ const styles = StyleSheet.create({
   small: { ...TYPOGRAPHY.bodySmall },
   input: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, minHeight: 64 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
-  action: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, alignItems: 'center' },
+  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, justifyContent: 'center', minHeight: 48 },
+  action: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   dim: { opacity: 0.5 },
   results: { gap: SPACING.sm },
   card: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, gap: SPACING.sm },

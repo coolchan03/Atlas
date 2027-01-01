@@ -5,6 +5,7 @@ import { DIAL_INK } from './CompassDial';
 import type { Units } from '../../atlasTools/units';
 import { HUE } from '../../design/hues';
 import { FONT_SIZE } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 const INK_FAINT = HUE.gray650;
 
@@ -35,7 +36,7 @@ export const Readout: React.FC<{
 export const PageDots: React.FC<{ levelMode: boolean; ink: string; onPick: (level: boolean) => void }> = ({ levelMode, ink, onPick }) => (
   <View style={styles.dots}>
     {[false, true].map((isLevel) => (
-      <TouchableOpacity key={String(isLevel)} onPress={() => onPick(isLevel)} accessibilityLabel={isLevel ? 'Show the level' : 'Show the compass'} hitSlop={10}>
+      <TouchableOpacity key={String(isLevel)} onPress={() => onPick(isLevel)} accessibilityRole="button" accessibilityLabel={isLevel ? 'Show the level' : 'Show the compass'} accessibilityState={{ selected: levelMode === isLevel }} style={styles.dotButton}>
         <View style={[styles.dot, { backgroundColor: levelMode === isLevel ? ink : INK_FAINT }]} />
       </TouchableOpacity>
     ))}
@@ -49,6 +50,7 @@ const styles = StyleSheet.create({
   cardinal: { fontSize: FONT_SIZE.heading, fontWeight: '400' },
   place: { fontSize: FONT_SIZE.title, fontWeight: '300' },
   elevation: { fontSize: FONT_SIZE.heading, fontWeight: '300', marginTop: 18 },
-  dots: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  dots: { flexDirection: 'row', gap: 4, marginTop: 8 },
+  dotButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4 },
 });

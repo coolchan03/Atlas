@@ -184,7 +184,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   };
 
   const galleryCard = (
-    <AnimatedPressable style={styles.galleryCard} onPress={() => navigation.navigate('Gallery')} hapticType="selection" testID="home-gallery">
+    <AnimatedPressable style={styles.galleryCard} onPress={() => navigation.navigate('Gallery')} hapticType="selection" testID="home-gallery" accessibilityRole="button" accessibilityLabel={`Image Gallery, ${generatedImages.length} ${generatedImages.length === 1 ? 'image' : 'images'}`}>
       <Icon name="grid" size={18} color={colors.primary} />
       <View style={styles.galleryCardInfo}>
         <Text style={styles.galleryCardTitle}>Image Gallery</Text>
@@ -196,7 +196,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     </AnimatedPressable>
   );
   const toolRow = ([screen, icon, title, meta, testID]: [string, string, string, string, string]) => (
-    <AnimatedPressable key={testID} style={styles.galleryCard} onPress={() => navigation.navigate(screen as any)} hapticType="selection" testID={testID}>
+    <AnimatedPressable key={testID} style={styles.galleryCard} onPress={() => navigation.navigate(screen as any)} hapticType="selection" testID={testID} accessibilityRole="button" accessibilityLabel={`${title}. ${meta}`}>
       <Icon name={icon} size={18} color={colors.primary} />
       <View style={styles.galleryCardInfo}>
         <Text style={styles.galleryCardTitle}>{title}</Text>

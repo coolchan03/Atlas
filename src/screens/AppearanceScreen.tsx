@@ -12,6 +12,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useAppStore } from '../stores';
 import { parseCustomTheme, ACCENTS, SKINS, CHAT_LAYOUTS, FONT_CHOICES, PALETTES, TEXT_SIZES, LAYOUT_MODES, DEFAULT_ACCENT, DEFAULT_PALETTE, type Appearance } from '../theme/appearance';
 import { ThemePreview } from '../components/ThemePreview';
@@ -27,7 +28,7 @@ import { currentTarget } from '../platform/featureSupport';
 import { ConnectButton } from '../connect/ConnectButton';
 
 const uiStyles = StyleSheet.create({
-  themeInput: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
+  themeInput: { borderWidth: 1, borderRadius: 8, padding: SPACING.sm + SPACING.xxs, minHeight: 90 },
 });
 
 
@@ -139,7 +140,7 @@ export const AppearanceScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back} accessibilityLabel="Back">
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back} accessibilityRole="button" accessibilityLabel="Back" testID="appearance-back">
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Appearance & AI style</Text>
@@ -179,7 +180,7 @@ export const AppearanceScreen: React.FC = () => {
 
         <Text style={styles.label}>Import a theme</Text>
         <Text style={styles.note}>Paste a theme file: {'{"name":"Mine","light":{"background":"#fff8f0","primary":"#c2410c"},"dark":{"background":"#1a1008"},"cornerRadius":1.5}'}. Colour names: background, surface, surfaceLight, surfaceHover, border, borderLight, divider, text, textSecondary, textMuted, primary, primaryDark, error, borderFocus.</Text>
-        <TextInput testID="theme-json" value={themeText} onChangeText={setThemeText} multiline autoCapitalize="none" autoCorrect={false} placeholder="Paste theme JSON" placeholderTextColor={colors.textMuted} style={[styles.note, [{ color: colors.text, borderColor: colors.border }, uiStyles.themeInput]]} />
+        <TextInput testID="theme-json" accessibilityLabel="Theme JSON" value={themeText} onChangeText={setThemeText} multiline autoCapitalize="none" autoCorrect={false} placeholder="Paste theme JSON" placeholderTextColor={colors.textMuted} style={[styles.note, [{ color: colors.text, borderColor: colors.border }, uiStyles.themeInput]]} />
         <Button title="Apply theme" onPress={importTheme} testID="theme-apply" />
         {!!themeMsg && <Text testID="theme-msg" style={styles.note}>{themeMsg}</Text>}
         {!!appearance.custom && <Button title={`Remove "${appearance.custom.name}"`} variant="outline" onPress={() => { setLook({ custom: undefined }); setThemeMsg('Removed.'); }} testID="theme-remove" />}
@@ -354,28 +355,28 @@ export const AppearanceScreen: React.FC = () => {
 const createStyles = (colors: ThemeColors) => ({
   container: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: SPACING.md, paddingVertical: SPACING.md },
-  back: { padding: SPACING.xs, marginRight: SPACING.sm },
+  back: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: SPACING.xs },
   title: { ...TYPOGRAPHY.h2, color: colors.text },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2 },
   fold: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: SPACING.sm },
-  foldHead: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, paddingVertical: SPACING.md },
+  foldHead: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, paddingVertical: SPACING.md, minHeight: SIZES.touchTarget },
   foldTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   section: { ...TYPOGRAPHY.h2, color: colors.text, marginTop: SPACING.lg, marginBottom: SPACING.xs },
   label: { ...TYPOGRAPHY.label, color: colors.textSecondary, marginTop: SPACING.md, marginBottom: SPACING.sm, textTransform: 'uppercase' as const },
   note: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm },
-  chip: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, maxWidth: '100%' as const },
+  chip: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget, maxWidth: '100%' as const },
   chipOn: { borderColor: colors.primary, backgroundColor: colors.surface },
   chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text, flexShrink: 0 },
   chipTextOn: { color: colors.primary },
   // A long hint wraps inside the chip instead of pushing it past the screen edge.
   chipHint: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted, flexShrink: 1 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: colors.borderLight },
-  swatch: { width: 36, height: 36, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const },
+  swatch: { width: SIZES.touchTarget, height: SIZES.touchTarget, borderRadius: SIZES.touchTarget / 2, alignItems: 'center' as const, justifyContent: 'center' as const },
   swatchOn: { borderWidth: 3, borderColor: colors.text },
   preview: { marginTop: SPACING.lg, padding: SPACING.md, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: SPACING.xs },
   previewTitle: { ...TYPOGRAPHY.h2, color: colors.primary },
   previewBody: { ...TYPOGRAPHY.body, color: colors.text },
   previewMeta: { ...TYPOGRAPHY.meta, color: colors.textMuted },
-  input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.md, minHeight: 44, textAlignVertical: 'top' as const },
+  input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.md, minHeight: SIZES.touchTarget, textAlignVertical: 'top' as const },
 });

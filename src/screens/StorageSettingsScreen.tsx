@@ -34,6 +34,7 @@ export const StorageSettingsScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const [storageUsed, setStorageUsed] = useState(0);
   const [availableStorage, setAvailableStorage] = useState(0);
+  const [storageError, setStorageError] = useState(false);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const [conflictsOpen, setConflictsOpen] = useState(focusedOnConflicts);
   const [storageRefreshToken, setStorageRefreshToken] = useState(0);
@@ -66,16 +67,22 @@ export const StorageSettingsScreen: React.FC = () => {
   });
 
   const loadStorageInfo = useCallback(async () => {
-    const used = await modelManager.getStorageUsed();
-    const available = await modelManager.getAvailableStorage();
-    const usedBytes = used + imageStorageUsed;
-    setStorageUsed(usedBytes);
-    setAvailableStorage(available);
-    return { usedBytes, availableBytes: available };
+    try {
+      const used = await modelManager.getStorageUsed();
+      const available = await modelManager.getAvailableStorage();
+      const usedBytes = used + imageStorageUsed;
+      setStorageUsed(usedBytes);
+      setAvailableStorage(available);
+      setStorageError(false);
+      return { usedBytes, availableBytes: available };
+    } catch (error) {
+      setStorageError(true);
+      throw error;
+    }
   }, [imageStorageUsed]);
 
   useEffect(() => {
-    void loadStorageInfo();
+    loadStorageInfo().catch(() => undefined);
   }, [loadStorageInfo]);
 
   // Free up space removed files: reload the usage figures and the detailed lists below.
@@ -119,7 +126,7 @@ export const StorageSettingsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back"
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" testID="storage-back"
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -145,6 +152,11 @@ export const StorageSettingsScreen: React.FC = () => {
               <Text style={styles.legendText}>Free: {hardwareService.formatBytes(availableStorage)}</Text>
             </View>
           </View>
+          {storageError && (
+            <Text style={styles.hint} testID="storage-load-error">
+              Could not read storage use. Close and open this screen to try again.
+            </Text>
+          )}
         </Card>
 
         <FreeUpSpaceSection onChanged={handleFreeUpChanged} />
@@ -199,6 +211,8 @@ export const StorageSettingsScreen: React.FC = () => {
               <Text style={styles.sectionTitle}>Stale Downloads</Text>
               <TouchableOpacity
                 style={styles.clearAllButton}
+                accessibilityRole="button"
+                accessibilityLabel="Clear all stale downloads"
                 onPress={handleClearAllStaleDownloads}
               >
                 <Text style={styles.clearAllText}>Clear All</Text>
@@ -210,12 +224,12 @@ export const StorageSettingsScreen: React.FC = () => {
             {staleDownloads.map(entry => (
               <View key={entry.modelKey} style={styles.orphanedRow}>
                 <View style={styles.orphanedInfo}>
-                  <Text style={styles.orphanedName}>Download #{entry.downloadId}</Text>
+                  <Text style={styles.orphanedName}>Download #{entry.downloadId || entry.modelKey}</Text>
                   <Text style={styles.orphanedMeta}>
                     {entry.fileName || 'Unknown file'} • {entry.modelId || 'Unknown model'}
                   </Text>
                 </View>
-                <TouchableOpacity accessibilityLabel="Close"
+                <TouchableOpacity accessibilityLabel={`Clear stale download ${entry.downloadId || entry.modelKey}`} accessibilityRole="button"
                   style={styles.deleteButton}
                   onPress={() => handleClearStaleDownload(entry.modelKey)}
                 >

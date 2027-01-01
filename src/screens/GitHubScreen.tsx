@@ -47,7 +47,11 @@ export const GitHubScreen: React.FC = () => {
   const liveOn = useLiveAlerts((st) => st.enabled);
 
   useEffect(() => {
-    loadGitHubToken().then((t) => setConnected(!!t));
+    let alive = true;
+    loadGitHubToken()
+      .then((t) => { if (alive) setConnected(!!t); })
+      .catch((e) => { if (alive) setNote(errorText(e)); });
+    return () => { alive = false; };
   }, []);
 
   const saveToken = async () => {
@@ -64,10 +68,10 @@ export const GitHubScreen: React.FC = () => {
   };
 
   const testConnection = async () => {
-    const token = await loadGitHubToken();
-    if (!token) { setNote('Add a token first.'); return; }
-    setNote('Checking the connection…');
     try {
+      const token = await loadGitHubToken();
+      if (!token) { setNote('Add a token first.'); return; }
+      setNote('Checking the connection…');
       const user = await getUser(token);
       setLogin(user.login);
       setNote(`Connected as ${user.login}.`);
@@ -77,11 +81,15 @@ export const GitHubScreen: React.FC = () => {
   };
 
   const removeToken = async () => {
-    await saveGitHubToken('');
-    setConnected(false);
-    setLogin('');
-    setTokenInput('');
-    setNote('Token removed.');
+    try {
+      await saveGitHubToken('');
+      setConnected(false);
+      setLogin('');
+      setTokenInput('');
+      setNote('Token removed.');
+    } catch (e) {
+      setNote(errorText(e));
+    }
   };
 
   const addRepoPressed = () => {
@@ -144,6 +152,7 @@ export const GitHubScreen: React.FC = () => {
           <TextInput
             value={repoInput}
             onChangeText={setRepoInput}
+            accessibilityLabel="Repository owner and name"
             placeholder="owner/name"
             placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
@@ -176,7 +185,7 @@ export const GitHubScreen: React.FC = () => {
         <TouchableOpacity onPress={() => useLiveAlerts.getState().setEnabled(!liveOn)} style={styles.actionButton} testID="github-live-toggle" accessibilityRole="switch" accessibilityState={{ checked: liveOn }}>
           <Text style={[styles.action, { color: colors.primary }]}>{liveOn ? 'Turn off live alerts' : 'Turn on live alerts'}</Text>
         </TouchableOpacity>
-        {liveOn ? <TouchableOpacity onPress={() => { void checkLiveAlertsOnce(); }} style={styles.actionButton} testID="github-live-check">
+        {liveOn ? <TouchableOpacity onPress={() => { void checkLiveAlertsOnce().catch((e) => setNote(errorText(e))); }} style={styles.actionButton} testID="github-live-check" accessibilityRole="button" accessibilityLabel="Check live alerts now">
           <Text style={[styles.action, { color: colors.primary }]}>Check now</Text>
         </TouchableOpacity> : null}
         {note ? <Text style={[styles.meta, { color: colors.text }]} testID="github-note">{note}</Text> : null}

@@ -61,6 +61,18 @@ describe('skill health labels and recipe-only honesty', () => {
     expect(health.status).toBe('needs-key');
     expect(health.statusLabel).toBe('Needs API key');
     expect(health.missingText).toContain('API key OPENAI_API_KEY');
+    expect(health.executionClass).toBe('blocked');
+    expect(evaluateSkillHealth(keyed, { secretStates: { OPENAI_API_KEY: 'ready' }, model: large }).executionClass).toBe('executable');
+    expect(health.recipeOnly).toBe(false);
+  });
+
+  it('treats a skill that asks for approval as executable, not as a plain recipe', () => {
+    const approval = skill({ name: 'approval-only', body: 'Explain the plan in plain words.', requiresApproval: true });
+    const health = evaluateSkillHealth(approval, { model: large });
+    expect(health.executable).toBe(true);
+    expect(health.status).toBe('needs-approval');
+    expect(health.requiredActions).toContain('execute');
+    expect(health.executionClass).toBe('executable');
   });
 });
 

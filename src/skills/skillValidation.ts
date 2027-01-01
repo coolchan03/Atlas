@@ -53,8 +53,8 @@ export function skillDependencyGraph(skill: ParsedSkill, runtime: SkillRuntime =
 }
 
 /** What the skill asks the session to do, grouped so the person can review it before enabling the skill. */
-export function skillPermissionManifest(skill: ParsedSkill): SkillPermission[] {
-  const capability = analyzeSkillCapability(skill, defaultSkillRuntime());
+export function skillPermissionManifest(skill: ParsedSkill, runtime: SkillRuntime = defaultSkillRuntime()): SkillPermission[] {
+  const capability = analyzeSkillCapability(skill, runtime);
   const body = skill.body ?? '';
   const out: SkillPermission[] = [
     { kind: 'read-instructions', detail: `Follow the text instructions in SKILL.md (${skill.name}) for this request.` },
@@ -104,7 +104,9 @@ async function checkOperations(
     invoked.push(tool);
     try {
       const result = await runtime.invokeTool(tool, runtime.sampleArgs?.[tool] ?? {}, skill);
-      checks.push({ id: `tool:${tool}`, ok: result.ok === true, reason: result.ok ? `Smoke test passed for "${tool}".${result.detail ? ` ${result.detail}` : ''}` : `Smoke test failed for "${tool}": ${result.detail ?? 'the check did not pass'}.` });
+      const detail = result.detail ? ` ${result.detail}` : '';
+      const reason = result.ok ? `Smoke test passed for "${tool}".${detail}` : `Smoke test failed for "${tool}": ${result.detail ?? 'the check did not pass'}.`;
+      checks.push({ id: `tool:${tool}`, ok: result.ok === true, reason });
     } catch (error) {
       checks.push({ id: `tool:${tool}`, ok: false, reason: `Smoke test failed for "${tool}": ${error instanceof Error ? error.message : String(error)}` });
     }
@@ -127,7 +129,7 @@ export async function runSkillSmokeTest(skill: ParsedSkill, runtime: SkillSmokeR
   };
   const capability = analyzeSkillCapability(skill, merged);
   const graph = skillDependencyGraph(skill, merged);
-  const permissions = skillPermissionManifest(skill);
+  const permissions = skillPermissionManifest(skill, merged);
   const checks: SkillCheck[] = [structureCheck(skill), permissionCheck(permissions)];
   if (capability.blocked) {
     checks.push({ id: 'dependencies', ok: false, reason: capability.explanation });
@@ -165,7 +167,8 @@ export function formatSkillValidation(review: SkillDeepReview): string {
   const lines = review.checks.map((check) => `${check.ok ? 'PASS' : 'FAIL'} ${check.id}: ${check.reason}`);
   if (review.smoke) {
     lines.push(`STATUS: ${review.smoke.status}${review.smoke.functional ? '' : ' (not functional)'}`);
-    lines.push(`DEPENDENCIES: ${review.smoke.graph.nodes.map((n) => `${n.label}${n.available ? '' : ' [missing]'}`).join(', ')}`);
+    const dependencies = review.smoke.graph.nodes.map((n) => (n.available ? n.label : `${n.label} [missing]`)).join(', ');
+    lines.push(`DEPENDENCIES: ${dependencies}`);
   }
   return lines.join('\n');
 }

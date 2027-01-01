@@ -13,6 +13,7 @@ import {
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { hardwareService, modelManager } from '../services';
 
 interface OrphanedFile {
@@ -30,6 +31,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
   const styles = useThemedStyles(createStyles);
   const [orphanedFiles, setOrphanedFiles] = useState<OrphanedFile[]>([]);
   const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
 
@@ -38,7 +40,8 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
     try {
       const orphaned = await modelManager.getOrphanedFiles();
       setOrphanedFiles(orphaned);
-    } catch (_error) { /* Silently fail — non-critical background scan */ logIgnored('OrphanedFilesSection.tsx line 41')(_error); } finally {
+      setScanError(false);
+    } catch (_error) { logIgnored('OrphanedFilesSection.tsx line 44')(_error); setScanError(true); } finally {
       setIsScanning(false);
     }
   }, []);
@@ -98,32 +101,34 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
             onPress: () => {
               const doDeleteAll = async () => {
                 setAlertState(hideAlert());
-                setIsScanning(true);
+                let failed = 0;
                 for (const file of orphanedFiles) {
                   try {
                     await modelManager.deleteOrphanedFile(file.path);
-                  } catch (_err) { /* continue with remaining files */ logIgnored('OrphanedFilesSection.tsx line 107')(_err); }
+                  } catch (_err) { failed += 1; logIgnored('OrphanedFilesSection.tsx line 111')(_err); }
                 }
-                setOrphanedFiles([]);
                 onStorageChange();
-                setIsScanning(false);
+                await scanForOrphanedFiles();
+                if (failed > 0) {
+                  setAlertState(showAlert('Some files were not deleted', `${failed} orphaned file(s) could not be removed. The list was checked again so you can retry.`));
+                }
               };
-              doDeleteAll();
+              void doDeleteAll();
             },
           },
         ],
       ),
     );
-  }, [orphanedFiles, onStorageChange]);
+  }, [orphanedFiles, onStorageChange, scanForOrphanedFiles]);
 
   return (
     <>
       <Card style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Orphaned Files</Text>
-          <TouchableOpacity accessibilityLabel="Refresh"
+          <TouchableOpacity accessibilityLabel="Refresh orphaned files" accessibilityRole="button" accessibilityState={{ disabled: isScanning, busy: isScanning }} testID="orphaned-refresh"
             style={styles.scanButton}
-            onPress={scanForOrphanedFiles}
+            onPress={() => { void scanForOrphanedFiles(); }}
             disabled={isScanning}
           >
             {isScanning ? (
@@ -135,8 +140,8 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
         </View>
 
         {orphanedFiles.length === 0 ? (
-          <Text style={styles.emptyText}>
-            {isScanning ? 'Scanning…' : 'No orphaned files found'}
+          <Text style={styles.emptyText} testID="orphaned-empty">
+            {isScanning ? 'Scanning…' : scanError ? 'Could not check for orphaned files. Tap refresh to try again.' : 'No orphaned files found'}
           </Text>
         ) : (
           <>
@@ -154,7 +159,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
                     {hardwareService.formatBytes(file.size)}
                   </Text>
                 </View>
-                <TouchableOpacity accessibilityLabel="Delete"
+                <TouchableOpacity accessibilityLabel={`Delete ${file.name}`} accessibilityRole="button" accessibilityState={{ disabled: isDeleting === file.path, busy: isDeleting === file.path }} testID={`orphaned-delete-${file.name}`}
                   style={styles.deleteButton}
                   onPress={() => handleDeleteFile(file)}
                   disabled={isDeleting === file.path}
@@ -169,6 +174,9 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
             ))}
             <TouchableOpacity
               style={styles.deleteAllButton}
+              accessibilityRole="button"
+              accessibilityLabel="Delete all orphaned files"
+              testID="orphaned-delete-all"
               onPress={handleDeleteAll}
             >
               <Icon name="trash-2" size={16} color={colors.error} />
@@ -205,7 +213,10 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     marginBottom: SPACING.md,
   },
   scanButton: {
-    padding: SPACING.sm,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   warningText: {
     ...TYPOGRAPHY.bodySmall,
@@ -238,16 +249,20 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   orphanedMeta: {
     ...TYPOGRAPHY.meta,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
   deleteButton: {
-    padding: SPACING.sm,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   deleteAllButton: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     gap: SPACING.sm,
+    minHeight: SIZES.touchTarget,
     marginTop: SPACING.md,
     paddingVertical: SPACING.md,
     backgroundColor: 'transparent',

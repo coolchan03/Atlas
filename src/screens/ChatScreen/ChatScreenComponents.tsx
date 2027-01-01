@@ -54,12 +54,12 @@ export const NoModelScreen: React.FC<{
     <View style={styles.header}>
       <View style={styles.headerRow}>
         {currentTarget() !== 'windows' && (
-          <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
         )}
         <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>New Chat</Text>
+          <Text style={styles.headerTitle} accessibilityRole="header">New Chat</Text>
         </View>
         <View style={styles.headerActions} />
       </View>
@@ -87,7 +87,7 @@ export const NoModelScreen: React.FC<{
               : 'Download a text or image model from the Models tab to get started.'}
           </Text>
           {hasAvailableModels && (
-            <TouchableOpacity style={styles.selectModelButton} onPress={() => setShowModelSelector(true)}>
+            <TouchableOpacity accessibilityRole="button" style={styles.selectModelButton} onPress={() => setShowModelSelector(true)}>
               <Text style={styles.selectModelButtonText}>Select Model</Text>
             </TouchableOpacity>
           )}
@@ -198,7 +198,7 @@ const WideHeaderActions: React.FC<{
           </TouchableOpacity>
         )}
         {onOpenLongTasks && (
-          <TouchableOpacity accessibilityLabel="Long tasks" testID="chat-long-tasks" style={styles.iconButton} onPress={onOpenLongTasks}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Long tasks" testID="chat-long-tasks" style={styles.iconButton} onPress={onOpenLongTasks}>
             <Icon name="briefcase" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
@@ -210,12 +210,12 @@ const WideHeaderActions: React.FC<{
           </TouchableOpacity>
         )}
         {onOpenSearch && (
-          <TouchableOpacity accessibilityLabel="Find in this chat" testID="chat-search-open" style={styles.iconButton} onPress={onOpenSearch}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Find in this chat" testID="chat-search-open" style={styles.iconButton} onPress={onOpenSearch}>
             <Icon name="search" size={19} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
         {activeConversation && !activeConversation.isPrivate && onOpenChatOptions && (
-          <TouchableOpacity accessibilityLabel="Chat options and privacy" testID="chat-more-options"
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Chat options and privacy" testID="chat-more-options"
             style={styles.iconButton} onPress={onOpenChatOptions}>
             <Icon name={activeConversation.pinVerifier ? 'lock' : 'more-horizontal'} size={19} color={colors.textSecondary} />
           </TouchableOpacity>
@@ -281,7 +281,7 @@ export const ChatHeader: React.FC<{
   <View style={styles.header}>
     <View style={styles.headerRow}>
       {currentTarget() !== 'windows' && (
-        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
       )}
@@ -360,7 +360,7 @@ export const EmptyChat: React.FC<{
       </View>
     </AnimatedEntry>
     <AnimatedEntry index={1} staggerMs={60}>
-      <Text style={styles.emptyChatTitle}>{isAgent ? 'What should Shelly do?' : 'Start a Conversation'}</Text>
+      <Text style={styles.emptyChatTitle} accessibilityRole="header">{isAgent ? 'What should Shelly do?' : 'Start a Conversation'}</Text>
     </AnimatedEntry>
     <AnimatedEntry index={2} staggerMs={60}>
       <Text style={styles.emptyChatShelly}>{isAgent ? 'Agent mode is on. Give Shelly a task.' : "Hi, I'm Shelly, your assistant."}</Text>
@@ -383,7 +383,7 @@ export const EmptyChat: React.FC<{
     )}
     {agentIntro ? agentIntro : (
       <AnimatedEntry index={3} staggerMs={60}>
-        <TouchableOpacity style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
+        <TouchableOpacity accessibilityRole="button" style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
           <View style={styles.projectHintIcon}>
             <Icon name={activeProject ? projectType(activeProject.kind).icon : 'folder'} size={15} color={colors.primary} testID="empty-chat-project-icon" />
           </View>
@@ -441,7 +441,7 @@ export const ImageProgressIndicator: React.FC<{
                 {imageGenerationProgress.step}/{imageGenerationProgress.totalSteps}
               </Text>
             )}
-            <TouchableOpacity accessibilityLabel="Stop making the image" style={styles.imageStopButton} onPress={onStop}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stop making the image" style={styles.imageStopButton} onPress={onStop}>
               <Icon name="x" size={16} color={colors.error} />
             </TouchableOpacity>
           </View>
@@ -473,20 +473,20 @@ export const ImageViewerModal: React.FC<{
 }> = ({ styles, colors, viewerImageUri, onClose, onSave, onEdit }) => (
   <Modal visible={!!viewerImageUri} transparent animationType="fade" onRequestClose={onClose}>
     <View style={styles.imageViewerContainer}>
-      <TouchableOpacity style={styles.imageViewerBackdrop} activeOpacity={1} onPress={onClose} />
+      <TouchableOpacity style={styles.imageViewerBackdrop} activeOpacity={1} onPress={onClose} accessible={false} />
       {viewerImageUri && (
         <View style={styles.imageViewerContent}>
           <Image source={{ uri: viewerImageUri }} style={styles.fullscreenImage} resizeMode="contain" />
           <View style={styles.imageViewerActions}>
-            <TouchableOpacity style={styles.imageViewerButton} onPress={onSave}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save image" style={styles.imageViewerButton} onPress={onSave}>
               <Icon name="download" size={24} color={colors.text} />
               <Text style={styles.imageViewerButtonText}>Save</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.imageViewerButton} onPress={onEdit} accessibilityRole="button" testID="chat-image-edit">
+            <TouchableOpacity style={styles.imageViewerButton} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit image" testID="chat-image-edit">
               <Icon name="edit-2" size={24} color={colors.text} />
               <Text style={styles.imageViewerButtonText}>Edit</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.imageViewerButton} onPress={onClose}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close image" style={styles.imageViewerButton} onPress={onClose}>
               <Icon name="x" size={24} color={colors.text} />
               <Text style={styles.imageViewerButtonText}>Close</Text>
             </TouchableOpacity>

@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { usePins } from '../pins/store';
 import { useArtifacts } from '../artifacts/store';
 import { useChatStore } from '../stores/chatStore';
@@ -27,7 +28,7 @@ export const ProjectPinnedSection: React.FC<{ projectId: string }> = ({ projectI
     <View style={styles.box} testID="project-pinned">
       <Text style={[styles.title, { color: colors.text }]}>Pinned from this project</Text>
       {items.map((item) => (
-        <TouchableOpacity key={`${item.kind}-${item.id}`} onPress={() => open(item)} accessibilityRole="button" testID={`project-pinned-${item.kind}-${item.id}`} style={styles.row}>
+        <TouchableOpacity key={`${item.kind}-${item.id}`} onPress={() => open(item)} accessibilityRole="button" accessibilityLabel={`${item.kind === 'pin' ? 'Pin' : 'Artifact'}: ${item.title}`} testID={`project-pinned-${item.kind}-${item.id}`} style={styles.row}>
           <Text style={[styles.kind, { color: colors.textMuted }]}>{item.kind === 'pin' ? 'Pin' : 'Artifact'}</Text>
           <View style={styles.flex}>
             <Text style={{ color: colors.text }} numberOfLines={2}>{item.title}</Text>
@@ -44,6 +45,6 @@ const styles = StyleSheet.create({
   title: { ...TYPOGRAPHY.h3 },
   meta: { ...TYPOGRAPHY.meta },
   kind: { ...TYPOGRAPHY.meta, width: 56 },
-  row: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start', minHeight: SIZES.touchTarget, paddingVertical: SPACING.xs },
   flex: { flex: 1 },
 });

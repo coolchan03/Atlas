@@ -37,10 +37,12 @@ export function MistakeReviewSection({ refreshKey }: { refreshKey: number }) {
     </TouchableOpacity>
     <Text style={[s.note, { color: colors.textSecondary }]}>Recorded failures and corrections. Corrections are study leads, not verified evidence.</Text>
     {expanded && <>
-      <TextInput value={query} onChangeText={setQuery} placeholder="Search recent mistakes" placeholderTextColor={colors.textMuted}
+      <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Search recent mistakes" placeholder="Search recent mistakes" placeholderTextColor={colors.textMuted}
         style={[s.input, { borderColor: colors.border, color: colors.text }]} testID="learning-mistakes-search" />
       {!!error && <ErrorState message={String(error)} retry={{ onPress: () => setAgain(n => n + 1) }} />}
-      {!error && !shown.length && <EmptyState icon="search" title="No matching recorded mistakes" body="Try a different filter, or clear it to see every mistake." />}
+      {!error && !shown.length && (filter
+        ? <EmptyState icon="search" title="No matching recorded mistakes" body="Try a different filter, or clear it to see every mistake." />
+        : <EmptyState icon="list" title="No recorded mistakes yet" body="When a practice answer misses, it appears here for review." />)}
       {shown.slice(0, 40).map(e => <MistakeCard key={e.id} item={e} />)}
       {shown.length > 40 && <Text style={[s.note, { color: colors.textMuted }]}>Showing 40 of {shown.length} matches from the latest 100. Narrow the search to see others.</Text>}
     </>}

@@ -47,6 +47,7 @@ export const AgentChatIntro: React.FC<AgentChatIntroProps> = ({ mode, starter = 
         disabled={!onChangeProject}
         accessibilityRole={onChangeProject ? 'button' : 'text'}
         accessibilityLabel={`${folderLine}${onChangeProject ? '. Change project' : ''}`}
+        hitSlop={onChangeProject ? 6 : undefined}
         testID="agent-project-folder"
       >
         <Icon name="folder" size={14} color={colors.primary} />
@@ -125,7 +126,7 @@ export const AgentChatIntro: React.FC<AgentChatIntroProps> = ({ mode, starter = 
 
 const styles = StyleSheet.create({
   // Stretched: inside the centred empty chat the box otherwise shrank to the icons and hid every label.
-  wrap: { alignSelf: 'stretch', marginHorizontal: SPACING.md, marginBottom: SPACING.sm, padding: SPACING.sm, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, gap: 2 },
+  wrap: { alignSelf: 'stretch', marginHorizontal: SPACING.md, marginBottom: SPACING.sm, padding: SPACING.sm, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, gap: SPACING.xxs },
   projectRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 36, paddingHorizontal: SPACING.xs },
   projectText: { ...TYPOGRAPHY.meta, flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.xs },

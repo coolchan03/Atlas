@@ -59,6 +59,22 @@ describe('skill capability labels separate instructions from executable needs', 
     expect(mcp.blocked).toBe(true);
     expect(mcp.missingMcp).toBe(true);
     expect(mcp.explanation).toMatch(/MCP server/);
+
+    const requiredMcp: ParsedSkill = skill({
+      name: 'ledger-reader', description: 'Read the ledger. Use when the person asks for account totals.', body: 'Read the ledger totals.',
+      mcpRequirements: [{ server: 'aera', tool: 'get_profit_and_loss' }],
+    });
+    const disconnected = analyzeSkillCapability(requiredMcp, { availableTools: [], mcpConnections: {} });
+    expect(disconnected.instructionOnly).toBe(false);
+    expect(disconnected.mcpServers).toContain('aera');
+    expect(disconnected.missingMcp).toBe(true);
+    expect(disconnected.blocked).toBe(true);
+    const connected = analyzeSkillCapability(requiredMcp, {
+      availableTools: [],
+      mcpConnections: { aera: { connected: true, tools: { get_profit_and_loss: {} } } },
+    });
+    expect(connected.blocked).toBe(false);
+    expect(connected.instructionOnly).toBe(false);
   });
 
   it('reports import readiness before promising a skill can run', () => {
@@ -114,6 +130,8 @@ describe('deep skill validation: dependency graph, permissions and smoke tests',
     });
     const kinds = skillPermissionManifest(rich).map((p) => p.kind);
     expect(kinds).toEqual(expect.arrayContaining(['read-instructions', 'filesystem', 'network', 'send', 'payments']));
+    const toolOnly = skill({ name: 'web-tool-only', description: 'Check with a tool. Use when facts need a source.', body: 'Use `web_search` to check the claim.' });
+    expect(skillPermissionManifest(toolOnly, { availableTools: ['web_search'] }).map((p) => p.kind)).toContain('network');
   });
 
   it('marks an instruction-only skill functional with no executable operations', async () => {

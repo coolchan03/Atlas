@@ -133,7 +133,7 @@ export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded
           <TouchableOpacity testID="remote-servers-back" accessibilityRole="button" accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
             <Icon name="chevron-left" size={24} color={theme.colors.text} />
           </TouchableOpacity>
-          <Text style={styles.title}>Remote Servers</Text>
+          <Text style={styles.title} accessibilityRole="header">Remote Servers</Text>
           <ConnectButton />
         </View>
       )}
@@ -155,7 +155,7 @@ export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded
               <Icon name="plus" size={20} color={theme.colors.background} />
               <Text style={styles.addButtonText}>Add Server</Text>
             </TouchableOpacity>
-            <TouchableOpacity testID="remote-scan-button" accessibilityRole="button" accessibilityLabel="Scan Network" style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
+            <TouchableOpacity testID="remote-scan-button" accessibilityRole="button" accessibilityLabel="Scan Network" accessibilityState={{ disabled: isScanning, busy: isScanning }} style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
               {isScanning ? (
                 <ActivityIndicator size="small" color={theme.colors.text} />
               ) : (
@@ -201,6 +201,7 @@ export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded
                       style={styles.actionButton}
                       onPress={() => handleTestServer(server.id)}
                       disabled={isTesting}
+                      accessibilityState={{ disabled: isTesting, busy: isTesting }}
                     >
                       {isTesting ? (
                         <ActivityIndicator size="small" color={theme.colors.text} />
@@ -240,7 +241,7 @@ export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded
               <Icon name="plus" size={20} color={theme.colors.background} />
               <Text style={styles.addButtonText}>Add Another Server</Text>
             </TouchableOpacity>
-            <TouchableOpacity testID="remote-scan-another-button" accessibilityRole="button" accessibilityLabel="Scan Network" style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
+            <TouchableOpacity testID="remote-scan-another-button" accessibilityRole="button" accessibilityLabel="Scan Network" accessibilityState={{ disabled: isScanning, busy: isScanning }} style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
               {isScanning ? (
                 <ActivityIndicator size="small" color={theme.colors.text} />
               ) : (

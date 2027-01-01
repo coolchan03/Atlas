@@ -1,7 +1,8 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 import {Button} from '../../components/Button';
 import {useTheme} from '../../theme';
+import {SPACING} from '../../constants';
 import {createHistoryReviewSession,type ArchiveReport,type HistoryReview} from '../../learning/reportHistoryReview';
 import {readHistoryCheckpoint,saveHistoryCheckpoint,clearHistoryCheckpoint} from '../../learning/historyCheckpointStorage';
 import {learningKnowledgeDb as db} from '../../learning/knowledgeDb';
@@ -22,27 +23,32 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
   const [savedCount,setSavedCount]=useState(0);
   const [storageWarning,setStorageWarning]=useState(false);
   const [error,setError]=useState('');
+  const [errorSource,setErrorSource]=useState<'load'|'scan'|null>(null);
   const active=useRef<{cancelled:boolean}|null>(null);
   const session=useRef<ReturnType<typeof createHistoryReviewSession>|null>(null);
   useEffect(()=>{
-    session.current=null;setScan(null);setBusy(false);setError('');setSavedCount(0);setStorageWarning(false);
+    session.current=null;setScan(null);setBusy(false);setError('');setErrorSource(null);setSavedCount(0);setStorageWarning(false);
     let live=true;
     readHistoryCheckpoint(subjectId).then(saved=>{if(live)setSavedCount(saved&&!saved.done?saved.offset:0);}).catch(logIgnored('history checkpoint read'));
     return ()=>{live=false;if(active.current)active.current.cancelled=true;active.current=null;session.current=null;};
   },[subjectId,revision]);
-  useEffect(()=>{
-    if(!opened)return;
+  const loadRows=useCallback(()=>{
     try{
       setCount(db.reportCount(subjectId));
       setRows(db.reportPage(subjectId,PAGE,page*PAGE));
       setExpanded('');
-    }catch(e){setError(String((e as Error)?.message??e));}
-  },[opened,subjectId,page,revision]);
+      setError('');setErrorSource(null);
+    }catch(e){setError(String((e as Error)?.message??e));setErrorSource('load');}
+  },[subjectId,page]);
+  useEffect(()=>{
+    if(!opened)return;
+    loadRows();
+  },[opened,loadRows,revision]);
   const start=async()=>{
     if(active.current||running)return;
     const token={cancelled:false};
     active.current=token;
-    setBusy(true);setError('');
+    setBusy(true);setError('');setErrorSource(null);
     try{
       if(!session.current?.snapshot().more){
         const next=createHistoryReviewSession({count:()=>db.reportCount(subjectId),page:(n,offset)=>db.reportPage(subjectId,n,offset) as ArchiveReport[]});
@@ -64,7 +70,7 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
         },
       });
       if(active.current===token)setScan(result);
-    }catch(e){if(active.current===token){session.current=null;setError(String((e as Error)?.message??e));if(!token.cancelled){await clearHistoryCheckpoint(subjectId).catch(()=>undefined);setSavedCount(0);}}}
+    }catch(e){if(active.current===token){session.current=null;setError(String((e as Error)?.message??e));setErrorSource('scan');if(!token.cancelled){await clearHistoryCheckpoint(subjectId).catch(()=>undefined);setSavedCount(0);}}}
     finally{if(active.current===token){active.current=null;setBusy(false);}}
   };
   return <View style={[s.panel,{borderColor:colors.border}]}>
@@ -101,8 +107,8 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
           <Text selectable style={{color:colors.text}}>{c.b.question} · {new Date(c.b.at).toLocaleDateString()}{'\n'}{c.b.text}</Text>
         </View>)}
       </>}
-      {!!error && <ErrorState message={String(error)} />}
+      {!!error && <ErrorState message={String(error)} retry={{label:'Try again',disabled:busy||running,onPress:()=>{if(errorSource==='scan'){setError('');setErrorSource(null);void start();}else{loadRows();}}}} />}
     </>}
   </View>;
 }
-const s=StyleSheet.create({panel:{borderWidth:1,borderRadius:10,padding:12,gap:8},row:{flexDirection:'row',gap:8},report:{borderTopWidth:1,paddingVertical:8,gap:5}});
+const s=StyleSheet.create({panel:{borderWidth:1,borderRadius:10,padding:SPACING.md,gap:SPACING.sm},row:{flexDirection:'row',gap:SPACING.sm},report:{borderTopWidth:1,paddingVertical:SPACING.sm,gap:SPACING.xs+SPACING.xxs}});

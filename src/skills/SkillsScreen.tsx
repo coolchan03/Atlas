@@ -88,7 +88,8 @@ function SkillControl({ skill, installed, colors, allowed, idPrefix = 'skill' }:
         onValueChange={(next) => setEnabled(skill.name, next)}
         trackColor={{ false: colors.border, true: `${colors.primary}80` }}
         thumbColor={on ? colors.primary : colors.textMuted}
-        accessibilityLabel={`Switch ${skill.name} ${on ? 'off' : 'on'}`}
+        accessibilityLabel={`${skill.name} skill`}
+        accessibilityState={{ checked: on, disabled: !allowed }}
         testID={`${idPrefix}-switch-${skill.name}`}
       />
     </View>
@@ -111,7 +112,8 @@ function SkillDetailsControl({ skill, installed, colors, idPrefix }: { skill: Pa
         onValueChange={(next) => setEnabled(skill.name, next)}
         trackColor={{ false: colors.border, true: `${colors.primary}80` }}
         thumbColor={value ? colors.primary : colors.textMuted}
-        accessibilityLabel={`Turn ${skill.name} ${installed.enabled ? 'off' : 'on'}`}
+        accessibilityLabel={`${skill.name} skill`}
+        accessibilityState={{ checked: value, disabled: !gate.allowed }}
         testID={`${idPrefix}-details-switch-${skill.name}`}
       />
     </View>
@@ -141,6 +143,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
   const [checking, setChecking] = useState(false);
   const [checkingReadiness, setCheckingReadiness] = useState(false);
   const [readinessText, setReadinessText] = useState('');
+  const [readinessFailed, setReadinessFailed] = useState(false);
   const [programOutcome, setProgramOutcome] = useState<ProgramCheckOutcome | null>(null);
   const recordPrograms = useProgramChecks((state) => state.record);
   const recordReceipt = useAcceptanceStore((state) => state.record);
@@ -149,7 +152,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
   const checkPrograms = async () => {
     setChecking(true);
     try {
-      const outcome = await checkSkillProgramsWithConsent({ plan: health.setup, consent: true, platform: 'windows', probe: probeProgramWithHost });
+      const outcome = await checkSkillProgramsWithConsent({ plan: health.setup, consent: true, platform: currentTarget(), probe: probeProgramWithHost });
       setProgramOutcome(outcome);
       recordPrograms(outcome.results);
       if (outcome.results.some((result) => result.status === 'present')) onProgramsUpdated();
@@ -168,10 +171,14 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
   };
   const checkReadiness = async () => {
     setCheckingReadiness(true);
+    setReadinessFailed(false);
     try {
       const receipt = await runSkillReadinessCheck({ skill, runtime: { platform: currentTarget() } });
       recordReceipt(receipt);
       setReadinessText(`Readiness receipt: ${receipt.status}. ${receipt.postcondition.detail}`);
+    } catch (error) {
+      setReadinessFailed(true);
+      setReadinessText(`Readiness check failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setCheckingReadiness(false);
     }
@@ -218,7 +225,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
         accessibilityState={{ disabled: checkingReadiness }} testID={`${idPrefix}-readiness-check-${skill.name}`}>
         <Text style={[styles.linkText, { color: colors.primary }]}>{checkingReadiness ? 'Checking readiness…' : 'Check readiness'}</Text>
       </TouchableOpacity>
-      {!!readinessText && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-readiness-result-${skill.name}`}>{readinessText}</Text>}
+      {!!readinessText && <Text style={[styles.meta, { color: readinessFailed ? colors.error : colors.textSecondary }]} testID={`${idPrefix}-readiness-result-${skill.name}`}>{readinessText}</Text>}
       {programOutcome ? (
         <View testID={`${idPrefix}-program-result-${skill.name}`} accessibilityRole="alert">
           <Text style={[styles.meta, { color: programOutcome.allowed ? colors.textSecondary : colors.error }]}>{programOutcome.reason}</Text>
@@ -317,7 +324,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill
 function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category: SkillCategory; skills: InstalledSkill[]; colors: Colors; onAdd: (s: ParsedSkill) => void; onRemove: (name: string) => void }) {
   const [open, setOpen] = useState(false);
   const offered = skillsForThisBuild(SKILL_LIBRARY).filter((l) => category.names.includes(l.name) && !skills.some((s) => s.name === l.name));
-  const on = skills.filter((s) => s.enabled).length;
+  const on = skills.filter((s) => s.enabled && skillActivationCheck(s).allowed).length;
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
       <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`skill-category-${category.id}`}>
@@ -368,14 +375,13 @@ function PendingPreview({ pending, colors, onAdd, onCancel }: { pending: ParsedS
 
 interface AddOwnProps {
   colors: Colors; adding: boolean; pasted: string; url: string;
-  onToggle: () => void; onPaste: (text: string) => void; onUrl: (text: string) => void;
-  onPick: () => void; onPickPack: () => void; onPreview: () => void; onPreviewUrl: () => void;
+  onToggle: () => void; onPaste: (text: string) => void; onUrl: (text: string) => void; onPick: () => void; onPickPack: () => void; onPreview: () => void; onPreviewUrl: () => void;
 }
 
 function AddOwnCard({ colors, adding, pasted, url, onToggle, onPaste, onUrl, onPick, onPickPack, onPreview, onPreviewUrl }: AddOwnProps) {
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={onToggle} accessibilityRole="button" testID="skill-add-own">
+      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={onToggle} accessibilityRole="button" accessibilityLabel="Add your own skill" accessibilityState={{ expanded: adding }} testID="skill-add-own">
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.text }]}>Add your own skill</Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>From a SKILL.md file or pasted text. Only add skills you trust: their text steers the AI.</Text>
@@ -388,11 +394,11 @@ function AddOwnCard({ colors, adding, pasted, url, onToggle, onPaste, onUrl, onP
           <Button title="Import a skill pack (zip of many skills, or several SKILL.md files)" variant="outline" onPress={onPickPack} testID="skill-pack-choose" />
           <Text style={[styles.meta, { color: colors.textMuted }]}>Or paste the text of a SKILL.md:</Text>
           <TextInput value={pasted} onChangeText={onPaste} multiline placeholder={'---\nname: my-skill\ndescription: When to use it\n---\nWhat to do…'} placeholderTextColor={colors.textMuted}
-            style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="skill-paste" autoCapitalize="none" />
+            accessibilityLabel="Skill text" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="skill-paste" autoCapitalize="none" />
           <Button title="Preview" variant="outline" disabled={!pasted.trim()} onPress={onPreview} testID="skill-preview-button" />
           <Text style={[styles.meta, { color: colors.textMuted }]}>Or give the https:// address of a SKILL.md file (for example a raw GitHub link):</Text>
           <TextInput value={url} onChangeText={onUrl} placeholder="https://example.com/SKILL.md" placeholderTextColor={colors.textMuted}
-            style={[styles.input, styles.urlInput, { color: colors.text, borderColor: colors.border }]} testID="skill-url" autoCapitalize="none" autoCorrect={false} />
+            accessibilityLabel="Skill file address" style={[styles.input, styles.urlInput, { color: colors.text, borderColor: colors.border }]} testID="skill-url" autoCapitalize="none" autoCorrect={false} />
           <Button title="Preview from address" variant="outline" disabled={!url.trim()} onPress={onPreviewUrl} testID="skill-url-preview" />
         </View>
       ) : null}
@@ -419,19 +425,21 @@ export const SkillsScreen: React.FC = () => {
 
   const preview = (read: () => Promise<ParsedSkill | null> | ParsedSkill) => {
     setError(null);
+    setPending(null);
     setPendingPack(null);
     Promise.resolve().then(read).then((s) => { if (s) setPending(s); }).catch((e) => setError(String(e?.message || e)));
   };
   const previewPack = () => {
     setError(null);
     setPending(null);
+    setPendingPack(null);
     Promise.resolve().then(() => pickSkills()).then((pack) => {
       if (!pack) return;
       if (pack.skills.length === 1) setPending(pack.skills[0]);
       else setPendingPack(pack.skills);
     }).catch((e) => setError(String(e?.message || e)));
   };
-  const closePreview = () => { setPending(null); setPasted(''); setAdding(false); };
+  const closePreview = () => { setPending(null); setPendingPack(null); setPasted(''); setUrl(''); setAdding(false); };
   const confirmRemove = (name: string) => Alert.alert('Archive this skill?', `/${name} moves to Archive. Nothing is deleted; you can restore it later.`, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Archive', onPress: () => remove(name) },
   ]);
@@ -485,10 +493,8 @@ const styles = StyleSheet.create({
   instructions: { ...TYPOGRAPHY.bodySmall, fontSize: FONT_SIZE.small, borderTopWidth: 1, paddingTop: SPACING.sm, marginVertical: SPACING.sm },
   input: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, minHeight: 120, textAlignVertical: 'top', fontSize: FONT_SIZE.compact },
   urlInput: { minHeight: 48, textAlignVertical: 'center' },
-  actions: { flexDirection: 'row', gap: SPACING.sm },
-  form: { gap: SPACING.md },
-  addButton: { minHeight: 48, minWidth: 64, justifyContent: 'center', alignItems: 'center' },
-  switchWrap: { minHeight: 48, minWidth: 52, justifyContent: 'center', alignItems: 'center' },
+  actions: { flexDirection: 'row', gap: SPACING.sm }, form: { gap: SPACING.md },
+  addButton: { minHeight: 48, minWidth: 64, justifyContent: 'center', alignItems: 'center' }, switchWrap: { minHeight: 48, minWidth: 52, justifyContent: 'center', alignItems: 'center' },
   linkButton: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 48 },
   linkText: { ...TYPOGRAPHY.bodySmall, fontWeight: '400' },
 });

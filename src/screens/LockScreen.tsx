@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -29,6 +29,7 @@ interface LockScreenProps {
 export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
   const [passphrase, setPassphrase] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
+  const verifyingRef = useRef(false);
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const { colors } = useTheme();
@@ -58,6 +59,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
   }, [checkLockout, getLockoutRemaining]);
 
   const handleUnlock = useCallback(async () => {
+    if (verifyingRef.current) return;
     if (!passphrase.trim()) {
       setAlertState(showAlert('Error', 'Please enter your passphrase'));
       return;
@@ -67,6 +69,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
       return;
     }
 
+    verifyingRef.current = true;
     setIsVerifying(true);
 
     try {
@@ -99,6 +102,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
       logger.warn('[LockScreen] Passphrase verification failed:', error);
       setAlertState(showAlert('Error', 'Failed to verify passphrase'));
     } finally {
+      verifyingRef.current = false;
       setIsVerifying(false);
     }
   }, [passphrase, checkLockout, failedAttempts, recordFailedAttempt, resetFailedAttempts, onUnlock]);
@@ -121,7 +125,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
           <View style={styles.lockIconContainer}>
             <Icon name="lock" size={48} color={colors.primary} />
           </View>
-          <Text style={styles.title}>App Locked</Text>
+          <Text style={styles.title} accessibilityRole="header">App Locked</Text>
           <Text style={styles.subtitle}>
             Enter your passphrase to unlock
           </Text>
@@ -129,8 +133,8 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
 
         {isLockedOut ? (
           <View style={styles.lockoutContainer}>
-            <Text style={styles.lockoutText}>Too many failed attempts</Text>
-            <Text style={styles.lockoutTimer}>{formatTime(lockoutSeconds)}</Text>
+            <Text style={styles.lockoutText} accessibilityLiveRegion="polite">Too many failed attempts</Text>
+            <Text style={styles.lockoutTimer} accessibilityLiveRegion="polite">{formatTime(lockoutSeconds)}</Text>
             <Text style={styles.lockoutHint}>Please wait before trying again</Text>
           </View>
         ) : (
@@ -146,6 +150,8 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
               autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={handleUnlock}
+              editable={!isVerifying}
+              accessibilityLabel="Passphrase"
             />
 
             <Button
@@ -156,7 +162,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
             />
 
             {failedAttempts > 0 && (
-              <Text style={styles.attemptsText}>
+              <Text style={styles.attemptsText} accessibilityLiveRegion="polite">
                 {5 - failedAttempts} attempt{5 - failedAttempts === 1 ? '' : 's'} remaining
               </Text>
             )}
@@ -190,7 +196,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   content: {
     flex: 1,
     justifyContent: 'center' as const,
-    padding: 24,
+    padding: SPACING.xl,
   },
   header: {
     alignItems: 'center' as const,

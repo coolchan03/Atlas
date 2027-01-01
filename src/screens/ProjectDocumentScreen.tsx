@@ -39,7 +39,7 @@ function ExportDocumentButton({ name, text, disabled, styles, colors }: { name: 
       .catch((e) => Alert.alert('Could not export', whatToTry(e)));
   };
   return (
-    <TouchableOpacity disabled={off} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Export this document" testID="project-doc-export" onPress={onPress}>
+    <TouchableOpacity disabled={off} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Export this document" accessibilityState={{ disabled: off }} testID="project-doc-export" onPress={onPress}>
       <Icon name="download" size={20} color={off ? colors.textMuted : colors.text} />
     </TouchableOpacity>
   );
@@ -77,8 +77,8 @@ function ProtectedDocumentReader({params}:{params:RouteProps['params']}){
   const title=params.name||'Protected document';
   return <SafeAreaView style={styles.container} edges={fullscreen?[]:['top','bottom']}>
     {!fullscreen && <View style={styles.header}>
-      <TouchableOpacity onPress={()=>navigation.goBack()} style={styles.backButton} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text}/></TouchableOpacity>
-      <Text style={styles.title} numberOfLines={1}>{title}</Text>
+      <TouchableOpacity onPress={()=>navigation.goBack()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text}/></TouchableOpacity>
+      <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
       <TouchableOpacity onPress={()=>setFullscreen(true)} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Full screen" testID="project-doc-fullscreen-reader">
         <Icon name="maximize-2" size={20} color={colors.text}/>
       </TouchableOpacity>
@@ -200,7 +200,7 @@ function DocumentEditorBody({ editor, docId, projectId, wide, preview, setPrevie
     <DocumentPanes wide={wide} tools={draftTools}>
       <KeyboardAvoidingView style={styles.content} behavior={keyboardBehavior}>
         <Text style={styles.label}>Name</Text>
-        <TextInput value={name} onChangeText={editor.setName} placeholder="e.g. Current Progress" placeholderTextColor={colors.textMuted} style={styles.nameInput} testID="project-doc-name" />
+        <TextInput value={name} onChangeText={editor.setName} placeholder="e.g. Current Progress" placeholderTextColor={colors.textMuted} style={styles.nameInput} testID="project-doc-name" accessibilityLabel="Document name" />
         <View style={styles.modeRow}>
           <Text style={styles.label}>Text</Text>
           <View style={styles.modeActions}>
@@ -212,7 +212,7 @@ function DocumentEditorBody({ editor, docId, projectId, wide, preview, setPrevie
         {isResearchNotebook(text) && <Button title="Add research entry" variant="outline" size="small" disabled={editor.saving} onPress={() => setEntryOpen(true)} testID="project-doc-add-research-entry" />}
         {entryOpen && <NotebookEntryEditor projectId={projectId} documentId={docId} text={text} onAdd={next => { editor.setText(next); setEntryOpen(false); }} onClose={() => setEntryOpen(false)} />}
         {preview ? <DocumentReadView text={text} initialFormatted />
-          : <TextInput value={text} onChangeText={editor.setText} multiline placeholder="Write what every chat in this project should know." placeholderTextColor={colors.textMuted} style={styles.bodyInput} testID="project-doc-text" />}
+          : <TextInput value={text} onChangeText={editor.setText} multiline placeholder="Write what every chat in this project should know." placeholderTextColor={colors.textMuted} style={styles.bodyInput} testID="project-doc-text" accessibilityLabel="Document text" />}
         {!wide && toolsOpen && <View testID="project-doc-tools-inline">{draftTools}</View>}
         <Text style={styles.meta}>Every chat in this project reads this document. Protected projects keep it encrypted.</Text>
       </KeyboardAvoidingView>
@@ -243,7 +243,7 @@ function FullscreenDocumentEditor({ name, text, onChangeText, preview, onToggleP
         </View>
       ) : (
         <TextInput value={text} onChangeText={onChangeText} multiline placeholder="Write what every chat in this project should know."
-          placeholderTextColor={colors.textMuted} style={[styles.fullscreenInput, { marginBottom: Math.max(insets.bottom, SPACING.lg) }]} testID="project-doc-text-fullscreen" />
+          placeholderTextColor={colors.textMuted} style={[styles.fullscreenInput, { marginBottom: Math.max(insets.bottom, SPACING.lg) }]} testID="project-doc-text-fullscreen" accessibilityLabel="Document text" />
       )}
     </KeyboardAvoidingView>
   );
@@ -266,10 +266,10 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   return (
     <SafeAreaView style={styles.container} edges={fullscreen ? [] : ['top', 'bottom']}>
       {!fullscreen && <View style={styles.header}>
-        <TouchableOpacity onPress={editor.back} style={styles.backButton} accessibilityLabel="Back">
+        <TouchableOpacity onPress={editor.back} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back">
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title} numberOfLines={1}>{docId === undefined ? 'New shared document' : 'Shared document'}</Text>
+        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{docId === undefined ? 'New shared document' : 'Shared document'}</Text>
         <TouchableOpacity onPress={() => setFullscreen(true)} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Full screen" testID="project-doc-fullscreen">
           <Icon name="maximize-2" size={20} color={colors.text} />
         </TouchableOpacity>

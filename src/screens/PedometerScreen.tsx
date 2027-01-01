@@ -18,6 +18,7 @@ import { useEmergencyColors } from '../atlasTools/offGrid';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 import { fmtDistance, useUnits } from '../atlasTools/units';
 
 const Native: any = NativeModules.AtlasSensor;
@@ -34,7 +35,7 @@ const uiStyles = StyleSheet.create({
   statCard: { alignItems: 'center', padding: SPACING.lg, borderRadius: 10, borderWidth: 1, minWidth: 120 },
   statValue: { fontSize: FONT_SIZE.displayLg, marginTop: 6 },
   controlsRow: { marginTop: SPACING.xl, flexDirection: 'row', gap: SPACING.md },
-  controlButton: { paddingHorizontal: SPACING.xl, paddingVertical: SPACING.md, borderRadius: 10, alignItems: 'center', flexDirection: 'row', gap: SPACING.sm, borderWidth: 1 },
+  controlButton: { paddingHorizontal: SPACING.xl, paddingVertical: SPACING.md, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: SPACING.sm, borderWidth: 1, minHeight: SIZES.touchTarget },
   controlText: { fontSize: FONT_SIZE.bodyLarge },
   centerContent: { justifyContent: 'center' },
   centerText: { textAlign: 'center' },
@@ -51,27 +52,35 @@ export const PedometerScreen: React.FC = () => {
 
   const startCounting = useCallback(async () => {
     if (!Native) { setAvailable(false); return; }
-    if (Platform.OS === 'android' && Platform.Version >= 29) {
-      const granted = await PermissionsAndroid.request(
-        'android.permission.ACTIVITY_RECOGNITION' as any,
-        { title: 'Activity Recognition', message: 'The step counter needs motion tracking permission.', buttonPositive: 'Allow' },
-      );
-      if (granted !== PermissionsAndroid.RESULTS.GRANTED) { setAvailable(false); return; }
+    try {
+      if (Platform.OS === 'android' && Platform.Version >= 29) {
+        const granted = await PermissionsAndroid.request(
+          'android.permission.ACTIVITY_RECOGNITION' as any,
+          { title: 'Activity Recognition', message: 'The step counter needs motion tracking permission.', buttonPositive: 'Allow' },
+        );
+        if (granted !== PermissionsAndroid.RESULTS.GRANTED) { setAvailable(false); return; }
+      }
+      const ok = await Native.startPedometer().catch(() => false);
+      setAvailable(!!ok);
+      if (!ok) return;
+      const em = new NativeEventEmitter(Native);
+      emRef.current = em;
+      subRef.current = em.addListener('AtlasPedometer', (e: { steps: number }) => {
+        setSteps(e.steps);
+      });
+    } catch {
+      // A refused permission or a missing sensor shows the honest unavailable state instead of an endless start.
+      setAvailable(false);
     }
-    const ok = await Native.startPedometer().catch(() => false);
-    setAvailable(!!ok);
-    if (!ok) return;
-    const em = new NativeEventEmitter(Native);
-    emRef.current = em;
-    subRef.current = em.addListener('AtlasPedometer', (e: { steps: number }) => {
-      setSteps(e.steps);
-    });
   }, []);
 
   const stopCounting = useCallback(() => {
     subRef.current?.remove();
     subRef.current = null;
-    Native?.stopPedometer().catch(logIgnored('Native?.stopPedometer()'));
+    try {
+      const stopped = Native?.stopPedometer?.();
+      if (stopped && typeof stopped.catch === 'function') stopped.catch(logIgnored('Native?.stopPedometer()'));
+    } catch (skippedError) { /* the sensor may already be stopped */ logIgnored('Pedometer stop')(skippedError); }
   }, []);
 
   useEffect(() => {
@@ -124,6 +133,8 @@ export const PedometerScreen: React.FC = () => {
         </View>
         <View style={[uiStyles.controlsRow, { marginTop: SPACING.xl }]}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Reset step count"
             onPress={reset}
             style={[uiStyles.controlButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Icon name="refresh-cw" size={16} color={colors.text} />

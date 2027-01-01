@@ -161,6 +161,8 @@ export const ModelSettingsScreen: React.FC = () => {
                 onPress={() => setWhisperOpen(true)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
+                accessibilityLabel={`Transcription model: ${sttModelName ?? 'none selected'}`}
+                accessibilityHint="Opens the transcription model picker"
                 testID="stt-open-picker"
               >
                 <View style={styles.toggleInfo}>
@@ -201,7 +203,7 @@ export const ModelSettingsScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Model Settings</Text>
+        <Text style={styles.title} accessibilityRole="header">Model Settings</Text>
         <ConnectButton />
       </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column, twoPane && styles.contentWide]}>

@@ -110,7 +110,7 @@ const ModelEvictedBar: React.FC<{ visible: boolean; onPress: () => void; styles:
   if (!visible) return null;
   return (
     <Animated.View entering={FadeIn.duration(200)}>
-      <AnimatedPressable style={styles.pendingSettingsBar} onPress={onPress}>
+      <AnimatedPressable style={styles.pendingSettingsBar} onPress={onPress} accessibilityRole="button" accessibilityLabel="Model unloaded to free memory. Tap to continue">
         <Icon name="cpu" size={16} color={colors.warning} />
         <Text style={styles.pendingSettingsText}>Model unloaded to free memory - tap to continue</Text>
         <Icon name="refresh-cw" size={14} color={colors.warning} />
@@ -422,7 +422,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       )}
       {chat.hasPendingSettings && !chat.isCompacting && !chat.activeModelInfo?.isRemote && (
         <Animated.View entering={FadeIn.duration(200)}>
-          <AnimatedPressable testID="reload-model-banner" style={styles.pendingSettingsBar} onPress={chat.handleReloadTextModel}>
+          <AnimatedPressable testID="reload-model-banner" style={styles.pendingSettingsBar} onPress={chat.handleReloadTextModel} accessibilityRole="button" accessibilityLabel="Settings changed. Tap to reload model">
             <Icon name="alert-circle" size={16} color={colors.warning} />
             <Text style={styles.pendingSettingsText}>
               Settings changed - tap to reload model

@@ -24,8 +24,10 @@ function mount() {
 
 it('practises one drill type, keeps a note on a miss, and shows it when the question comes back', () => {
   const { rtl, r, store } = mount();
+  expect(r.getByTestId('practice-topic').props.accessibilityLabel).toBe('Topic or chapter');
   rtl.fireEvent.press(r.getByTestId('practice-more-toggle'));
   rtl.fireEvent.press(r.getByTestId('practice-pick-drill'));
+  expect(r.getByTestId('drill-bond-price').props.accessibilityRole).toBe('button');
   rtl.fireEvent.press(r.getByTestId('drill-bond-price'));
   const ids = Object.keys(store.getState().exercises);
   expect(ids.length).toBe(8);
@@ -51,8 +53,11 @@ it('turns misses into flashcards and takes a card out when it is known', () => {
   rtl.fireEvent.press(r.getByTestId('practice-cards'));
   expect(r.getByText(/What is a\?/)).toBeTruthy();
   expect(r.queryByTestId('card-answer')).toBeNull();
+  expect(r.getByTestId('card').props.accessibilityRole).toBe('button');
+  expect(r.getByTestId('card').props.accessibilityState).toEqual({ expanded: false });
   rtl.fireEvent.press(r.getByTestId('card'));
   expect(r.getByTestId('card-answer').props.children).toBe('42');
+  expect(r.getByTestId('card').props.accessibilityState).toEqual({ expanded: true });
   rtl.fireEvent.press(r.getByTestId('card-got'));
   expect(r.getByTestId('cards-empty')).toBeTruthy();
 });
@@ -62,6 +67,8 @@ it('runs a timed exam with no feedback until the end, then scores it by topic an
   rtl.act(() => { store.getState().addSet([calc('a', 'Tax', 1), calc('b', 'Audit', 2)]); });
   rtl.fireEvent.press(r.getByTestId('practice-mock-20'));
   expect(r.getByTestId('exam-clock').props.children.join('')).toMatch(/Question 1 of 2/);
+  expect(r.getByTestId('exam-flag').props.accessibilityRole).toBe('checkbox');
+  expect(r.getByTestId('exam-list').props.accessibilityRole).toBe('button');
   const first = r.getByTestId('exam-prompt').props.children;
   rtl.fireEvent.changeText(r.getByTestId('practice-input'), first.includes('a?') ? '1' : '2'); // right
   expect(r.queryByTestId('practice-result')).toBeNull(); // no feedback during the exam

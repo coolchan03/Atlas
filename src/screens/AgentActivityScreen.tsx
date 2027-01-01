@@ -52,10 +52,10 @@ export const AgentActivityScreen: React.FC = () => {
         title="Agent activity"
         right={entries.length > 0 ? (
           <View style={styles.actions}>
-            <TouchableOpacity onPress={() => Share.share({ title: 'Atlantis agent activity', message: formatActivity(entries) })} accessibilityRole="button" accessibilityLabel="Export activity" testID="activity-export">
+            <TouchableOpacity style={styles.tap} onPress={() => { void Share.share({ title: 'Atlantis agent activity', message: formatActivity(entries) }).catch(() => undefined); }} accessibilityRole="button" accessibilityLabel="Export activity" testID="activity-export">
               <Text style={[styles.action, { color: colors.primary }]}>Export</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => agentActivity.clear()} accessibilityRole="button" accessibilityLabel="Clear activity" testID="activity-clear">
+            <TouchableOpacity style={styles.tap} onPress={() => agentActivity.clear()} accessibilityRole="button" accessibilityLabel="Clear activity" testID="activity-clear">
               <Text style={[styles.action, { color: colors.primary }]}>Clear</Text>
             </TouchableOpacity>
           </View>
@@ -118,7 +118,7 @@ const ChangesSection: React.FC = () => {
         <View key={run} style={styles.suite} testID={`run-${run}`}>
           <View style={styles.rowTop}>
             <Text style={[styles.description, { color: colors.text }]}>{`Coding run: ${entries.filter((e) => e.run === run).length} file(s)`}</Text>
-            <TouchableOpacity onPress={() => undoWholeRun(run)} accessibilityRole="button" accessibilityLabel="Undo this coding run" testID={`undo-run-${run}`}>
+            <TouchableOpacity style={styles.tap} onPress={() => undoWholeRun(run)} accessibilityRole="button" accessibilityLabel="Undo this coding run" testID={`undo-run-${run}`}>
               <Text style={[styles.action, { color: colors.primary }]}>Undo this run</Text>
             </TouchableOpacity>
           </View>
@@ -130,10 +130,10 @@ const ChangesSection: React.FC = () => {
           <View style={styles.rowTop}>
             <Text style={[styles.description, { color: colors.text }]} numberOfLines={2}>{`${e.note}: ${e.path}`}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity onPress={() => toggleChanges(e.id)} accessibilityRole="button" accessibilityLabel={`Show the lines changed in ${e.path}`} testID={`changes-${e.id}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => toggleChanges(e.id)} accessibilityRole="button" accessibilityLabel={`Show the lines changed in ${e.path}`} testID={`changes-${e.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>{shown[e.id] !== undefined ? 'Hide changes' : 'Show changes'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => undo(e.id)} accessibilityRole="button" accessibilityLabel={`Undo change to ${e.path}`} testID={`undo-${e.id}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => undo(e.id)} accessibilityRole="button" accessibilityLabel={`Undo change to ${e.path}`} testID={`undo-${e.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Undo</Text>
               </TouchableOpacity>
             </View>
@@ -166,10 +166,10 @@ const SuitesSection: React.FC = () => {
           <View style={styles.rowTop}>
             <Text style={[styles.description, { color: colors.text }]}>{name}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity onPress={() => run(name)} accessibilityRole="button" accessibilityLabel={`Run suite ${name}`} testID={`suite-run-${name}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => run(name)} accessibilityRole="button" accessibilityLabel={`Run suite ${name}`} testID={`suite-run-${name}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Run</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => useTestSuites.getState().remove(name)} accessibilityRole="button" accessibilityLabel={`Delete suite ${name}`} testID={`suite-delete-${name}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => useTestSuites.getState().remove(name)} accessibilityRole="button" accessibilityLabel={`Delete suite ${name}`} testID={`suite-delete-${name}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Delete</Text>
               </TouchableOpacity>
             </View>
@@ -209,7 +209,8 @@ const styles = StyleSheet.create({
   suite: { gap: SPACING.xs, paddingTop: SPACING.xs },
   action: { ...TYPOGRAPHY.bodySmall },
   diff: { ...TYPOGRAPHY.meta, fontFamily: 'monospace' },
-  twoPane: { flexDirection: 'row' as const, gap: 16 },
+  tap: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
+  twoPane: { flexDirection: 'row' as const, gap: SPACING.lg },
   paneHalf: { flex: 1 },
 });
 

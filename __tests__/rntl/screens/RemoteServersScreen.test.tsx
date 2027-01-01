@@ -131,10 +131,16 @@ describe('RemoteServersScreen', () => {
   // Empty State
   // ==========================================================================
   describe('empty state', () => {
-    it('shows 48dp add and scan controls', () => {
+    it('shows 48dp add and scan controls with accessible roles and scan state', () => {
       const view = render(<RemoteServersScreen />);
       expect(StyleSheet.flatten(view.getByTestId('remote-add-button').props.style).minHeight).toBeGreaterThanOrEqual(48);
       expect(StyleSheet.flatten(view.getByTestId('remote-scan-button').props.style).minHeight).toBeGreaterThanOrEqual(48);
+      expect(view.getByTestId('remote-add-button').props.accessibilityRole).toBe('button');
+      const scan = view.getByTestId('remote-scan-button');
+      expect(scan.props.accessibilityRole).toBe('button');
+      expect(scan.props.accessibilityState).toEqual({ disabled: false, busy: false });
+      expect(view.getByText('Remote Servers').props.accessibilityRole).toBe('header');
+      expect(view.getByLabelText('Go back').props.accessibilityRole).toBe('button');
     });
 
     it('opens real hosted-provider API key pages and explains that hosted providers need a key', () => {

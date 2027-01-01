@@ -57,6 +57,7 @@ describe('reading a skill', () => {
     expect(() => parseSkill('---\nname: x\n---\nbody')).toThrow(/no description/);
     expect(() => parseSkill('---\nname: x\ndescription: y\n---\n')).toThrow(/no instructions/);
     expect(skillSlug('  My Skill!! v2 ')).toBe('my-skill-v2');
+    expect(skillSlug(`${'a'.repeat(63)} b`)).toBe('a'.repeat(63));
   });
 });
 

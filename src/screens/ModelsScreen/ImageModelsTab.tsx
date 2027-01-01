@@ -169,6 +169,7 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
       }
     }
   }, [hfModelsLoading, filteredHFModels.length, goTo]);
+  const noCatalog = !hfModelsLoading && !hfModelsError && availableHFModels.length === 0;
   let emptyMessage: string;
   let emptyBody: string;
   if (imageSearchQuery.trim()) {
@@ -177,10 +178,16 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
   } else if (hasActiveImageFilters) {
     emptyMessage = 'No models match your filters';
     emptyBody = 'Clear or change the filters above.';
+  } else if (noCatalog) {
+    emptyMessage = 'No image models found';
+    emptyBody = 'Check your connection, then try again.';
   } else {
     emptyMessage = 'All available models are downloaded';
     emptyBody = 'Every image model for this device is ready to use.';
   }
+  const showEmpty = noCatalog || shouldShowEmptyMessage({
+    loading: hfModelsLoading, error: hfModelsError, filtered: filteredHFModels, available: availableHFModels,
+  });
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled">
@@ -251,8 +258,15 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
         )}</TileGrid>
         )}
 
-        {shouldShowEmptyMessage({ loading: hfModelsLoading, error: hfModelsError, filtered: filteredHFModels, available: availableHFModels }) && (
-          <EmptyState icon="image" title={emptyMessage} body={emptyBody} />
+        {showEmpty && (
+          <EmptyState
+            icon="image"
+            title={emptyMessage}
+            body={emptyBody}
+            action={noCatalog && !imageSearchQuery.trim() && !hasActiveImageFilters
+              ? { label: 'Try again', onPress: () => loadHFModels(true) }
+              : undefined}
+          />
         )}
       </View>
     </ScrollView>
@@ -290,6 +304,8 @@ export const ImageModelsTab: React.FC<Props> = ({
             value={imageSearchQuery}
             onChangeText={setImageSearchQuery}
             returnKeyType="search"
+            autoCorrect={false}
+            accessibilityLabel="Search image models"
           />
           <TouchableOpacity
             style={[styles.recToggle, showRecommendedOnly && styles.recToggleActive]}
@@ -304,7 +320,7 @@ export const ImageModelsTab: React.FC<Props> = ({
           >
             <MaterialIcon name={showRecommendedOnly ? 'star' : 'star-border'} size={16} color={showRecommendedOnly ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
-          <TouchableOpacity accessibilityLabel="Settings"
+          <TouchableOpacity accessibilityLabel="Image model filters"
             accessibilityRole="button"
             accessibilityState={{ expanded: imageFiltersVisible }}
             style={[styles.filterToggle, (imageFiltersVisible || hasActiveImageFilters) && styles.filterToggleActive]}

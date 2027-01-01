@@ -121,7 +121,7 @@ export function useTextModels(setAlertState: (s: AlertState) => void) {
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { loadDownloadedModels(); }, []);
+  useEffect(() => { loadDownloadedModels().catch(logIgnored('loading downloaded text models')); }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { Button } from '../components';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useAppStore } from '../stores/appStore';
@@ -54,11 +55,10 @@ export const CallSetupScreen: React.FC = () => {
   const call = async () => {
     setBusy(true);
     remember(choice);
-    await startCall((screen, params) => navigation.navigate(screen, params), choice);
-    setBusy(false);
+    try { await startCall((screen, params) => navigation.navigate(screen, params), choice); } finally { setBusy(false); }
   };
   const lastName = last.agentId ? agents.find((a) => a.id === last.agentId)?.name : undefined;
-  const callAgain = async () => { setBusy(true); await startCall((screen, params) => navigation.navigate(screen, params), last); setBusy(false); };
+  const callAgain = async () => { setBusy(true); try { await startCall((screen, params) => navigation.navigate(screen, params), last); } finally { setBusy(false); } };
   const save = () => {
     addShortcut({ title: callTitle(choice.agentId), action: 'call', agentId: choice.agentId, modelId: choice.modelId, projectId: choice.projectId, voiceProfileId: choice.voiceProfileId });
     Alert.alert('Saved on Home', `${callTitle(choice.agentId)} is now a one-tap button on the Home screen.`);
@@ -92,5 +92,5 @@ const styles = StyleSheet.create({
   label: { ...TYPOGRAPHY.h3, marginTop: SPACING.sm },
   hint: { ...TYPOGRAPHY.bodySmall },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.xs },
-  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget, justifyContent: 'center' },
 });

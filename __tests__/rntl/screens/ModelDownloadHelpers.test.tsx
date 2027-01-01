@@ -205,6 +205,14 @@ describe('NetworkSection', () => {
     fireEvent.press(getByTestId('discovered-server-server-1-connect'));
     expect(onConnect).toHaveBeenCalledWith(mockServer);
   });
+
+  it('marks the scan button busy and disabled, and labels both actions for screen readers', () => {
+    const { getByLabelText, rerender } = render(<NetworkSection {...defaultNetworkProps} />);
+    expect(getByLabelText('Scan network for servers').props.accessibilityState).toEqual({ disabled: false, busy: false });
+    expect(getByLabelText('Add a server manually').props.accessibilityRole).toBe('button');
+    rerender(<NetworkSection {...defaultNetworkProps} isCheckingNetwork />);
+    expect(getByLabelText('Scan network for servers').props.accessibilityState).toEqual({ disabled: true, busy: true });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -297,6 +305,12 @@ describe('ServerCard', () => {
     );
     expect(getByTestId('discovered-server-server-1-connect')).toBeTruthy();
     expect(queryByTestId('discovered-server-server-1-connected')).toBeNull();
+  });
+
+  it('gives Connect a button role and a label that names the server', () => {
+    const { getByLabelText } = render(<ServerCard {...defaultCardProps} />);
+    const connect = getByLabelText('Connect to Ollama (192.168.1.10)');
+    expect(connect.props.accessibilityRole).toBe('button');
   });
 });
 

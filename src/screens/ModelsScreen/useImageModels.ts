@@ -84,7 +84,7 @@ export function useImageModels(setAlertState: (s: AlertState) => void) {
       const downloaded = await modelManager.getDownloadedImageModels();
       setDownloadedImageModels(downloaded);
     };
-    init();
+    init().catch(logIgnored('loading downloaded image models'));
   }, [setDownloadedImageModels]);
 
   useEffect(() => {
@@ -122,7 +122,7 @@ export function useImageModels(setAlertState: (s: AlertState) => void) {
       }
     };
 
-    resumeProcessingDownloads();
+    resumeProcessingDownloads().catch(logIgnored('resuming processing image downloads'));
     return () => { cancelled = true; };
     // makeDeps intentionally omitted: it is recreated each render and current store
     // values are read when resumeProcessingDownloads runs.

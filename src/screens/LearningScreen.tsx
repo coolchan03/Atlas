@@ -41,7 +41,7 @@ import { ConnectButton } from '../connect/ConnectButton';
 const uiStyles = StyleSheet.create({
   flushTop: { marginTop: 0 },
   textRegular: { fontWeight: '400' },
-  topSmall: { marginTop: 6 },
+  topSmall: { marginTop: SPACING.xs + SPACING.xxs },
   buttonTop: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
 });
 
@@ -51,13 +51,15 @@ const KIND_ICON: Record<string, string> = {
 };
 
 function Stepper({ label, value, onChange, colors, styles }: any) {
+  const atMin = value <= 1;
+  const atMax = value >= 20;
   return (
     <View style={styles.stepper}>
       <Text style={styles.stepLabel}>{label}</Text>
       <View style={styles.stepRow}>
-        <TouchableOpacity accessibilityLabel="Remove" onPress={() => onChange(Math.max(1, value - 1))} style={styles.stepBtn}><Icon name="minus" size={16} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Decrease ${label}`} disabled={atMin} accessibilityState={{ disabled: atMin }} onPress={() => onChange(Math.max(1, value - 1))} style={[styles.stepBtn, atMin && styles.dim]}><Icon name="minus" size={16} color={colors.text} /></TouchableOpacity>
         <Text style={styles.stepValue}>{value}</Text>
-        <TouchableOpacity accessibilityLabel="Add" onPress={() => onChange(Math.min(20, value + 1))} style={styles.stepBtn}><Icon name="plus" size={16} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Increase ${label}`} disabled={atMax} accessibilityState={{ disabled: atMax }} onPress={() => onChange(Math.min(20, value + 1))} style={[styles.stepBtn, atMax && styles.dim]}><Icon name="plus" size={16} color={colors.text} /></TouchableOpacity>
       </View>
     </View>
   );
@@ -227,6 +229,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           <Text style={styles.label}>Task to become an expert at</Text>
           <TextInput
             style={styles.input}
+            accessibilityLabel="Task to become an expert at"
             value={cfg.topic}
             editable={!running}
             onChangeText={(t) => setConfig(agentId, { topic: t })}
@@ -234,34 +237,34 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             placeholderTextColor={colors.textMuted}
             multiline
           />
-          <TouchableOpacity onPress={refine} disabled={running || refining || cfg.topic.trim().length < 3} testID="learning-refine" accessibilityRole="button">
+          <TouchableOpacity onPress={refine} disabled={running || refining || cfg.topic.trim().length < 3} testID="learning-refine" accessibilityRole="button" accessibilityState={{ disabled: running || refining || cfg.topic.trim().length < 3, busy: refining }} style={styles.smallBtn}>
             <Text style={[styles.smallBtnText, { color: cfg.topic.trim().length < 3 ? colors.textMuted : colors.primary }]}>{refining ? 'Refining…' : 'Refine with AI'}</Text>
           </TouchableOpacity>
           {!!suggestion && (
             <View testID="learning-suggestion" style={styles.row}>
               <Text style={[styles.counts, styles.suggestionText]}>Suggested task: {suggestion}</Text>
-              <TouchableOpacity onPress={() => { setConfig(agentId, { topic: suggestion }); setSuggestion(''); }} testID="learning-suggestion-use"><Text style={styles.smallBtnText}>Use it</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => setSuggestion('')} testID="learning-suggestion-keep"><Text style={styles.smallBtnText}>Keep mine</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => { setConfig(agentId, { topic: suggestion }); setSuggestion(''); }} testID="learning-suggestion-use" accessibilityRole="button" style={styles.smallBtn}><Text style={styles.smallBtnText}>Use it</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setSuggestion('')} testID="learning-suggestion-keep" accessibilityRole="button" style={styles.smallBtn}><Text style={styles.smallBtnText}>Keep mine</Text></TouchableOpacity>
             </View>
           )}
 
           <Text style={styles.label}>Knowledge base (project)</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {[{ id: '', name: 'None' }, ...projects].map((p) => (
-              <TouchableOpacity key={p.id || 'none'} disabled={running} onPress={() => setConfig(agentId, { projectId: p.id })} style={[styles.chip, cfg.projectId === p.id && styles.chipOn]}>
+              <TouchableOpacity key={p.id || 'none'} disabled={running} onPress={() => setConfig(agentId, { projectId: p.id })} accessibilityRole="radio" accessibilityLabel={`Knowledge base: ${p.name}`} accessibilityState={{ selected: cfg.projectId === p.id, disabled: running }} style={[styles.chip, cfg.projectId === p.id && styles.chipOn]}>
                 <Text style={[styles.chipText, cfg.projectId === p.id && styles.chipTextOn]}>{p.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
           <Text style={styles.note}>The learner reads these documents first and cites them. Add your own: pick individual files, pick an entire folder (e.g. your tax documents), or put files in the Atlas folder and add the whole Atlas folder. They are added to the chosen project (one named after this subject is made if you chose none).</Text>
           <View style={styles.row}>
-            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('files')} style={styles.smallBtn} testID="learn-add-files" accessibilityRole="button">
+            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('files')} style={styles.smallBtn} testID="learn-add-files" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }}>
               <Text style={styles.smallBtnText}>Add files</Text>
             </TouchableOpacity>
-            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('pick-folder')} style={styles.smallBtn} testID="learn-add-pick-folder" accessibilityRole="button">
+            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('pick-folder')} style={styles.smallBtn} testID="learn-add-pick-folder" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }}>
               <Text style={styles.smallBtnText}>Add a folder</Text>
             </TouchableOpacity>
-            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('folder')} style={styles.smallBtn} testID="learn-add-folder" accessibilityRole="button">
+            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('folder')} style={styles.smallBtn} testID="learn-add-folder" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }}>
               <Text style={styles.smallBtnText}>Add the Atlas folder</Text>
             </TouchableOpacity>
           </View>
@@ -278,6 +281,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           {cfg.useWeb && (
             <TextInput
               style={styles.input}
+              accessibilityLabel="Limit web research to domains"
               placeholder="Limit to domains (e.g. scholar.google.com, arxiv.org). Leave blank for all"
               placeholderTextColor={colors.textSecondary}
               value={cfg.webDomains || ''}
@@ -319,8 +323,8 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <Text style={styles.label}>How demanding the judge is</Text>
       <View style={styles.chipRow} testID="learning-strictness">
         {STRICTNESS_OPTIONS.map((o) => (
-          <TouchableOpacity key={o.id} disabled={running} onPress={() => setConfig(agentId, { judgeStrictness: o.id })} accessibilityRole="radio" accessibilityState={{ selected: (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id }} testID={`learning-strictness-${o.id}`}
-            style={[styles.chip, (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id && styles.chipOn]}>
+          <TouchableOpacity key={o.id} disabled={running} onPress={() => setConfig(agentId, { judgeStrictness: o.id })} accessibilityRole="radio" accessibilityState={{ selected: (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id, disabled: running }} testID={`learning-strictness-${o.id}`}
+            style={[styles.chip, (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id && styles.chipOn, running && styles.dim]}>
             <Text style={[styles.chipText, (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id && styles.chipTextOn]}>{o.label}</Text>
           </TouchableOpacity>
         ))}
@@ -328,7 +332,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <Text style={styles.counts}>{STRICTNESS_OPTIONS.find((o) => o.id === (cfg.judgeStrictness ?? DEFAULT_STRICTNESS))?.hint}</Text>
       <Text style={styles.note}>Sources that differ: say what field this is and which source wins (the law over a guide, a newer edition over an older one, a filing over news). A source that outranks another replaces its claim instead of starting a dispute.</Text>
       <SourceRulesFields key={agentId} value={cfg} names={docNames} disabled={running} onChange={(patch) => setConfig(agentId, patch)} />
-      <TouchableOpacity style={styles.row} accessibilityRole="switch" accessibilityState={{ checked: cfg.keepAwake !== false }} testID="learning-keep-awake"
+      <TouchableOpacity style={styles.row} accessibilityRole="switch" accessibilityState={{ checked: cfg.keepAwake !== false, disabled: running }} testID="learning-keep-awake" disabled={running}
         onPress={() => setConfig(agentId, { keepAwake: cfg.keepAwake === false })}>
         <Icon name={cfg.keepAwake !== false ? 'check-square' : 'square'} size={18} color={colors.primary} />
         <Text style={styles.counts}>  Keep the screen on while it learns. If the device sleeps, learning stops.</Text>
@@ -337,6 +341,9 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <TouchableOpacity
           onPress={running ? stopLearning : start}
           disabled={!cfg.topic.trim() && !running}
+          accessibilityRole="button"
+          accessibilityLabel={running ? 'Stop learning' : 'Start learning'}
+          accessibilityState={{ disabled: !cfg.topic.trim() && !running }}
           style={[styles.bigBtn, { backgroundColor: running ? colors.error : colors.primary }, !cfg.topic.trim() && !running ? styles.dim : undefined]}
         >
           <Icon name={running ? 'square' : 'play'} size={16} color={ON_COLOR} />
@@ -353,7 +360,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <View style={styles.reportsHead}>
         <View style={styles.grow}>{foldHead('reports', 'Reports it wrote')}</View>
         {!folded.reports && (st?.reportLog ?? []).length > 0 && (
-          <TouchableOpacity onPress={shareReports} disabled={sharing} style={styles.smallBtn} testID="share-reports" accessibilityRole="button">
+          <TouchableOpacity onPress={shareReports} disabled={sharing} style={styles.smallBtn} testID="share-reports" accessibilityRole="button" accessibilityState={{ disabled: sharing, busy: sharing }}>
             <Text style={styles.smallBtnText}>{sharing ? 'Sharing…' : 'Share reports'}</Text>
           </TouchableOpacity>
         )}
@@ -398,6 +405,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <>
           <TextInput
             style={[styles.input, styles.lessons]}
+            accessibilityLabel="Lessons this expert uses"
             value={(isNoAgent(agentId) ? st?.lessons : agent?.lessons) || ''}
             editable={!running}
             onChangeText={(t) => setLessons(agentId, t)}
@@ -414,7 +422,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         </>
       )}
 
-      <TouchableOpacity onPress={() => setAdvanced((v) => !v)} style={styles.advToggle} accessibilityRole="button" testID="learning-advanced">
+      <TouchableOpacity onPress={() => setAdvanced((v) => !v)} style={styles.advToggle} accessibilityRole="button" accessibilityState={{ expanded: advanced }} testID="learning-advanced">
         <Text style={styles.label}>More options</Text>
         <Icon name={advanced ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
       </TouchableOpacity>
@@ -427,7 +435,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <Text style={styles.label}>Mode</Text>
       <View style={[styles.row, uiStyles.flushTop]}>
         {([['keep', 'Keep learning', 'Lessons go into the agent; checked answers are saved to the project'], ['session', 'Practice session', 'Temporary: nothing changes unless you tap Keep at the end']] as const).map(([m, t, d]) => (
-          <TouchableOpacity key={m} disabled={running} onPress={() => setConfig(agentId, { mode: m })} style={[styles.modeCard, cfg.mode === m && { borderColor: colors.primary }]}>
+          <TouchableOpacity key={m} disabled={running} onPress={() => setConfig(agentId, { mode: m })} accessibilityRole="radio" accessibilityLabel={t} accessibilityState={{ selected: cfg.mode === m, disabled: running }} style={[styles.modeCard, cfg.mode === m && { borderColor: colors.primary }, running && styles.dim]}>
             <Text style={[styles.chipText, uiStyles.textRegular]}>{t}</Text>
             <Text style={styles.counts}>{d}</Text>
           </TouchableOpacity>
@@ -464,7 +472,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       ))}
       <RoleThinkingPanel cfg={cfg} disabled={running} onChange={(patch) => setConfig(agentId, patch)} />
 
-          <TouchableOpacity disabled={running} onPress={() => auditNow(agentId)} style={styles.smallBtn}>
+          <TouchableOpacity disabled={running} onPress={() => auditNow(agentId)} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Run manager audit now" accessibilityState={{ disabled: running }}>
           <Text style={styles.smallBtnText}>Manager audit now</Text>
         </TouchableOpacity>
       {foldHead('own-questions', 'Your own questions and tests')}
@@ -493,13 +501,13 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             )}
             {isOpen && (
               <View style={styles.row}>
-                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'approved')} style={styles.smallBtn} testID={`bank-approve-${b.id}`} accessibilityRole="button">
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'approved')} style={styles.smallBtn} testID={`bank-approve-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }}>
                   <Text style={styles.smallBtnText}>Approve</Text>
                 </TouchableOpacity>
-                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'rejected')} style={styles.smallBtn} testID={`bank-reject-${b.id}`} accessibilityRole="button">
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'rejected')} style={styles.smallBtn} testID={`bank-reject-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }}>
                   <Text style={styles.smallBtnText}>Reject</Text>
                 </TouchableOpacity>
-                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'dropped')} style={styles.smallBtn} testID={`bank-remove-${b.id}`} accessibilityRole="button">
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'dropped')} style={styles.smallBtn} testID={`bank-remove-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }}>
                   <Text style={styles.smallBtnText}>Remove</Text>
                 </TouchableOpacity>
               </View>
@@ -508,17 +516,17 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         );
       })}
       <View style={[styles.row, uiStyles.topSmall]}>
-        <TextInput style={[styles.input, styles.grow]} value={newQ} onChangeText={setNewQ} placeholder="Add your own question" placeholderTextColor={colors.textMuted} />
-        <TouchableOpacity onPress={() => { if (newQ.trim()) { addItems(agentId, [newItem(newQ, st?.round || 1, 'approved')]); setNewQ(''); } }} style={styles.smallBtn}><Text style={styles.smallBtnText}>Add</Text></TouchableOpacity>
-        <TouchableOpacity onPress={askReport} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Ask this as a report that the judge and manager review" testID="learning-ask-report"><Text style={styles.smallBtnText}>Ask as a report</Text></TouchableOpacity>
-        <TouchableOpacity disabled={running} onPress={() => newRound(agentId)} style={styles.smallBtn}><Text style={styles.smallBtnText}>New round</Text></TouchableOpacity>
+        <TextInput style={[styles.input, styles.grow]} accessibilityLabel="Add your own question" value={newQ} onChangeText={setNewQ} placeholder="Add your own question" placeholderTextColor={colors.textMuted} />
+        <TouchableOpacity onPress={() => { if (newQ.trim()) { addItems(agentId, [newItem(newQ, st?.round || 1, 'approved')]); setNewQ(''); } }} disabled={!newQ.trim()} accessibilityRole="button" accessibilityLabel="Add question" accessibilityState={{ disabled: !newQ.trim() }} style={[styles.smallBtn, !newQ.trim() && styles.dim]}><Text style={styles.smallBtnText}>Add</Text></TouchableOpacity>
+        <TouchableOpacity onPress={askReport} disabled={!newQ.trim()} style={[styles.smallBtn, !newQ.trim() && styles.dim]} accessibilityRole="button" accessibilityLabel="Ask this as a report that the judge and manager review" accessibilityState={{ disabled: !newQ.trim() }} testID="learning-ask-report"><Text style={styles.smallBtnText}>Ask as a report</Text></TouchableOpacity>
+        <TouchableOpacity disabled={running} onPress={() => newRound(agentId)} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Start a new round" accessibilityState={{ disabled: running }}><Text style={styles.smallBtnText}>New round</Text></TouchableOpacity>
       </View>
 
       {cfg.mode === 'session' && (
         <View style={styles.statusBox}>
           <Text style={styles.statusText}>This practice session</Text>
           <Text style={styles.counts}>{st?.notes?.length ?? 0} checked answers{st?.sessionLessons ? `\nLessons so far:\n${st.sessionLessons}` : ''}</Text>
-          <TouchableOpacity disabled={running} testID="learning-keep" onPress={() => setReviewing(true)} style={[styles.smallBtn, uiStyles.buttonTop]}>
+          <TouchableOpacity disabled={running} testID="learning-keep" onPress={() => setReviewing(true)} style={[styles.smallBtn, uiStyles.buttonTop]} accessibilityRole="button" accessibilityLabel="Keep what it learned" accessibilityState={{ disabled: running }}>
             <Text style={styles.smallBtnText}>Keep what it learned</Text>
           </TouchableOpacity>
           <SessionReviewSheet visible={reviewing} proposal={sessionProposal(agentId)} canSaveAnswers={!!cfg.projectId}
@@ -528,11 +536,11 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         </View>
       )}
 
-          <TouchableOpacity disabled={running} onPress={() => { clearAgent(agentId); setLessons(agentId, ''); }} style={styles.resetBtn}>
+          <TouchableOpacity disabled={running} onPress={() => { clearAgent(agentId); setLessons(agentId, ''); }} style={styles.resetBtn} accessibilityRole="button" accessibilityLabel="Reset lessons and history" accessibilityState={{ disabled: running }}>
             <Text style={styles.resetText}>Reset lessons and history</Text>
           </TouchableOpacity>
           {agentId !== NO_AGENT && isNoAgent(agentId) && (
-            <TouchableOpacity disabled={running} onPress={() => Alert.alert(`Delete the ${expertName(agentId)} expert?`, 'Its topic, reports and lessons are removed. This cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { removeExpert(agentId); navigation.goBack(); } }])} style={styles.resetBtn} testID="delete-expert">
+            <TouchableOpacity disabled={running} onPress={() => Alert.alert(`Delete the ${expertName(agentId)} expert?`, 'Its topic, reports and lessons are removed. This cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { removeExpert(agentId); navigation.goBack(); } }])} style={styles.resetBtn} testID="delete-expert" accessibilityRole="button" accessibilityLabel="Delete this expert" accessibilityState={{ disabled: running }}>
               <Text style={styles.resetText}>Delete this expert</Text>
             </TouchableOpacity>
           )}
@@ -565,12 +573,12 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <ScreenBackground screenKey="Learning" />
       {!embedded && (
         <View style={styles.header}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.back}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.navigate('LearningReliability')} style={styles.back}
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.back}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('LearningReliability')} style={styles.back} accessibilityRole="button"
             accessibilityLabel="Learning reliability: evidence, mistakes and review" testID="learning-reliability-dashboard">
             <Icon name="check-square" size={20} color={colors.text} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.navigate('Knowledge')} style={styles.back} accessibilityLabel="Knowledge: documents, experts, library, import and export" testID="open-knowledge">
+          <TouchableOpacity onPress={() => navigation.navigate('Knowledge')} style={styles.back} accessibilityRole="button" accessibilityLabel="Knowledge: documents, experts, library, import and export" testID="open-knowledge">
             <Icon name="book-open" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.title}>Teach the AI</Text>
@@ -589,65 +597,66 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   );
 };
 
+const SXS = SPACING.xs + SPACING.xxs;
 const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   suggestionText: { flex: 1 },
-  chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, marginTop: 6 },
+  chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm, marginTop: SXS },
   container: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, borderBottomWidth: 1, borderBottomColor: colors.border },
-  back: { marginRight: SPACING.md },
+  back: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: SPACING.sm },
   title: { ...TYPOGRAPHY.h2, color: colors.text },
-  pad: { padding: SPACING.lg, paddingBottom: 120 },
+  pad: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 3 + SPACING.xl },
   wideRow: { flex: 1, flexDirection: 'row' as const },
   wideLeft: { flex: 1, maxWidth: 560, borderRightWidth: 1, borderRightColor: colors.border },
   wideRight: { flex: 1 },
   label: { ...TYPOGRAPHY.label, color: colors.text, marginTop: SPACING.lg, marginBottom: SPACING.sm, textTransform: 'uppercase' as const },
   input: { ...TYPOGRAPHY.body, backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.md, color: colors.text },
   lessons: { minHeight: 120 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.surface, marginRight: 8 },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 16, backgroundColor: colors.surface, marginRight: SPACING.sm, justifyContent: 'center' as const, minHeight: 48 },
   chipOn: { backgroundColor: colors.primary },
   chipText: { color: colors.text, fontSize: FONT_SIZE.compact },
   chipTextOn: { color: colors.background },
-  row: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: SPACING.md, gap: 12, flexWrap: 'wrap' as const },
+  row: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: SPACING.md, gap: SPACING.md, flexWrap: 'wrap' as const },
   stepper: { flex: 1, minWidth: 140 },
-  stepLabel: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginBottom: 4 },
+  stepLabel: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginBottom: SPACING.xs },
   stepRow: { flexDirection: 'row' as const, alignItems: 'center' as const },
-  stepBtn: { width: 34, height: 34, borderRadius: 8, backgroundColor: colors.surface, alignItems: 'center' as const, justifyContent: 'center' as const },
+  stepBtn: { width: 48, height: 48, borderRadius: 8, backgroundColor: colors.surface, alignItems: 'center' as const, justifyContent: 'center' as const },
   stepValue: { ...TYPOGRAPHY.body, color: colors.text, width: 36, textAlign: 'center' as const },
   statusBox: { marginTop: SPACING.lg, padding: SPACING.md, borderRadius: 8, backgroundColor: colors.surface },
   phase: { ...TYPOGRAPHY.meta, textTransform: 'uppercase' as const, letterSpacing: 1 },
   statusText: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
-  counts: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 4 },
-  roleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: 6 },
+  counts: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: SPACING.xs },
+  roleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: SXS },
   roleName: { ...TYPOGRAPHY.bodySmall, color: colors.text, width: 70 },
   roleChips: { flex: 1 },
-  scoreRow: { flexDirection: 'row' as const, alignItems: 'flex-end' as const, marginTop: 6, flexWrap: 'wrap' as const },
-  bar: { width: 8, marginRight: 3, borderRadius: 2 },
-  direction: { ...TYPOGRAPHY.bodySmall, color: colors.primary, marginTop: 6 },
+  scoreRow: { flexDirection: 'row' as const, alignItems: 'flex-end' as const, marginTop: SXS, flexWrap: 'wrap' as const },
+  bar: { width: 8, marginRight: SPACING.xs, borderRadius: 2 },
+  direction: { ...TYPOGRAPHY.bodySmall, color: colors.primary, marginTop: SXS },
   outlineBtn: { borderWidth: 1 },
-  bigBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 10, gap: 8 },
+  bigBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: SPACING.lg + SPACING.xxs, paddingVertical: SPACING.md, borderRadius: 10, gap: SPACING.sm, justifyContent: 'center' as const, minHeight: 48 },
   bigBtnText: { color: ON_COLOR, fontWeight: '400' as const, fontSize: FONT_SIZE.bodyLarge },
-  smallBtn: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border },
+  smallBtn: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm + SPACING.xxs, borderRadius: 10, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' as const, minHeight: 48 },
   smallBtnText: { color: colors.text, fontSize: FONT_SIZE.compact },
-  textbookCard: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: 10, padding: SPACING.md, marginTop: SPACING.sm },
+  textbookCard: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.md, borderWidth: 1, borderColor: colors.primary, borderRadius: 10, padding: SPACING.md, marginTop: SPACING.sm },
   grow: { flex: 1 },
   dim: { opacity: 0.5 },
-  lockCard: { marginTop: 12, padding: SPACING.md, borderRadius: 10, borderWidth: 1, borderColor: colors.border, gap: 4, alignItems: 'flex-start' as const },
+  lockCard: { marginTop: SPACING.md, padding: SPACING.md, borderRadius: 10, borderWidth: 1, borderColor: colors.border, gap: SPACING.xs, alignItems: 'flex-start' as const },
   subject: { ...TYPOGRAPHY.h2, color: colors.text, marginTop: SPACING.lg },
   foldHead: { flexDirection: 'row' as const, alignItems: 'center' as const },
   reportsHead: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
-  expertRow: { marginTop: 4 },
+  expertRow: { marginTop: SPACING.xs },
   advToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
-  resetBtn: { marginTop: SPACING.sm, paddingVertical: 8 },
+  resetBtn: { marginTop: SPACING.sm, paddingVertical: SPACING.sm, minHeight: 48, justifyContent: 'center' as const },
   modeCard: { flex: 1, minWidth: 150, borderWidth: 2, borderColor: colors.border, borderRadius: 10, padding: SPACING.md, backgroundColor: colors.surface },
   switchRow: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: SPACING.md },
-  switchText: { ...TYPOGRAPHY.bodySmall, color: colors.text, flex: 1, paddingRight: 8 },
-  bankRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 10, backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.md, marginTop: 6 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
+  switchText: { ...TYPOGRAPHY.bodySmall, color: colors.text, flex: 1, paddingRight: SPACING.sm },
+  bankRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: SPACING.sm + SPACING.xxs, backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.md, marginTop: SXS },
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: SPACING.xs },
   resetText: { color: colors.error, fontSize: FONT_SIZE.compact },
   note: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: SPACING.md, lineHeight: 18 },
   event: { backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.md, marginBottom: SPACING.sm, ...shadows.small },
-  eventHead: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
+  eventHead: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SXS },
   eventTitle: { ...TYPOGRAPHY.bodySmall, color: colors.text, fontWeight: '400' as const, flex: 1 },
   eventTime: { fontSize: FONT_SIZE.caption, color: colors.textMuted },
-  eventBody: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 6, lineHeight: 18 },
+  eventBody: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: SXS, lineHeight: 18 },
 });

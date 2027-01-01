@@ -1,4 +1,4 @@
-/** Skills screen sections for the 14 bundled packs: installed pack skills and the pack browser. */
+/** Skills screen sections for the 15 bundled packs: installed pack skills and the pack browser. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -85,7 +85,7 @@ export function InstalledPackCard({ skills, colors, onAdd, onRemove, SkillRowCom
   );
 }
 
-/** Search and add skills from the 14 bundled packs. Pack data loads only when this card is opened. */
+/** Search and add skills from the 15 bundled packs. Pack data loads only when this card is opened. */
 export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onAddMany, onRemove, SkillRowComponent }: {
   skills: InstalledSkill[]; colors: Colors; retentionLimit: number;
   onAdd: (s: ParsedSkill) => void; onAddMany: (skills: ParsedSkill[]) => void; onRemove: (name: string) => void;
@@ -98,23 +98,25 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [packId, setPackId] = useState('all');
+  const [reloadKey, setReloadKey] = useState(0);
   const [limit, setLimit] = useState(20);
   const installedByName = useMemo(() => new Map(skills.map((s) => [s.name, s] as const)), [skills]);
 
   useEffect(() => {
     if (!open || loaded) return undefined;
     let alive = true;
+    setError('');
     const timer = setTimeout(() => {
       try {
         const nextGroups = bundledPackGroups().map((group) => ({ ...group, skills: skillsForThisBuild(group.skills) }));
         const nextSummary = { ...bundledPackSummary(), available: nextGroups.reduce((n, group) => n + group.skills.length, 0) };
-        if (alive) { setGroups(nextGroups); setSummary(nextSummary); setLoaded(true); }
+        if (alive) { setGroups(nextGroups); setSummary(nextSummary); setLoaded(true); setError(''); }
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : String(e));
       }
     }, 0);
     return () => { alive = false; clearTimeout(timer); };
-  }, [open, loaded]);
+  }, [open, loaded, reloadKey]);
 
   useEffect(() => { setLimit(20); }, [search, packId]);
 
@@ -163,6 +165,7 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
+            accessibilityLabel="Search bundled packs"
             style={[styles.input, styles.urlInput, { color: colors.text, borderColor: colors.border }]}
             testID="skill-pack-search"
           />
@@ -177,7 +180,12 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
             })}
           </View>
           {!loaded && !error ? <Text style={[styles.meta, { color: colors.textMuted }]} testID="skill-pack-loading">Loading bundled packs…</Text> : null}
-          {error ? <Text style={[styles.warn, { color: colors.error }]} testID="skill-pack-load-error">{error}</Text> : null}
+          {error ? (
+            <>
+              <Text style={[styles.warn, { color: colors.error }]} testID="skill-pack-load-error">{error}</Text>
+              <Button title="Try again" variant="outline" onPress={() => { setError(''); setReloadKey((value) => value + 1); }} testID="skill-pack-retry" />
+            </>
+          ) : null}
           {loaded && summary ? (
             <>
               <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skill-pack-summary">{summaryText(summary)}</Text>

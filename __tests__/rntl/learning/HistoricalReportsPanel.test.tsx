@@ -20,3 +20,16 @@ it('an older archived report is reachable by browsing to the next page', async (
   await waitFor(() => expect(getByText('21-25 of 25 reports')).toBeTruthy());
   expect(getByText('The oldest question about boiling water')).toBeTruthy();
 });
+
+it('offers a retry when loading the archive fails', async () => {
+  const subject = 'subject-history-retry';
+  db.archiveReport(subject, { ...report(0), id: 'rep-retry' });
+  const spy = jest.spyOn(db, 'reportCount').mockImplementationOnce(() => { throw new Error('database is busy'); });
+  const { getByTestId, getByText, unmount } = render(React.createElement(HistoricalReportsPanel, { subjectId: subject, revision: 1, running: false }));
+  fireEvent.press(getByTestId('history-archive-toggle'));
+  await waitFor(() => expect(getByText(/database is busy/)).toBeTruthy());
+  fireEvent.press(getByText('Try again'));
+  await waitFor(() => expect(getByText('1-1 of 1 reports')).toBeTruthy());
+  spy.mockRestore();
+  unmount();
+});

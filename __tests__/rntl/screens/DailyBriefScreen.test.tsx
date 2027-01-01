@@ -58,6 +58,25 @@ it("lists the real headlines today's briefing was made from", () => {
   expect(screen.getByTestId('brief-listen')).toBeTruthy();
 });
 
+it('keeps the Not for me control separate from the headline link and gives it a 48 dp target', () => {
+  const { Linking, StyleSheet } = require('react-native');
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  useStudyStore.setState({ saved: { [BRIEF_PROJECT]: [{
+    kind: 'podcast', createdAt: Date.now(), topic: '', title: 'Daily briefing - Monday', sources: [],
+    headlines: [{ title: 'Senate passes funding bill', source: 'Reuters', interest: 'United States', url: 'https://reuters.com/x' }],
+  }] } } as any);
+  const screen = renderScreen();
+  fireEvent.press(screen.getByTestId('brief-headline-0'));
+  expect(openURL).toHaveBeenCalledWith('https://reuters.com/x');
+  const style = StyleSheet.flatten(screen.getByTestId('brief-notforme-0').props.style);
+  expect(style.minHeight).toBeGreaterThanOrEqual(48);
+  expect(style.minWidth).toBeGreaterThanOrEqual(48);
+  fireEvent.press(screen.getByTestId('brief-notforme-0'));
+  expect(screen.getByTestId('brief-story-hide')).toBeTruthy();
+  expect(openURL).toHaveBeenCalledTimes(1);
+  openURL.mockRestore();
+});
+
 it('shows a failure in place instead of a blocking alert', async () => {
   (makeBriefing as jest.Mock).mockRejectedValueOnce(new Error('Could not reach the news'));
   const screen = renderScreen();

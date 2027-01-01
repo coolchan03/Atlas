@@ -7,16 +7,13 @@ import { useTheme } from '../theme';
 import { Button } from '../components/Button';
 import { checkDraft, parseRubric, type CriterionResult } from '../study/rubric';
 import { ErrorState } from '../components/ErrorState';
-import { HUE } from '../design/hues';
-import { TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
 import { ICON_BUTTON } from '../constants/touch';
 
-const OK = HUE.green600;
-
 const st = StyleSheet.create({
-  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { ...TYPOGRAPHY.h2, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 120, marginTop: 6 }, top10: { marginTop: 10 }, top14: { marginTop: 14 }, semi: { fontWeight: '400' },
+  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md }, title: { ...TYPOGRAPHY.h2, marginLeft: SPACING.md }, content: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 4 },
+  input: { borderWidth: 1, borderRadius: 8, padding: SPACING.sm + SPACING.xxs, minHeight: 120, marginTop: SPACING.xs + SPACING.xxs }, top10: { marginTop: SPACING.sm + SPACING.xxs }, top14: { marginTop: SPACING.md + SPACING.xxs }, semi: { fontWeight: '400' },
 });
 
 export const RubricScreen: React.FC = () => {
@@ -36,21 +33,21 @@ export const RubricScreen: React.FC = () => {
   return (
     <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={st.header}>
-        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
-        <Text style={[st.title, { color: colors.text }]}>Rubric check</Text>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+        <Text style={[st.title, { color: colors.text }]} accessibilityRole="header">Rubric check</Text>
         <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary }}>Paste the assignment rubric, one criterion per line, then your draft. The check looks for each criterion's key words in your draft. It finds criteria you may have skipped; it cannot judge how well you wrote them.</Text>
         <Text style={[st.semi, st.top14, { color: colors.text }]}>Rubric</Text>
-        <TextInput testID="rubric-text" value={rubric} onChangeText={setRubric} multiline style={box} placeholder="1. Explains the research design..." placeholderTextColor={colors.textMuted} />
+        <TextInput testID="rubric-text" value={rubric} onChangeText={setRubric} multiline accessibilityLabel="Assignment rubric" style={box} placeholder="1. Explains the research design..." placeholderTextColor={colors.textMuted} />
         <Text style={[st.semi, st.top14, { color: colors.text }]}>Your draft</Text>
-        <TextInput testID="draft-text" value={draft} onChangeText={setDraft} multiline style={box} placeholder="Paste your draft" placeholderTextColor={colors.textMuted} />
+        <TextInput testID="draft-text" value={draft} onChangeText={setDraft} multiline accessibilityLabel="Your draft" style={box} placeholder="Paste your draft" placeholderTextColor={colors.textMuted} />
         <Button title="Check my draft" onPress={run} testID="rubric-run" style={st.top14} />
         {!!error && <ErrorState message={String(error)} testID="rubric-error" />}
         {results && (
           <View style={st.top14}>
-            <Text testID="rubric-summary" style={[st.semi, { color: open.length ? colors.error : OK }]}>
+            <Text testID="rubric-summary" style={[st.semi, { color: open.length ? colors.error : colors.success }]}>
               {open.length ? `${open.length} of ${results.length} criteria look unaddressed` : `All ${results.length} criteria are mentioned`}
             </Text>
             {results.map((r) => (

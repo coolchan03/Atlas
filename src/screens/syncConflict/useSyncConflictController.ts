@@ -66,7 +66,9 @@ export function useConflictData(report: (count: number) => void) {
     report(next.presentCount - next.deferred.size);
   }, [report]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    load().catch((error) => setNotice(String((error as Error)?.message ?? error)));
+  }, [load]);
 
   const activeItems = items.filter((item) => showDeferred || !deferred.has(itemKey(item)));
   const activeStores = stores.filter((store) => showDeferred || !deferred.has(storeKey(store)));
@@ -86,7 +88,11 @@ export function useConflictData(report: (count: number) => void) {
     let cancelled = false;
     setNotice('');
     const item = selected ? items.find((entry) => itemKey(entry) === selected) : undefined;
-    if (item) { setStoreView(null); setComparison(compareItemConflict(item)); return undefined; }
+    if (item) {
+      setStoreView(null);
+      try { setComparison(compareItemConflict(item)); } catch (error) { setComparison(null); setNotice(String((error as Error)?.message ?? error)); }
+      return undefined;
+    }
     setComparison(null);
     const store = selected ? stores.find((entry) => storeKey(entry) === selected) : undefined;
     if (!store) { setStoreView(null); return undefined; }

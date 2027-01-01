@@ -49,12 +49,12 @@ const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const uiStyles = StyleSheet.create({
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACING.md },
   settingLabel: { flex: 1, marginBottom: 0 },
-  protectSection: { marginTop: 20, gap: SPACING.sm },
+  protectSection: { marginTop: SPACING.lg + SPACING.xs, gap: SPACING.sm },
   protectToggle: { minHeight: SIZES.touchTarget, justifyContent: 'center', padding: SPACING.md, borderRadius: 10 },
   bordered: { borderWidth: 1 },
   optionText: { fontWeight: '400' },
   modalBackdrop: { flex: 1, justifyContent: 'center', padding: SPACING.xl, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5 },
-  modalCard: { borderRadius: 14, padding: 20, gap: 14 },
+  modalCard: { borderRadius: 14, padding: SPACING.lg + SPACING.xs, gap: SPACING.md + SPACING.xxs },
   modalTitle: { fontSize: FONT_SIZE.title, fontWeight: '400' },
   pinInput: { padding: SPACING.md, borderRadius: 8 },
   confirmButton: { minHeight: SIZES.touchTarget, justifyContent: 'center', padding: SPACING.md, borderRadius: 9 },
@@ -164,6 +164,8 @@ export const ProjectEditScreen: React.FC = () => {
     return typeof unsubscribe === 'function' ? unsubscribe : undefined;
   }, [navigation, unsavedId]);
 
+  const closeProtect = () => { setProtectAction(null); setProtectPin(''); setProtectPin2(''); };
+  const protectToggleLabel = existingProject?.pinVerifier ? 'Permanently remove project protection' : 'Encrypt project settings with a PIN';
   const applyProjectProtection = async () => {
     if (!existingProject || !protectAction || protectBusy) return;
     if (!/^[0-9]{4,12}$/.test(protectPin)) { Alert.alert('PIN', 'Enter 4–12 digits.'); return; }
@@ -366,8 +368,15 @@ export const ProjectEditScreen: React.FC = () => {
           {existingProject && <View style={uiStyles.protectSection}>
             <Text style={styles.label}>Project encryption</Text>
             <Text style={styles.hint}>Opt-in only. Encrypts this project's settings, notes and documents (text and search index) with its own Android Keystore key and your PIN. Chats and saved study results stay outside the lock, so a project with chats or saved study results cannot be protected, and Study, research and chats are off for protected projects.</Text>
-            <TouchableOpacity onPress={() => { setProtectAction(existingProject.pinVerifier ? 'unprotect' : 'protect'); setProtectPin(''); }} style={[uiStyles.protectToggle, { backgroundColor: colors.surface }, uiStyles.bordered, { borderColor: colors.border }]}>
-              <Text style={[{ color: colors.text }, uiStyles.optionText]}>{existingProject.pinVerifier ? 'Permanently remove project protection' : 'Encrypt project settings with a PIN'}</Text>
+            <TouchableOpacity
+              onPress={() => { setProtectAction(existingProject.pinVerifier ? 'unprotect' : 'protect'); setProtectPin(''); setProtectPin2(''); }}
+              disabled={protectBusy}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: protectBusy }}
+              accessibilityLabel={protectToggleLabel}
+              style={[uiStyles.protectToggle, { backgroundColor: colors.surface }, uiStyles.bordered, { borderColor: colors.border }]}
+            >
+              <Text style={[{ color: colors.text }, uiStyles.optionText]}>{protectToggleLabel}</Text>
             </TouchableOpacity>
           </View>}
 
@@ -377,15 +386,15 @@ export const ProjectEditScreen: React.FC = () => {
         </ScrollView>
       </KeyboardAvoidingView>
       {!!projectId && <ProjectPinGate projectId={projectId} />}
-      <Modal visible={protectAction !== null} animationType="fade" transparent onRequestClose={() => setProtectAction(null)}>
+      <Modal visible={protectAction !== null} animationType="fade" transparent onRequestClose={closeProtect}>
         <View style={uiStyles.modalBackdrop}>
-          <View style={[{ backgroundColor: colors.surface }, uiStyles.modalCard]}>
-            <Text style={[{ color: colors.text }, uiStyles.modalTitle]}>{protectAction === 'protect' ? 'Protect project settings' : 'Permanently unprotect project'}</Text>
+          <View style={[{ backgroundColor: colors.surface }, uiStyles.modalCard]} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={[{ color: colors.text }, uiStyles.modalTitle]}>{protectAction === 'protect' ? 'Protect project settings' : 'Permanently unprotect project'}</Text>
             <Text style={{ color: colors.textSecondary }}>{protectAction === 'protect' ? 'Choose a PIN; the same PIN may be used for other projects or chats.' : 'Enter the current PIN to decrypt and save these project settings normally.'}</Text>
             <TextInput value={protectPin} onChangeText={v => setProtectPin(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digits" placeholderTextColor={colors.textMuted} accessibilityLabel="Project PIN" style={[uiStyles.bordered, { borderColor: colors.border }, uiStyles.pinInput, { color: colors.text }]} />
             {protectAction === 'protect' && <TextInput value={protectPin2} onChangeText={v => setProtectPin2(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="Type the PIN again" placeholderTextColor={colors.textMuted} accessibilityLabel="Repeat project PIN" style={[uiStyles.bordered, { borderColor: colors.border }, uiStyles.pinInput, { color: colors.text }]} />}
             <TouchableOpacity disabled={protectBusy} onPress={applyProjectProtection} accessibilityRole="button" accessibilityLabel={protectBusy ? 'Working' : 'Confirm PIN'} accessibilityState={{ disabled: protectBusy }} style={[uiStyles.confirmButton, { backgroundColor: colors.primary }]}><Text style={[uiStyles.confirmText, { color: colors.onPrimary }]}>{protectBusy ? 'Working…' : 'Confirm'}</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => { setProtectAction(null); setProtectPin(''); setProtectPin2(''); }} accessibilityRole="button" accessibilityLabel="Cancel PIN" style={uiStyles.modalCancel}><Text style={[{ color: colors.text }, uiStyles.cancelText]}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity onPress={closeProtect} disabled={protectBusy} accessibilityRole="button" accessibilityLabel="Cancel PIN" accessibilityState={{ disabled: protectBusy }} style={uiStyles.modalCancel}><Text style={[{ color: colors.text }, uiStyles.cancelText]}>Cancel</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>

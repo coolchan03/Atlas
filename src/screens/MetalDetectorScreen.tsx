@@ -17,6 +17,7 @@ import { useEmergencyColors, useOffGrid } from '../atlasTools/offGrid';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
+import { useMotionReduced } from '../design/motion';
 import { HUE, NIGHT } from '../design/hues';
 
 const Native: any = NativeModules.AtlasSensor;
@@ -58,6 +59,8 @@ export const MetalDetectorScreen: React.FC = () => {
   const night = useOffGrid((s) => s.nightRed);
   const [mag, setMag] = useState<{ x: number; y: number; z: number; magnitude: number } | null>(null);
   const [baseline, setBaseline] = useState<number | null>(null);
+  const [sensorError, setSensorError] = useState(false);
+  const reducedMotion = useMotionReduced();
   const barAnim = useRef(new Animated.Value(0)).current;
   const accent = night ? NIGHT.accent : HUE.green600;
 
@@ -67,11 +70,15 @@ export const MetalDetectorScreen: React.FC = () => {
     const sub = em.addListener('AtlasMagnetometer', (e: { x: number; y: number; z: number; magnitude: number }) => {
       setMag(e);
       const fraction = Math.min(1, e.magnitude / 150);
-      Animated.timing(barAnim, { toValue: fraction, duration: 100, useNativeDriver: false }).start();
+      Animated.timing(barAnim, { toValue: fraction, duration: reducedMotion ? 0 : 100, useNativeDriver: false }).start();
     });
-    Native.startMagnetometer().catch(logIgnored('Native.startMagnetometer()'));
-    return () => { sub.remove(); Native.stopMagnetometer().catch(logIgnored('Native.stopMagnetometer()')); };
-  }, [barAnim]);
+    Native.startMagnetometer().catch((e: unknown) => { setSensorError(true); logIgnored('Native.startMagnetometer()')(e); });
+    return () => {
+      sub.remove();
+      const stopped = Native.stopMagnetometer?.();
+      if (stopped && typeof stopped.catch === 'function') stopped.catch(logIgnored('Native.stopMagnetometer()'));
+    };
+  }, [barAnim, reducedMotion]);
 
   if (!Native) {
     return (
@@ -98,14 +105,14 @@ export const MetalDetectorScreen: React.FC = () => {
       <ScreenBackground screenKey="MetalDetector" />
       <ScreenHeader title="Metal Detector" colors={colors} />
       <ScrollView contentContainerStyle={uiStyles.content}>
-        <View style={[uiStyles.meterBar, uiStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[uiStyles.meterBar, uiStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityRole="progressbar" accessibilityLabel="Magnetic field strength" accessibilityValue={{ min: 0, max: 150, now: Math.min(150, magnitude) }}>
           <Animated.View style={[uiStyles.meterFill, { width: barWidth, backgroundColor: barColor }]} />
         </View>
         <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, uiStyles.meterValue]}>
           {mag ? `${magnitude.toFixed(1)}` : '--'}
         </Text>
-        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, uiStyles.topTight]}>
-          {mag ? 'µT total field' : 'Starting…'}
+        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, uiStyles.topTight]} testID="metal-status">
+          {sensorError && !mag ? 'The magnetometer did not start. Close other apps and open this screen again.' : mag ? 'µT total field' : 'Starting…'}
         </Text>
         {delta !== null && (
           <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, uiStyles.meterLabel]}>
@@ -117,6 +124,8 @@ export const MetalDetectorScreen: React.FC = () => {
         </Text>
         <View style={uiStyles.actionRow}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Set baseline"
             onPress={() => setBaseline(magnitude)}
             style={[uiStyles.button, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Icon name="target" size={16} color={accent} />
@@ -124,6 +133,8 @@ export const MetalDetectorScreen: React.FC = () => {
           </TouchableOpacity>
           {baseline !== null && (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear baseline"
               onPress={() => setBaseline(null)}
               style={[uiStyles.button, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Icon name="x" size={16} color={colors.textMuted} />

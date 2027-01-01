@@ -24,6 +24,22 @@ function open() {
 /** Opens a drop-down and picks one option. */
 const choose = (rtl: any, view: any, select: string, option: string) => { rtl.fireEvent.press(view.getByTestId(select)); rtl.fireEvent.press(view.getByTestId(`${select}-${option}`)); };
 
+it('exposes button roles and disabled states on the player, volume and settings controls', () => {
+  const { rtl, view, library } = open();
+  library.setState({ tracks: [] });
+  const controls = ['music-previous', 'music-play-pause', 'music-next', 'music-stop'];
+  for (const id of controls) {
+    expect(view.getByTestId(id).props.accessibilityRole).toBe('button');
+    expect(view.getByTestId(id).props.accessibilityState).toMatchObject({ disabled: true });
+  }
+  const toggle = view.getByTestId('music-settings-toggle');
+  expect(toggle.props.accessibilityRole).toBe('button');
+  expect(toggle.props.accessibilityState).toEqual({ expanded: false });
+  rtl.fireEvent.press(toggle);
+  expect(view.getByTestId('music-settings-toggle').props.accessibilityState).toEqual({ expanded: true });
+  for (const id of ['music-volume-down', 'music-volume-up']) expect(view.getByTestId(id).props.accessibilityRole).toBe('button');
+});
+
 it('has a Style drop-down with every style, and no instrument or AI clutter beside the panel', () => {
   const { rtl, view } = open();
   rtl.fireEvent.press(view.getByTestId('music-style'));

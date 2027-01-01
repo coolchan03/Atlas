@@ -107,3 +107,22 @@ it('shows a header and asks before deleting a team', () => {
   expect(mockGoBack).toHaveBeenCalled();
   alert.mockRestore();
 });
+
+it('gives team cards, presets and team detail controls button roles and labels', () => {
+  const team = makeTeam({ checks: [{ id: 'c1', kind: 'phrase', name: 'Phrase: please', phrase: 'please' }] });
+  useTeamStore.setState({ teams: [team], runs: {} });
+  const list = render(<TeamsScreen />);
+  expect(list.getByTestId('team-team-1').props.accessibilityRole).toBe('button');
+  expect(list.getByTestId('team-team-1').props.accessibilityLabel).toContain('Review team');
+  expect(list.getByTestId('preset-writer-editor').props.accessibilityRole).toBe('button');
+  expect(list.getByTestId('team-chat-team-1').props.accessibilityLabel).toBe('Chat with Review team');
+
+  mockParams = { teamId: 'team-1' };
+  const detail = render(<TeamDetailScreen />);
+  expect(detail.getByTestId('project-none').props.accessibilityRole).toBe('button');
+  expect(detail.getByTestId('project-none').props.accessibilityState).toEqual({ selected: true });
+  expect(detail.getByTestId('check-add').props.accessibilityRole).toBe('button');
+  expect(detail.getByTestId('check-remove-c1').props.accessibilityRole).toBe('button');
+  expect(detail.getByTestId('team-clone').props.accessibilityRole).toBe('button');
+  expect(detail.getByTestId('team-delete').props.accessibilityRole).toBe('button');
+});

@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { currentCompose, finishCompose } from '../services/compose/composeRequest';
 import { RewriteButton } from '../components/RewriteButton';
 import { navigationRef } from '../utils/navigationRef';
@@ -45,15 +46,15 @@ export const ComposeScreen: React.FC = () => {
         <TouchableOpacity onPress={() => close(null)} accessibilityRole="button" accessibilityLabel="Cancel" testID="compose-cancel" style={styles.action}>
           <Text style={[styles.actionText, { color: colors.textSecondary }]}>Cancel</Text>
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{request?.title ?? 'Compose'}</Text>
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} accessibilityRole="header">{request?.title ?? 'Compose'}</Text>
         <View style={styles.actions}>
           {!empty && <RewriteButton text={text} onResult={setText} colors={colors} onOpenModels={openModels} />}
           {!!request?.offerSaveOnly && (
-            <TouchableOpacity onPress={() => close(false)} disabled={empty} accessibilityRole="button" accessibilityLabel="Save without sending again" testID="compose-save-only" style={styles.action}>
+            <TouchableOpacity onPress={() => close(false)} disabled={empty} accessibilityRole="button" accessibilityLabel="Save without sending again" accessibilityState={{ disabled: empty }} testID="compose-save-only" style={styles.action}>
               <Text style={[styles.actionText, { color: empty ? colors.textMuted : colors.primary }]}>Save only</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={() => close(true)} disabled={empty} accessibilityRole="button" accessibilityLabel={request?.offerSaveOnly ? 'Save and send again' : 'Done'} testID="compose-done" style={styles.action}>
+          <TouchableOpacity onPress={() => close(true)} disabled={empty} accessibilityRole="button" accessibilityLabel={request?.offerSaveOnly ? 'Save and send again' : 'Done'} accessibilityState={{ disabled: empty }} testID="compose-done" style={styles.action}>
             <Text style={[styles.actionText, { color: empty ? colors.textMuted : colors.primary }]}>{request?.offerSaveOnly ? 'Send again' : 'Done'}</Text>
           </TouchableOpacity>
         </View>
@@ -80,7 +81,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { ...TYPOGRAPHY.label, flexShrink: 1, marginHorizontal: SPACING.sm },
   actions: { flexDirection: 'row', alignItems: 'center' },
-  action: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: SPACING.sm },
+  action: { minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, justifyContent: 'center', paddingHorizontal: SPACING.sm },
   actionText: { ...TYPOGRAPHY.label },
   input: { flex: 1, paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, ...TYPOGRAPHY.body },
 });

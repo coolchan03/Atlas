@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
 const mockSave = jest.fn(async () => ({ id: 't', title: 'x', path: '/p.wav', scorePath: '/p.json', mood: 'focus', sound: 'band', seconds: 20, createdAt: '' }));
 jest.mock('../../src/music/saveTrack', () => ({ saveInstrumental: (...a: unknown[]) => (mockSave as any)(...a) }));
@@ -43,5 +43,18 @@ describe('editing a tune by hand', () => {
     expect((mockSave.mock.calls[0] as any)[0].bpm).toBe(105);
     expect(score.bpm).toBe(100);
     expect(mockPlay).toHaveBeenCalled();
+  });
+
+  it('shows a retry screen when the tune file cannot be read and opens the tune after Try again', async () => {
+    const RNFS = require('react-native-fs');
+    const read = RNFS.readFile as jest.Mock;
+    read.mockRejectedValueOnce(new Error('gone')).mockResolvedValueOnce(JSON.stringify(score));
+    const { findByText, getByRole, getByTestId } = render(
+      <ScoreEditorScreen route={{ params: { scorePath: '/missing/tune.json' } }} />,
+    );
+    expect(await findByText(/Its notes could not be read/)).toBeTruthy();
+    fireEvent.press(getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(getByTestId('tab-melody')).toBeTruthy());
+    expect(read).toHaveBeenCalledTimes(2);
   });
 });

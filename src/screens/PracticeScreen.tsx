@@ -131,7 +131,7 @@ export const PracticeScreen: React.FC = () => {
   return (
     <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={st.header}>
-        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
         <Text style={[st.title, { color: colors.text }]}>{(() => { const name = examCode ?? project?.name; return name ? `Practice: ${name}` : 'Practice'; })()}</Text>
         <ConnectButton />
       </View>
@@ -152,9 +152,9 @@ export const PracticeScreen: React.FC = () => {
         )}
         {home && (
           <View>
-            <TouchableOpacity onPress={() => setAdding((v) => !v)} accessibilityRole="button" testID="practice-add"><Text style={{ color: colors.primary }}>{adding ? 'Hide' : 'Add your own questions or files'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setAdding((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: adding }} testID="practice-add"><Text style={{ color: colors.primary }}>{adding ? 'Hide' : 'Add your own questions or files'}</Text></TouchableOpacity>
             <StrictnessToggle />
-            <TouchableOpacity onPress={() => setImporting((v) => !v)} accessibilityRole="button" testID="practice-import-set"><Text style={{ color: colors.primary }}>{importing ? 'Hide the importer' : 'Import a Quizlet set, quiz or exam'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setImporting((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: importing }} testID="practice-import-set"><Text style={{ color: colors.primary }}>{importing ? 'Hide the importer' : 'Import a Quizlet set, quiz or exam'}</Text></TouchableOpacity>
             {importing && <ImportSetPanel scope={{ projectId, examCode }} topics={checklistTopics} />}
             <StudyCardsBar questions={all} onStudy={(list, reverse) => { setAnswerFirst(reverse); setCards(list); }} />
             {adding && (

@@ -201,11 +201,11 @@ export const DocumentPreviewScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
             {fileName || 'Document'}
           </Text>
           {fileSize > 0 && (
@@ -226,7 +226,7 @@ export const DocumentPreviewScreen: React.FC = () => {
           <Text style={styles.emptyText}>Loading document...</Text>
         </View>
       ) : error ? (
-        <ErrorState message={error} />
+        <ErrorState message={error} retry={{ label: 'Try again', onPress: () => { void loadContent(); } }} />
       ) : content ? (
         <View style={styles.content}>
           <DocumentReadView key={filePath} text={content} focus={quote} />

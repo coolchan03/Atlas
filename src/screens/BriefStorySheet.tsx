@@ -7,6 +7,7 @@ import { AVOID_SUGGESTIONS, storyKinds } from '../atlasTools/newsSources';
 import { BRIEF_PROJECT, useBriefPrefs } from '../atlasTools/dailyBrief';
 import { useStudyStore, type StudyResult } from '../study/engine';
 import { FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 
 type Story = NonNullable<StudyResult['headlines']>[number];
 
@@ -63,6 +64,6 @@ export function useStoryReview(today: StudyResult | undefined): { open: (index: 
 const styles = StyleSheet.create({
   body: { paddingBottom: 12 },
   story: { paddingHorizontal: 20, paddingBottom: 7 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 20, minHeight: SIZES.touchTarget },
   label: { fontSize: FONT_SIZE.subtitle, flexShrink: 1 },
 });

@@ -49,7 +49,11 @@ describe('McpServersScreen', () => {
       .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 3, result: { serverInfo: { name: 'Notes 2' } } }))
       .mockResolvedValueOnce(reply('', 202))
       .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 4, result: { tools: [] } }));
+    expect(screen.getByLabelText('Go back').props.accessibilityRole).toBe('button');
+    expect(screen.getAllByText('MCP tool servers')[0].props.accessibilityRole).toBe('header');
     fireEvent.press(screen.getByTestId('mcp-json-toggle'));
+    expect(screen.getByTestId('mcp-json-toggle').props.accessibilityState).toEqual({ expanded: true });
+    expect(screen.getByTestId('mcp-json-input').props.accessibilityLabel).toBe('MCP server config JSON');
     fireEvent.changeText(screen.getByTestId('mcp-json-input'), JSON.stringify({ mcpServers: { second: { url: 'https://two.example.com/mcp' }, local: { command: 'npx' } } }));
     fireEvent.press(screen.getByTestId('mcp-json-import'));
     await waitFor(() => expect(useMcpStore.getState().servers).toHaveLength(2));

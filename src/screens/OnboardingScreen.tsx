@@ -30,6 +30,7 @@ import { discoverLANServers } from '../services/networkDiscovery';
 import { remoteServerManager } from '../services';
 import { RootStackParamList } from '../navigation/types';
 import { ShellyArt } from '../assistant/ShellyArt';
+import { useMotionReduced } from '../design/motion';
 import logger from '../utils/logger';
 
 type OnboardingScreenProps = {
@@ -52,9 +53,21 @@ const SlideContent: React.FC<{
   const descOpacity = useSharedValue(0);
   const descTranslateY = useSharedValue(12);
   const lineWidth = useSharedValue(0);
+  const reducedMotion = useMotionReduced();
 
   useEffect(() => {
     if (isActive) {
+      if (reducedMotion) {
+        // Reduced motion: show the slide at once with no entrance movement.
+        keywordOpacity.value = 1;
+        keywordTranslateY.value = 0;
+        titleOpacity.value = 1;
+        titleTranslateY.value = 0;
+        descOpacity.value = 1;
+        descTranslateY.value = 0;
+        lineWidth.value = 1;
+        return;
+      }
       // Reset
       keywordOpacity.value = 0;
       keywordTranslateY.value = 24;
@@ -90,7 +103,7 @@ const SlideContent: React.FC<{
         withTiming(0, { duration: 400, easing: ease }),
       );
     }
-  }, [isActive, keywordOpacity, keywordTranslateY, titleOpacity, titleTranslateY, descOpacity, descTranslateY, lineWidth]);
+  }, [isActive, reducedMotion, keywordOpacity, keywordTranslateY, titleOpacity, titleTranslateY, descOpacity, descTranslateY, lineWidth]);
 
   const keywordStyle = useAnimatedStyle(() => ({
     opacity: keywordOpacity.value,
@@ -143,7 +156,7 @@ const SlideContent: React.FC<{
 
         {/* Title */}
         <ReanimatedAnimated.View style={titleStyle}>
-          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.title} accessibilityRole="header">{item.title}</Text>
         </ReanimatedAnimated.View>
 
         {/* Description */}
@@ -161,6 +174,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
+  const reducedMotion = useMotionReduced();
   const setOnboardingComplete = useAppStore(s => s.setOnboardingComplete);
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -202,7 +216,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     if (currentIndex < ONBOARDING_SLIDES.length - 1) {
       flatListRef.current?.scrollToIndex({
         index: currentIndex + 1,
-        animated: true,
+        animated: !reducedMotion,
       });
     } else {
       completeOnboarding();
@@ -235,7 +249,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   );
 
   const renderDots = () => (
-    <View testID="onboarding-dots" style={styles.dotsContainer}>
+    <View testID="onboarding-dots" style={styles.dotsContainer} accessible accessibilityLabel={`Page ${currentIndex + 1} of ${ONBOARDING_SLIDES.length}`}>
       {ONBOARDING_SLIDES.map((_, index) => {
         const inputRange = [
           (index - 1) * width,
@@ -330,7 +344,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     alignItems: 'center' as const,
   },
   slideInner: {
-    paddingHorizontal: SPACING.xxl + 8,
+    paddingHorizontal: SPACING.xxl + SPACING.sm,
     alignItems: 'flex-start' as const,
     width: '100%' as const,
   },
@@ -366,7 +380,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     justifyContent: 'flex-start' as const,
     alignItems: 'center' as const,
     marginVertical: SPACING.xl,
-    paddingHorizontal: SPACING.xxl + 8,
+    paddingHorizontal: SPACING.xxl + SPACING.sm,
   },
   dot: {
     height: 8,

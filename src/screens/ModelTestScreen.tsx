@@ -328,7 +328,7 @@ const TextModelTestScreen: React.FC = () => {
     <SafeAreaView style={[uiStyles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={uiStyles.header}>
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={uiStyles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
-        <Text style={[{ color: colors.text }, uiStyles.title]}>Test model</Text>
+        <Text style={[{ color: colors.text }, uiStyles.title]} accessibilityRole="header">Test model</Text>
         <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={uiStyles.content}>
@@ -338,7 +338,7 @@ const TextModelTestScreen: React.FC = () => {
               <Text style={[{ color: colors.text }, uiStyles.name]}>{model.name}</Text>
               <Text style={[{ color: colors.textMuted }, uiStyles.meta]}>{model.fileName} · {hardwareService.formatModelSize(model)}</Text>
               <Text style={[{ color: colors.textSecondary }, uiStyles.sectionTop]}>Checks whether this model fits, loads, how fast it writes and reads, and what it can do. Takes about a minute. The model stays loaded afterwards.</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: running }} onPress={() => startTest()} disabled={running} style={[uiStyles.blockTop, { backgroundColor: running ? colors.border : colors.primary }, uiStyles.primaryButton]}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={running ? 'Test running' : verdict ? 'Test again' : 'Start test'} accessibilityState={{ disabled: running, busy: running }} onPress={() => startTest()} disabled={running} style={[uiStyles.blockTop, { backgroundColor: running ? colors.border : colors.primary }, uiStyles.primaryButton]}>
                 {running ? <ActivityIndicator color={ON_COLOR} /> : <Text style={uiStyles.primaryButtonText}>{verdict ? 'Test again' : 'Start test'}</Text>}
               </TouchableOpacity>
               {canForce && !running && (
@@ -383,6 +383,8 @@ const TextModelTestScreen: React.FC = () => {
                     </Text>
                     {tuned?.results.filter((r) => !r.error && r.tps > 0 && r.option.id !== localProfile.configId).map((r) => (
                       <TouchableOpacity key={r.option.id} testID={`model-local-profile-prefer-${r.option.id}`} accessibilityRole="button"
+                        accessibilityLabel={`Prefer ${r.option.label} next time`}
+                        style={uiStyles.inlineAction}
                         onPress={() => { const next = useLocalProfiles.getState().setOverride(localProfileKey, r.option.id); if (next) setLocalProfile(next); }}>
                         <Text style={{ color: colors.primary }}>Prefer {r.option.label} next time</Text>
                       </TouchableOpacity>

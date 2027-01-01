@@ -260,6 +260,13 @@ describe('ProjectDetailScreen', () => {
       fireEvent.press(archived.getByText('Unarchive project'));
       expect(mockUpdateProject).toHaveBeenLastCalledWith('proj1', { isArchived: false });
     });
+
+    it('shows an alert when archiving the project fails', () => {
+      mockUpdateProject.mockImplementationOnce(() => { throw new Error('Read-only storage'); });
+      const view = render(<ProjectDetailScreen />);
+      fireEvent.press(view.getByText('Archive project'));
+      expect(view.getByText('Cannot archive project')).toBeTruthy();
+    });
   });
 
   // ============================================================================
@@ -276,6 +283,13 @@ describe('ProjectDetailScreen', () => {
       const { getByText } = render(<ProjectDetailScreen />);
       fireEvent.press(getByText('edit-2'));
       expect(mockNavigate).toHaveBeenCalledWith('ProjectEdit', { projectId: 'proj1' });
+    });
+
+    it('labels the header buttons and title for screen readers', () => {
+      const { getByLabelText, getByRole } = render(<ProjectDetailScreen />);
+      expect(getByLabelText('Go back').props.accessibilityRole).toBe('button');
+      expect(getByLabelText('Edit project').props.accessibilityRole).toBe('button');
+      expect(getByRole('header', { name: 'Test Project' })).toBeTruthy();
     });
   });
 
@@ -525,9 +539,9 @@ describe('ProjectDetailScreen', () => {
       expect(mockNavigate).not.toHaveBeenCalledWith('KnowledgeBase', expect.anything());
     });
 
-    it('shows empty state when no documents', () => {
+    it('shows empty state when no documents', async () => {
       const { getByText } = render(<ProjectDetailScreen />);
-      expect(getByText('No documents added')).toBeTruthy();
+      await waitFor(() => expect(getByText('No documents added')).toBeTruthy());
     });
 
     it('shows Add button', () => {

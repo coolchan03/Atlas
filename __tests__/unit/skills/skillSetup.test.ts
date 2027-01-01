@@ -43,6 +43,22 @@ describe('skill setup classification', () => {
     expect(inApp.setup.scripts[0]).toMatchObject({ runnable: true });
   });
 
+  it('lists MCP requirements as blocked until the server has the tool, then executable', () => {
+    const mcp = skill({
+      name: 'ledger-reader', body: 'Read the ledger totals.',
+      mcpRequirements: [{ server: 'aera', tool: 'get_profit_and_loss' }],
+    });
+    const disconnected = evaluateSkillHealth(mcp, { model: large });
+    expect(disconnected.status).toBe('needs-setup');
+    expect(disconnected.executionClass).toBe('blocked');
+    const connected = evaluateSkillHealth(mcp, {
+      model: large,
+      mcpConnections: { aera: { connected: true, tools: { get_profit_and_loss: {} } } },
+    });
+    expect(connected.status).toBe('ready');
+    expect(connected.executionClass).toBe('executable');
+  });
+
   it('marks a referenced script as not bundled when only instructions are present', () => {
     const health = evaluateSkillHealth(skill({ name: 'missing-script', body: 'Run scripts/missing.py.' }), { model: large });
     expect(health.executionClass).toBe('needs-script');

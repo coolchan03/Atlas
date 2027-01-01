@@ -12,7 +12,7 @@ export const AdvisoryImport: React.FC<{ agentId: string; topic: string; disabled
   const [busy, setBusy] = useState(false);
   const run = (pickFrom: Picker) => async () => {
     setBusy(true);
-    try { const said = await pickFrom(agentId, topic); if (said) Alert.alert('the earlier advisory app added', said); }
+    try { const said = await pickFrom(agentId, topic); if (said) Alert.alert('Earlier advisory app added', said); }
     catch (e) { Alert.alert('Nothing was imported', String((e as Error)?.message || e)); }
     finally { setBusy(false); }
   };
@@ -21,16 +21,16 @@ export const AdvisoryImport: React.FC<{ agentId: string; topic: string; disabled
   return (
     <View style={s.card} testID="advisory-import">
       <Text style={[s.note, { color: colors.textSecondary }]}>
-        Pick the the earlier advisory app folder as it is, or a ZIP of it, or the knowledge ZIP from the app's dashboard. Nothing in the earlier advisory app changes. Its accepted findings and market facts arrive unverified for your review, its formulas, method and guides become lessons, and its approved questions join the bank. Picking the same files again adds nothing twice.
+        Pick the earlier advisory app folder as it is, or a ZIP of it, or the knowledge ZIP from the app's dashboard. Nothing in the earlier advisory app changes. Its accepted findings and market facts arrive unverified for your review, its formulas, method and guides become lessons, and its approved questions join the bank. Picking the same files again adds nothing twice.
       </Text>
       <View style={s.row}>
-        <TouchableOpacity onPress={run(pickFolderAndImportAdvisory)} disabled={off} accessibilityRole="button" testID="advisory-import-folder" style={[s.button, { borderColor: colors.primary }]}>
-          <Text style={tone}>{busy ? 'Working…' : 'Pick the the earlier advisory app folder'}</Text>
+        <TouchableOpacity onPress={run(pickFolderAndImportAdvisory)} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy }} testID="advisory-import-folder" style={[s.button, { borderColor: off ? colors.border : colors.primary }]}>
+          <Text style={tone}>{busy ? 'Working…' : 'Pick the earlier advisory app folder'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={run(pickZipAndImportAdvisory)} disabled={off} accessibilityRole="button" testID="advisory-import-pick" style={[s.button, { borderColor: colors.primary }]}>
+        <TouchableOpacity onPress={run(pickZipAndImportAdvisory)} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy }} testID="advisory-import-pick" style={[s.button, { borderColor: off ? colors.border : colors.primary }]}>
           <Text style={tone}>Open a ZIP</Text>
         </TouchableOpacity>
-        {busy && <ActivityIndicator color={colors.primary} />}
+        {busy && <ActivityIndicator color={colors.primary} accessibilityLabel="Importing" />}
       </View>
       {!topic.trim() && <Text style={[s.small, { color: colors.textMuted }]}>Set this subject's task first: the knowledge is filed under it.</Text>}
     </View>

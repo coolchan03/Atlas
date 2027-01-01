@@ -78,6 +78,10 @@ export const DownloadManagerScreen: React.FC = () => {
             key={f.id}
             style={[styles.filterChip, active && styles.filterChipActive]}
             onPress={() => setActiveFilter(f.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Show ${f.label} downloads`}
+            accessibilityState={{ selected: active }}
+            testID={`dm-filter-${f.id}`}
           >
             <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{f.label}</Text>
           </TouchableOpacity>
@@ -89,10 +93,10 @@ export const DownloadManagerScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']} testID="downloaded-models-screen">
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()} testID="back-button">
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()} testID="back-button">
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Download Manager</Text>
+        <Text style={styles.title} accessibilityRole="header">Download Manager</Text>
         <ConnectButton />
       </View>
 
@@ -107,7 +111,7 @@ export const DownloadManagerScreen: React.FC = () => {
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Icon name="download" size={16} color={colors.primary} />
-                  <Text style={styles.sectionTitle}>Active Downloads</Text>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">Active Downloads</Text>
                   <View style={styles.countBadge}>
                     <Text testID="dm-active-downloading-count" style={styles.countText}>{activeDownloadingCount}</Text>
                   </View>
@@ -134,7 +138,7 @@ export const DownloadManagerScreen: React.FC = () => {
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
                 <Icon name="check-circle" size={16} color={colors.success} />
-                <Text style={styles.sectionTitle}>Downloaded Models</Text>
+                <Text style={styles.sectionTitle} accessibilityRole="header">Downloaded Models</Text>
                 <View style={styles.countBadge}>
                   <Text style={styles.countText}>{filteredCompleted.length}</Text>
                 </View>
