@@ -22,6 +22,10 @@ describe('Windows agent mode outcome, scope and observation checks', () => {
     expect(resolveAgentOutcome({ request: 'Do it', scope: { folders: [] } }).reason).toMatch(/Choose an authorized folder/);
     expect(resolveAgentOutcome({ request: 'Do it', scope, availableApplications: ['Mail'] }).reason).toMatch(/Ledger is not installed/);
     expect(resolveAgentOutcome({ request: 'Do it', scope: { ...scope, applications: ['Banking'] }, availableApplications: ['Banking'], supportedApplications: ['Ledger'] }).reason).toMatch(/protected or unsupported/);
+    // A screen-only task for one chosen app needs no folder.
+    expect(resolveAgentOutcome({ request: 'Open Notepad and type a note', scope: { folders: [], applications: ['Notepad'] }, availableApplications: ['Notepad'], supportedApplications: ['Notepad'] }))
+      .toEqual({ ok: true, outcome: 'Open Notepad and type a note' });
+    expect(resolveAgentOutcome({ request: 'Open it', scope: { folders: [] }, availableApplications: ['Notepad'] })).toMatchObject({ ok: false });
   });
 
   it('rechecks the window after focus changes, movement, ambiguity or protected surfaces', () => {
@@ -59,6 +63,8 @@ describe('Windows agent mode outcome, scope and observation checks', () => {
       .toMatchObject({ allowed: false, reason: expect.stringMatching(/needs a destination/) });
     expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'c:/users/sam/invoices/MARCH.pdf', description: 'same path' }, scope))
       .toMatchObject({ allowed: false, reason: expect.stringMatching(/same path/) });
+    expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices', destination: 'C:\\Users\\Sam\\Invoices\\2026', description: 'move folder into itself' }, scope))
+      .toMatchObject({ allowed: false, requiresAuthorization: false, reason: expect.stringMatching(/inside itself/) });
     expect(authorizeAgentAction({ kind: 'move', application: 'Browser', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'C:\\Users\\Sam\\Invoices\\April.pdf', description: 'wrong app' }, scope).allowed).toBe(false);
     expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Desktop\\March.pdf', destination: 'C:\\Users\\Sam\\Invoices\\March.pdf', description: 'source outside' }, scope).allowed).toBe(false);
   });
@@ -73,6 +79,11 @@ describe('Windows agent run session', () => {
   it('runs one bounded step at a time, saves checkpoints, pauses on a focus change and records redacted activity', async () => {
     const session = AgentRunSession.start({ runId: 'run-1', request: 'Read invoices', scope, availableApplications: ['Ledger', 'Mail'] });
     expect(session.state.phase).toBe('observing');
+    // A step cannot run before the active window is observed.
+    const tooEarly = await session.runStep({ kind: 'read', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', description: 'Read invoice' }, async () => ({ detail: 'should not run' }));
+    expect(tooEarly.ok).toBe(false);
+    expect(tooEarly.reason).toMatch(/Look at the active window/);
+    expect(session.state.step).toBe(0);
     expect(session.observe(window).ok).toBe(true);
     expect(session.state.phase).toBe('running');
     let effects = 0;
@@ -110,6 +121,9 @@ describe('Windows agent run session', () => {
     expect(second.ok).toBe(true);
     const finished = session.finish('Summary sheet is ready.');
     expect(finished.phase).toBe('completed');
+    // A completed run cannot be made live again by observing another window.
+    expect(session.observe(window).ok).toBe(false);
+    expect(session.state.phase).toBe('completed');
     expect(finished.checkpoint.artifacts).toEqual(['invoice-data', 'summary.xlsx']);
     expect(finished.history.at(-1)?.detail).toBe('Summary sheet is ready.');
   });

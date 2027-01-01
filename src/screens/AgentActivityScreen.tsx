@@ -206,7 +206,7 @@ const ActivityRow: React.FC<{ entry: ActivityEntry }> = ({ entry }) => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   description: { ...TYPOGRAPHY.bodySmall, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm },
-  list: { padding: SPACING.lg, gap: SPACING.sm },
+  list: { padding: SPACING.lg, gap: SPACING.sm, width: '100%' as const, maxWidth: 920, alignSelf: 'center' as const },
   row: { borderWidth: 1, padding: SPACING.md, gap: SPACING.xs },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { ...TYPOGRAPHY.h3 },

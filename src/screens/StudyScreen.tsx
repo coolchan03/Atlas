@@ -703,6 +703,7 @@ export const StudyScreen: React.FC = () => {
           Made from this project's documents by the AI on your phone. Every answer, card and question shows [numbers] - tap one to read the exact passage it came from.
         </Text>
         <TextInput value={topic} onChangeText={setTopic} placeholder="Topic or question (optional): e.g. treating burns"
+          accessibilityLabel="Topic or question (optional)"
           placeholderTextColor={colors.textMuted} style={[{ backgroundColor: colors.surface, color: colors.text }, uiStyles.textArea]} />
         <TouchableOpacity onPress={() => run('answer')} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Ask with sources" accessibilityState={{ disabled: !!busy, busy: busy === 'Answering' }} style={[{ backgroundColor: colors.primary }, uiStyles.centerButton]}>
           <Text style={uiStyles.centerButtonText}>{busy === 'Answering' ? 'Answering…' : 'Ask with sources'}</Text>

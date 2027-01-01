@@ -87,6 +87,7 @@ function NotesBox({ id, colors }: { id: string; colors: any }) {
       onChangeText={setText}
       onBlur={save}
       placeholder="Add your own notes for this chapter (saved on this phone)"
+      accessibilityLabel="Your notes for this chapter"
       placeholderTextColor={colors.textMuted}
       multiline
       textAlignVertical="top"

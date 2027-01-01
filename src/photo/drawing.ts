@@ -4,7 +4,7 @@
  * Pure: no React, no files, no native calls, so the screen stays thin and every string is testable.
  */
 
-export type DrawTool = 'draw' | 'paintfill' | 'eraser';
+export type DrawTool = 'draw' | 'paintfill' | 'eraser' | 'line' | 'rect' | 'ellipse' | 'triangle';
 
 export interface DrawColour { id: string; label: string; value: string }
 
@@ -28,6 +28,10 @@ export const DRAW_TOOLS: Array<{ id: DrawTool; icon: string; label: string }> = 
   { id: 'draw', icon: 'edit-3', label: 'Draw' },
   { id: 'paintfill', icon: 'droplet', label: 'Fill in' },
   { id: 'eraser', icon: 'delete', label: 'Eraser' },
+  { id: 'line', icon: 'minus', label: 'Line' },
+  { id: 'rect', icon: 'square', label: 'Rectangle' },
+  { id: 'ellipse', icon: 'circle', label: 'Ellipse' },
+  { id: 'triangle', icon: 'triangle', label: 'Triangle' },
 ];
 
 export const DRAW_SIZES: Array<[number, string]> = [[4, 'Thin'], [12, 'Medium'], [28, 'Thick']];
@@ -39,6 +43,8 @@ export const DRAW_EMOJIS: string[] = [
 
 export const DEFAULT_DRAW_COLOUR = DRAW_COLOURS[0].value;
 export const DEFAULT_DRAW_SIZE = 12;
+/** Shapes start as outlines; the person can switch them to filled shapes. */
+export const DEFAULT_SHAPE_FILL = false;
 export const DEFAULT_SELECT_SIZE = 40;
 /** How strongly the image model may change the draft when improving it. */
 export const IMPROVE_STRENGTH = 0.7;
@@ -85,6 +91,15 @@ export function cleanDrawingText(raw: string): string {
 /** The instruction sent with the drawing when asking the vision model what it shows. */
 export function describeDrawingPrompt(): string {
   return 'This is a drawing or sketch made in a drawing app. Describe what it shows in two to four plain sentences: the main subject, the shapes and layout, the colours, and any visible words. Say only what is really in the picture and do not guess names.';
+}
+
+/** The instruction sent with the picture when the person sends it to the loaded vision model. */
+export function askDrawingPrompt(question = ''): string {
+  const ask = cleanChangeRequest(question);
+  const intro = 'This picture was made in a drawing app.';
+  const rule = 'Look only at what is visible in the picture. Do not guess hidden details.';
+  if (!ask) return `${intro} Describe what you see in two to four plain sentences, then give two short, practical ideas to improve it. ${rule}`;
+  return `${intro} Answer the person's question about it: ${ask}. Keep the answer plain and useful. ${rule}`;
 }
 
 /**

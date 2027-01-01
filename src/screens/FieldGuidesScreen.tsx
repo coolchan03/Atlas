@@ -8,7 +8,7 @@ import { CRAFT_GUIDES, type CraftGuide } from '../atlasTools/craftGuides';
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+  content: { padding: SPACING.lg, paddingBottom: SPACING.xxl, width: '100%' as const, maxWidth: 920, alignSelf: 'center' as const },
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.lg, marginBottom: SPACING.lg },
   summary: { marginTop: SPACING.xs },
   step: { flexDirection: 'row', marginTop: SPACING.sm },

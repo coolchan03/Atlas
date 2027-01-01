@@ -142,7 +142,7 @@ export function HangmanGame({ result, projectId, onOpenSource }: GameProps) {
     <View>
       <View style={uiStyles.actionRow}>
         {(['hangman', 'guess'] as const).map((m) => (
-          <TouchableOpacity key={m} onPress={() => setMode(m)} accessibilityRole="button" style={[uiStyles.answerButton, { backgroundColor: mode === m ? colors.primary : colors.surface }]}>
+          <TouchableOpacity key={m} onPress={() => setMode(m)} accessibilityRole="radio" accessibilityLabel={m === 'hangman' ? 'Hangman' : 'Term guess'} accessibilityState={{ selected: mode === m }} style={[uiStyles.answerButton, { backgroundColor: mode === m ? colors.primary : colors.surface }]}>
             <Text style={{ color: mode === m ? COLOR_FFF : colors.text }}>{m === 'hangman' ? 'Hangman' : 'Term guess'}</Text>
           </TouchableOpacity>
         ))}
@@ -180,7 +180,7 @@ export function HangmanGame({ result, projectId, onOpenSource }: GameProps) {
           {status === 'playing' && (
             <View style={uiStyles.actionRowTop}>
               <TextInput value={typed} onChangeText={(v) => setTyped(v.toUpperCase().replace(/[^A-Z]/g, '').slice(0, term.answer.length))} autoCapitalize="characters" autoCorrect={false}
-                placeholder={'_'.repeat(term.answer.length)} placeholderTextColor={colors.textMuted} style={[uiStyles.flexOne, { color: colors.text, backgroundColor: colors.surface }, uiStyles.clozeInput]} />
+                placeholder={'_'.repeat(term.answer.length)} placeholderTextColor={colors.textMuted} accessibilityLabel="Guess the word" style={[uiStyles.flexOne, { color: colors.text, backgroundColor: colors.surface }, uiStyles.clozeInput]} />
               <GameButton label="Guess" onPress={submitGuess} disabled={typed.length !== term.answer.length} />
             </View>
           )}
@@ -236,12 +236,12 @@ export function ClozeGame({ result, projectId, onOpenSource }: GameProps) {
     <View>
       <View style={uiStyles.spacedRow}>
         <ScoreLine score={score} max={items.length} extra={streak >= 2 ? `streak x${streak}` : undefined} />
-        <TouchableOpacity onPress={() => setHard((h) => !h)} accessibilityRole="switch" accessibilityState={{ checked: hard }}><Text style={{ color: colors.primary }}>{hard ? 'Hard: typing' : 'Easy: word bank'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setHard((h) => !h)} accessibilityRole="switch" accessibilityLabel="Hard mode: type the answer" accessibilityState={{ checked: hard }}><Text style={{ color: colors.primary }}>{hard ? 'Hard: typing' : 'Easy: word bank'}</Text></TouchableOpacity>
       </View>
       <Card><Text style={[{ color: colors.text }, uiStyles.fillBlankText]}>{item.sentence}</Text><SourceLinks nums={item.src} result={result} onOpenSource={onOpenSource} /></Card>
       {hard ? (
         <View>
-          <TextInput value={typed} onChangeText={setTyped} editable={picked === null} autoCapitalize="characters" placeholder="Type the missing word" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.fillBlankInput]} />
+          <TextInput value={typed} onChangeText={setTyped} editable={picked === null} autoCapitalize="characters" placeholder="Type the missing word" placeholderTextColor={colors.textMuted} accessibilityLabel="Type the missing word" style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.fillBlankInput]} />
           <GameButton label="Check" onPress={() => answer(typed)} disabled={!typed.trim() || picked !== null} />
         </View>
       ) : item.options.map((o) => (

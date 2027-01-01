@@ -95,6 +95,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
   { id: 'deepresearch', label: 'Deep research', hint: 'The AI searches the web many times, reads the best pages and writes an answer with numbered sources. Needs internet', tools: ['deep_research'] },
   { id: 'goal', label: 'Goal mode', hint: 'Set a goal the AI keeps working at until it is reached or truly blocked. It does not stop early; you can press Stop at any time', tools: ['goal'] },
+  { id: 'science', label: 'Science, maths and study', hint: 'Offline science and maths calculators across chemistry, physics, astronomy, biology, meteorology and earth science, plus study helpers and statistics tests. The Analysis tools screen has every method with examples', tools: ['analysis', 'science_data', 'study_math', 'study_helpers', 'test_hypothesis'] },
 ];
 
 /** When each tool is worth sending with a message (relevantTools.ts). */

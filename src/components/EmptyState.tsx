@@ -23,7 +23,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ icon, title, body, actio
   return (
     <View style={styles.wrap} testID={testID}>
       <Icon name={icon} size={24} color={colors.textMuted} />
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.body, { color: colors.textSecondary }]}>{body}</Text>
       {action && (
         <TouchableOpacity onPress={action.onPress} disabled={action.disabled} accessibilityRole="button" accessibilityLabel={action.label} accessibilityState={{ disabled: !!action.disabled }} style={[styles.button, { borderColor: colors.primary }, action.disabled && styles.buttonDisabled]}>
@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
   body: { ...TYPOGRAPHY.body, textAlign: 'center' },
   button: { marginTop: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg, borderWidth: 1, borderRadius: 4, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   buttonDisabled: { opacity: 0.5 },
-  buttonText: { ...TYPOGRAPHY.label },
+  buttonText: { ...TYPOGRAPHY.bodySmall },
 });

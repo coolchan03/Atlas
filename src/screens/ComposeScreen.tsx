@@ -46,7 +46,7 @@ export const ComposeScreen: React.FC = () => {
         <TouchableOpacity onPress={() => close(null)} accessibilityRole="button" accessibilityLabel="Cancel" testID="compose-cancel" style={styles.action}>
           <Text style={[styles.actionText, { color: colors.textSecondary }]}>Cancel</Text>
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} accessibilityRole="header">{request?.title ?? 'Compose'}</Text>
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} accessibilityRole="header">{request?.title ?? 'Compose'}</Text>
         <View style={styles.actions}>
           {!empty && <RewriteButton text={text} onResult={setText} colors={colors} onOpenModels={openModels} />}
           {!!request?.offerSaveOnly && (
@@ -67,6 +67,7 @@ export const ComposeScreen: React.FC = () => {
           multiline
           textAlignVertical="top"
           placeholder="Message…"
+          accessibilityLabel="Message"
           placeholderTextColor={colors.textMuted}
           testID="compose-input"
           style={[styles.input, { color: colors.text }]}
@@ -79,9 +80,9 @@ export const ComposeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth },
-  title: { ...TYPOGRAPHY.label, flexShrink: 1, marginHorizontal: SPACING.sm },
+  title: { ...TYPOGRAPHY.h2, flexShrink: 1, marginHorizontal: SPACING.sm },
   actions: { flexDirection: 'row', alignItems: 'center' },
   action: { minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, justifyContent: 'center', paddingHorizontal: SPACING.sm },
-  actionText: { ...TYPOGRAPHY.label },
+  actionText: { ...TYPOGRAPHY.bodySmall },
   input: { flex: 1, paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, ...TYPOGRAPHY.body },
 });

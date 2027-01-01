@@ -98,7 +98,7 @@ export const AboutScreen: React.FC = () => {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>About</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>About</Text>
         <View style={styles.backButton} />
       </View>
 
@@ -195,6 +195,9 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.xxl,
+    width: '100%' as const,
+    maxWidth: 920,
+    alignSelf: 'center' as const,
   },
   heroSection: {
     alignItems: 'center' as const,

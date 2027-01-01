@@ -12,12 +12,17 @@ try {
   fs.mkdirSync(path.join(root, 'Music', 'Streaming'), { recursive: true });
   fs.writeFileSync(path.join(root, 'Microsoft Office', 'Word.lnk'), 'shortcut');
   fs.writeFileSync(path.join(root, 'Music', 'Streaming', 'Spotify.lnk'), 'shortcut');
+  fs.writeFileSync(path.join(root, 'Streaming Web.url'), 'shortcut');
+  fs.writeFileSync(path.join(root, 'Microsoft Office', 'Contoso.appref-ms'), 'shortcut');
   fs.writeFileSync(path.join(root, 'readme.txt'), 'not a shortcut');
 
   // Exact shortcut name, case-insensitive, anywhere in the Start menu folders.
   assert.equal(screen.findStartMenuApp('Word', { dirs: [root] }), path.join(root, 'Microsoft Office', 'Word.lnk'));
   assert.equal(screen.findStartMenuApp('spotify', { dirs: [root] }), path.join(root, 'Music', 'Streaming', 'Spotify.lnk'));
   assert.equal(screen.findStartMenuApp('WORD.LNK', { dirs: [root] }), path.join(root, 'Microsoft Office', 'Word.lnk'));
+  // ClickOnce apps use .appref-ms and web shortcuts use .url.
+  assert.equal(screen.findStartMenuApp('Contoso', { dirs: [root] }), path.join(root, 'Microsoft Office', 'Contoso.appref-ms'));
+  assert.equal(screen.findStartMenuApp('Streaming Web', { dirs: [root] }), path.join(root, 'Streaming Web.url'));
 
   // Unknown apps and unsafe names are not matched.
   assert.equal(screen.findStartMenuApp('Not Installed', { dirs: [root] }), null);

@@ -53,7 +53,9 @@ export function cleanWindowsPath(value: unknown, label: string): string {
   const drive = /^\/?[A-Za-z]:/.exec(slashed);
   const withoutDrive = drive ? slashed.slice(drive[0].length) : slashed;
   if (withoutDrive.includes(':')) throw new Error('A path may not contain a colon except the drive letter, such as C:.');
-  if (/^\/+$/.test(slashed)) throw new Error(`Give a ${label} path with a name, not a drive root.`);
+  if (drive && !withoutDrive.startsWith('/')) throw new Error(`Give a full ${label} path starting with the drive and a slash, such as C:\\Folder\\file.txt.`);
+  if (!drive && !slashed.startsWith('/')) throw new Error(`Give a full ${label} path, such as C:\\Users\\You\\Documents\\file.txt or /atlas/files/note.txt.`);
+  if (/^\/+$/.test(withoutDrive)) throw new Error(`Give a ${label} path with a name, not a drive root.`);
   return raw;
 }
 
@@ -61,6 +63,36 @@ const comparable = (value: string): string => value.replace(/\\/g, '/').replace(
 
 /** True when two paths name the same place (case and slash style do not matter on Windows). Pure. */
 export const sameWindowsPath = (a: string, b: string): boolean => comparable(a) === comparable(b);
+
+/** Folders above a path, nearest first, that could be a folder the person picked in an earlier session. */
+function parentFolders(target: string): string[] {
+  const full = target.trim().replace(/^\/+([A-Za-z]:)/, '$1').replace(/\//g, '\\').replace(/\\+$/, '');
+  const out: string[] = [];
+  let at = full.lastIndexOf('\\');
+  while (at > 0) {
+    const dir = full.slice(0, at);
+    if (!dir || /^[A-Za-z]:$/.test(dir)) break;
+    out.push(dir);
+    at = dir.lastIndexOf('\\');
+  }
+  return out;
+}
+
+/**
+ * Asks the desktop host to reopen a folder the person picked in an earlier session. The host only grants folders
+ * already in its trusted list (`dev:grantFolder`), so this never widens access; it only restores it after a restart.
+ */
+async function ensureFolderAccess(target: string): Promise<void> {
+  if (/^\/?atlas(\/|$)/i.test(target)) return;
+  const grant = (globalThis as { atlasHost?: { grantFolder?: (dir: string) => Promise<{ ok?: boolean } | undefined> } }).atlasHost?.grantFolder;
+  if (typeof grant !== 'function') return;
+  for (const dir of parentFolders(target)) {
+    try {
+      const reply = await grant(dir);
+      if (reply?.ok === true) return;
+    } catch { /* try the next parent; only a trusted folder can be granted */ }
+  }
+}
 
 async function exists(fs: FsHost, path: string): Promise<boolean | null> {
   if (typeof fs.exists !== 'function') return null;
@@ -85,6 +117,7 @@ export async function runWindowsFileTool(name: string, args: Record<string, unkn
   if (name === 'create_folder') {
     const folder = cleanWindowsPath(args.path, 'folder');
     if (typeof fs.mkdir !== 'function') throw new Error('These file tools work only in the Windows app.');
+    await ensureFolderAccess(folder);
     const before = await exists(fs, folder);
     if (before === true) throw new Error(`Something already exists at ${folder}. Choose a new name.`);
     await fs.mkdir(folder);
@@ -97,6 +130,8 @@ export async function runWindowsFileTool(name: string, args: Record<string, unkn
   const from = cleanWindowsPath(args.from, 'source');
   const to = cleanWindowsPath(args.to, 'destination');
   if (sameWindowsPath(from, to)) throw new Error('The source and destination are the same path.');
+  await ensureFolderAccess(from);
+  await ensureFolderAccess(to);
   const sourceBefore = await exists(fs, from);
   if (sourceBefore === false) throw new Error(`The source was not found: ${from}. Check the path with list_files.`);
   if (await exists(fs, to) === true) throw new Error(`The destination already exists: ${to}. Choose a new name; this tool never overwrites.`);

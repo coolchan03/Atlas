@@ -30,7 +30,10 @@ afterEach(() => { delete (globalThis as any).atlasHost; });
 describe('Windows file path checks', () => {
   it('accepts drive and virtual paths and refuses unsafe ones', () => {
     expect(cleanWindowsPath('C:\\Users\\Sam\\Invoices\\March.pdf', 'source')).toBe('C:\\Users\\Sam\\Invoices\\March.pdf');
-    expect(cleanWindowsPath(' /C:/Users/Sam/note.txt ', 'source')).toBe('/C:/Users/Sam/note.txt');
+    expect(cleanWindowsPath('/C:/Users/Sam/note.txt', 'source')).toBe('/C:/Users/Sam/note.txt');
+    expect(() => cleanWindowsPath('C:notes.txt', 'source')).toThrow(/full source path starting with the drive/);
+    expect(() => cleanWindowsPath('C:\\', 'folder')).toThrow(/drive root/);
+    expect(() => cleanWindowsPath('notes.txt', 'source')).toThrow(/full source path/);
     expect(cleanWindowsPath('file:///C:/Users/Sam/note.txt', 'source')).toBe('/C:/Users/Sam/note.txt');
     expect(cleanWindowsPath('/atlas/files/report.txt', 'source')).toBe('/atlas/files/report.txt');
     expect(() => cleanWindowsPath('C:\\Users\\Sam\\..\\Secret\\x.txt', 'source')).toThrow(/\.\. are not allowed/);
@@ -103,6 +106,38 @@ describe('Windows file tools', () => {
     (globalThis as any).atlasHost = { fsRaw: { ...noReadback, exists: async (p: string) => p.endsWith('a.txt') } };
     await expect(runWindowsFileTool('copy_file', { from: 'C:\\Users\\Sam\\a.txt', to: 'C:\\Users\\Sam\\b.txt' }))
       .resolves.toMatch(/could not be confirmed/);
+  });
+
+  it('reopens a folder the person picked earlier through the host grant list before using it', async () => {
+    const { fs, files } = fakeFs([]);
+    const granted: string[] = [];
+    (globalThis as any).atlasHost = {
+      fsRaw: fs,
+      grantFolder: async (dir: string) => {
+        granted.push(dir);
+        return { ok: dir === 'C:\\Users\\Sam' };
+      },
+    };
+    await expect(runWindowsFileTool('create_folder', { path: 'C:\\Users\\Sam\\Invoices 2027' }))
+      .resolves.toBe('Created the folder C:\\Users\\Sam\\Invoices 2027.');
+    expect(granted[0]).toBe('C:\\Users\\Sam');
+    expect(files.has(key('C:\\Users\\Sam\\Invoices 2027'))).toBe(true);
+
+    const moveGranted: string[] = [];
+    const second = fakeFs(['C:\\Users\\Sam\\Downloads\\a.txt']);
+    (globalThis as any).atlasHost = {
+      fsRaw: second.fs,
+      grantFolder: async (dir: string) => { moveGranted.push(dir); return { ok: dir === 'C:\\Users\\Sam' }; },
+    };
+    await runWindowsFileTool('move_file', { from: 'C:\\Users\\Sam\\Downloads\\a.txt', to: 'C:\\Users\\Sam\\Documents\\a.txt' });
+    expect(moveGranted).toContain('C:\\Users\\Sam\\Downloads');
+    expect(moveGranted).toContain('C:\\Users\\Sam');
+    // A virtual Atlas path needs no folder grant.
+    const third = fakeFs([]);
+    const atlasGrants: string[] = [];
+    (globalThis as any).atlasHost = { fsRaw: third.fs, grantFolder: async (dir: string) => { atlasGrants.push(dir); return { ok: false }; } };
+    await runWindowsFileTool('create_folder', { path: '/atlas/files/new' });
+    expect(atlasGrants).toEqual([]);
   });
 
   it('makes a folder, refuses a taken name, and refuses when the Windows host is missing', async () => {

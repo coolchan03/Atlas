@@ -46,6 +46,7 @@ export const GitHubRepoSection: React.FC<{ project: Project }> = ({ project }) =
         placeholderTextColor={colors.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
+        accessibilityLabel={isFolder ? 'New repository name' : 'Repository owner and name'}
         testID="github-input"
       />
       <Button title={isFolder ? 'New repo' : 'Change repo'} onPress={submit} variant="outline" size="small" disabled={busy || !value.trim()} testID="github-submit" />

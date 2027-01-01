@@ -128,6 +128,33 @@ describe('drawing studio', () => {
     expect(lastScript()).toBe('window.photo.redo(); true;');
   });
 
+  it('offers shape tools with a filled-shape choice and sends the picture to the vision model with a question', async () => {
+    const s = await setup();
+    s.ask.mockResolvedValue('The house is level. Add a tree on the left.');
+    await bootDrawing(s);
+
+    await s.rtl.act(async () => { s.rtl.fireEvent.press(s.view.getByTestId('draw-tool-rect')); });
+    expect(lastScript()).toBe('window.photo.tool("rect"); true;');
+    await s.rtl.act(async () => { s.rtl.fireEvent.press(s.view.getByTestId('draw-shape-fill')); });
+    expect(lastScript()).toBe('window.photo.shapeFill(true); true;');
+    await s.rtl.act(async () => { s.rtl.fireEvent.press(s.view.getByTestId('draw-tool-triangle')); });
+    expect(lastScript()).toBe('window.photo.tool("triangle"); true;');
+
+    await s.rtl.act(async () => { s.rtl.fireEvent.changeText(s.view.getByTestId('draw-question'), 'What should I add?'); });
+    await s.rtl.act(async () => { s.rtl.fireEvent.press(s.view.getByTestId('draw-ask-model')); });
+    expect(lastScript()).toBe('window.photo.export(); true;');
+    await s.rtl.act(async () => { mockSendFromPage({ type: 'export', dataUrl: PART }); });
+    await s.rtl.waitFor(() => expect(s.view.getByTestId('draw-answer').props.children).toBe('The house is level. Add a tree on the left.'));
+    expect(s.ask).toHaveBeenCalledTimes(1);
+    const [pictureArg, promptArg, labelArg] = s.ask.mock.calls[0];
+    expect(String(pictureArg.uri)).toMatch(/\/caches\/drawing-ask-\d+\.png$/);
+    expect(promptArg).toContain("What should I add?");
+    expect(String(labelArg)).toMatch(/Ask/i);
+    expect(await s.RNFS.exists(String(pictureArg.uri))).toBe(false);
+    // No image-making model is needed for this path.
+    expect(s.boundary.diffusion.calls.generateImage).toHaveLength(0);
+  });
+
   it('imports a picture on top of the drawing, describes the drawing with the vision model, and saves it to the gallery', async () => {
     const s = await setup();
     const picture = Buffer.from('tiny picture').toString('base64');

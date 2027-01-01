@@ -103,8 +103,8 @@ export function resolveAgentOutcome(input: {
 }): { ok: boolean; outcome: string; reason?: string } {
   const request = input.request.trim();
   if (!request) return { ok: false, outcome: '', reason: 'Type what you want to do on this computer.' };
-  if (!input.scope.folders.length && !input.scope.files?.length) {
-    return { ok: false, outcome: request, reason: 'Choose an authorized folder or file before the agent changes anything.' };
+  if (!input.scope.folders.length && !input.scope.files?.length && !input.scope.applications?.length) {
+    return { ok: false, outcome: request, reason: 'Choose an authorized folder, file or app before the agent starts.' };
   }
   const wanted = input.scope.applications ?? [];
   const available = new Set((input.availableApplications ?? []).map((name) => name.toLowerCase()));
@@ -149,7 +149,10 @@ export function authorizeAgentAction(action: AgentStepRequest, scope: AgentScope
     if (!destination) return { allowed: false, requiresAuthorization: false, reason: 'A move needs a destination path inside the authorized folders.' };
     const destinationAllowed = scope.files?.some((file) => normalizePath(file) === normalizePath(destination)) || insideFolders(destination, scope.folders);
     if (!destinationAllowed) return { allowed: false, requiresAuthorization: false, reason: `The destination ${destination} is outside the authorized folders and files.` };
-    if (normalizePath(destination) === normalizePath(action.target)) return { allowed: false, requiresAuthorization: false, reason: 'The source and destination are the same path.' };
+    const from = normalizePath(action.target);
+    const to = normalizePath(destination);
+    if (to === from) return { allowed: false, requiresAuthorization: false, reason: 'The source and destination are the same path.' };
+    if (to.startsWith(`${from}/`)) return { allowed: false, requiresAuthorization: false, reason: 'A folder cannot be moved inside itself.' };
   }
   return { allowed: true, requiresAuthorization: HIGH_IMPACT.includes(action.kind), reason: '' };
 }
@@ -172,8 +175,11 @@ export class AgentRunSession {
     });
   }
 
-  /** Checks the active window before any step. A changed or ambiguous window pauses the run. */
+  /** Checks the active window before any step. A changed or ambiguous window pauses the run, and a finished run stays finished. */
   observe(window: ObservedWindow): { ok: boolean; reason?: string } {
+    if (this.state.phase === 'completed' || this.state.phase === 'cancelled') {
+      return { ok: false, reason: `The run is ${this.state.phase} and cannot observe a new window.` };
+    }
     const check = recheckWindow(this.state.window, window);
     this.state = { ...this.state, window, ...(check.ok ? { phase: 'running' as const, reason: undefined } : { phase: 'paused' as const, reason: check.reason }) };
     if (!check.ok) this.log({ step: 0, action: 'focus', target: `${window.application}: ${window.title}`, status: 'paused', detail: check.reason ?? '' });
@@ -185,8 +191,8 @@ export class AgentRunSession {
     if (this.state.phase === 'paused' || this.state.phase === 'awaiting-authorization') {
       return { ok: false, reason: this.state.reason || 'The run is paused. Inspect the window first.' };
     }
-    if (this.state.phase !== 'running' && this.state.phase !== 'observing') {
-      return { ok: false, reason: `The run is ${this.state.phase} and cannot take a step.` };
+    if (this.state.phase !== 'running') {
+      return { ok: false, reason: this.state.phase === 'observing' ? 'Look at the active window before the first step.' : `The run is ${this.state.phase} and cannot take a step.` };
     }
     if (this.state.step >= (this.state.maxSteps ?? 20)) {
       const reason = `The run reached its limit of ${this.state.maxSteps ?? 20} steps. Inspect the result so far, then start a new run for more.`;

@@ -15,6 +15,7 @@ describe('ComposeScreen', () => {
   it('shows the writing area with the keyboard-aware container around it', () => {
     const { getByTestId } = render(<ComposeScreen />);
     expect(getByTestId('compose-input')).toBeTruthy();
+    expect(getByTestId('compose-input').props.accessibilityLabel).toBe('Message');
   });
 
   it('marks Done disabled while the draft is empty and enables it after typing', () => {

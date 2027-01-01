@@ -24,7 +24,7 @@ export const PersonQuestionCard: React.FC = () => {
     <View style={styles.card} testID="person-question">
       <Text style={styles.question}>{current.question}</Text>
       {current.options.map((option) => (
-        <TouchableOpacity key={option} onPress={() => answer(option)} style={styles.option} testID={`person-answer-${option}`}>
+        <TouchableOpacity key={option} onPress={() => answer(option)} style={styles.option} testID={`person-answer-${option}`} accessibilityRole="button" accessibilityLabel={option}>
           <Text style={styles.optionText}>{option}</Text>
         </TouchableOpacity>
       ))}
@@ -35,9 +35,10 @@ export const PersonQuestionCard: React.FC = () => {
           placeholder="Type your answer"
           placeholderTextColor={colors.textMuted}
           style={styles.input}
+          accessibilityLabel="Type your answer"
           testID="person-answer-input"
         />
-        <TouchableOpacity onPress={() => answer(typed)} style={styles.send} testID="person-answer-send">
+        <TouchableOpacity onPress={() => answer(typed)} style={styles.send} testID="person-answer-send" accessibilityRole="button" accessibilityLabel="Send your answer">
           <Text style={styles.optionText}>Send</Text>
         </TouchableOpacity>
       </View>
@@ -49,10 +50,10 @@ export const PersonQuestionCard: React.FC = () => {
 const createStyles = (colors: import('../theme').ThemeColors) => ({
   card: { gap: SPACING.xs, padding: SPACING.md, margin: SPACING.md, borderRadius: 10, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface },
   question: { ...TYPOGRAPHY.body, color: colors.text },
-  option: { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
+  option: { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border, minHeight: 44, justifyContent: 'center' as const },
   optionText: { ...TYPOGRAPHY.body, color: colors.text },
   row: { flexDirection: 'row' as const, gap: SPACING.sm, alignItems: 'center' as const },
   input: { flex: 1, ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.sm },
-  send: { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, borderRadius: 8, backgroundColor: colors.primary },
+  send: { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, borderRadius: 8, backgroundColor: colors.primary, minHeight: 44, justifyContent: 'center' as const },
   meta: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
 });

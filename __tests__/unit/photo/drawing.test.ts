@@ -1,7 +1,7 @@
 import vm from 'node:vm';
 import {
-  DEFAULT_DRAW_COLOUR, DRAW_COLOURS, DRAW_EMOJIS, DRAW_SIZES, DRAW_TOOLS,
-  cleanChangeRequest, cleanDrawingText, describeDrawingPrompt, improveDrawingPrompt, isDrawingColour,
+  DEFAULT_DRAW_COLOUR, DEFAULT_SHAPE_FILL, DRAW_COLOURS, DRAW_EMOJIS, DRAW_SIZES, DRAW_TOOLS,
+  askDrawingPrompt, cleanChangeRequest, cleanDrawingText, describeDrawingPrompt, improveDrawingPrompt, isDrawingColour,
 } from '../../../src/photo/drawing';
 import { EDITOR_MAX_SIDE, editorPage, parseEditorMessage } from '../../../src/photo/editorPage';
 
@@ -14,7 +14,8 @@ describe('drawing studio choices and prompts', () => {
       expect(isDrawingColour(colour.value)).toBe(true);
       expect(colour.label.length).toBeGreaterThan(1);
     }
-    expect(DRAW_TOOLS.map((t) => t.id)).toEqual(['draw', 'paintfill', 'eraser']);
+    expect(DRAW_TOOLS.map((t) => t.id)).toEqual(['draw', 'paintfill', 'eraser', 'line', 'rect', 'ellipse', 'triangle']);
+    expect(DEFAULT_SHAPE_FILL).toBe(false);
     expect(DRAW_SIZES.length).toBeGreaterThan(1);
     expect(DRAW_EMOJIS.length).toBeGreaterThan(5);
     expect(DRAW_EMOJIS.every((e) => e.trim().length > 0)).toBe(true);
@@ -46,6 +47,16 @@ describe('drawing studio choices and prompts', () => {
     const prompt = describeDrawingPrompt();
     expect(prompt).toMatch(/drawing or sketch/i);
     expect(prompt).toMatch(/only what is really in the picture/i);
+  });
+
+  it('builds a prompt that sends the picture to the loaded vision model', () => {
+    const feedback = askDrawingPrompt();
+    expect(feedback).toMatch(/Look only at what is visible/);
+    expect(feedback).toMatch(/ideas to improve/i);
+    expect(feedback).not.toMatch(/image model/i);
+    const asked = askDrawingPrompt('  is the house straight?  ');
+    expect(asked).toContain("Answer the person's question about it: is the house straight?");
+    expect(askDrawingPrompt('x'.repeat(900)).length).toBeLessThan(700);
   });
 
   it('builds an improve prompt with the requested change and the description', () => {
@@ -90,7 +101,7 @@ describe('editor page and messages', () => {
     expect(html).toContain('<canvas id="view"></canvas>');
     expect(html).toContain(`const MAX = ${EDITOR_MAX_SIDE};`);
     expect(html).toContain('const ACCENT = "#22aa88";');
-    for (const name of ['newCanvas', 'addLayer', 'deleteLayer', 'selectLayer', 'addImage', 'addEmoji', 'resizeSticker', 'removeSticker', 'colour', 'paintBrush', 'draftForModel', 'repaint', 'applyRepaint']) {
+    for (const name of ['newCanvas', 'addLayer', 'deleteLayer', 'selectLayer', 'addImage', 'addEmoji', 'resizeSticker', 'removeSticker', 'colour', 'paintBrush', 'shapeFill', 'draftForModel', 'repaint', 'applyRepaint']) {
       expect(html).toContain(name);
     }
     // The page must not load anything from the network.

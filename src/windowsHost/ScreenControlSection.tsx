@@ -35,7 +35,7 @@ export const ScreenControlSection: React.FC = () => {
       <Text style={[styles.title, { color: colors.text }]}>Screen control</Text>
       <View style={styles.row}>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          Let chats look at the screen, click, type and press keys. A vision model sees the screenshot; any model can use the numbered controls and the text on the screen. The desktop host keeps this switch and asks you before each action. A look is valid for 10 seconds only, and every action needs a fresh look. A point click must match one named control.
+Let chats use this PC with your permission. With this switch on, an agent can look at the screen, click, type, press keys, scroll, drag, move or resize windows, use the clipboard and open apps, files or web addresses. It can also use installed Start menu apps, move, copy and make folders inside folders you allow, and use a connected mailbox. A vision model sees the screenshot; any model can use the numbered controls and the text on the screen. The desktop host keeps this switch and asks you before each action. A look is valid for 10 seconds only, and every action needs a fresh look. A point click must match one named control.
         </Text>
         <Switch value={on} onValueChange={change} accessibilityLabel="Screen control" testID="screen-control-switch" />
       </View>

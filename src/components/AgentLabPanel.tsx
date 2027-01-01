@@ -143,8 +143,8 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
     <Text style={[styles.title, { color: colors.text }]}>Agent testing lab</Text>
     <WorkPermitBar />
     <Text style={{ color: colors.textSecondary }}>Local baseline: test the saved agent instructions using the local study engine (which may use the configured background model). No project retrieval or automatic memories. The grade checks expected facts, not all possible errors.</Text>
-    <TextInput multiline value={question} maxLength={2000} onChangeText={setQuestion} placeholder="Repeatable question" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-question" />
-    <TextInput multiline value={expected} maxLength={2000} onChangeText={setExpected} placeholder="Expected facts, one per line" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-facts" />
+    <TextInput multiline value={question} maxLength={2000} onChangeText={setQuestion} placeholder="Repeatable question" placeholderTextColor={colors.textMuted} accessibilityLabel="Repeatable question for this test" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-question" />
+    <TextInput multiline value={expected} maxLength={2000} onChangeText={setExpected} placeholder="Expected facts, one per line" placeholderTextColor={colors.textMuted} accessibilityLabel="Expected facts, one per line" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-facts" />
     <Button title={busy ? 'Testing…' : 'Save and run local test'} disabled={busy || !current || !test.question || !test.expected} onPress={() => run(test).catch(logIgnored('run(test)'))} testID="lab-run" />
     {!!agent.labRuns?.length && <View style={styles.panel} testID="lab-grades">
       <Text style={[styles.title, { color: colors.text }]}>Graded checks by model</Text>

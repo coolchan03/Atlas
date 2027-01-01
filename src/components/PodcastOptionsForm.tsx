@@ -46,7 +46,7 @@ export const PodcastOptionsForm: React.FC<{
   return (
     <View testID="podcast-options">
       <Text style={styles.hint}>Leave the prompt empty and it picks the episode itself from your sources.</Text>
-      <TextInput value={value.prompt} onChangeText={(t) => set({ prompt: t })} multiline testID="podcast-prompt"
+      <TextInput value={value.prompt} onChangeText={(t) => set({ prompt: t })} multiline testID="podcast-prompt" accessibilityLabel="Podcast topic and prompt"
         placeholder={promptPlaceholder ?? 'e.g. Explain how to purify water for a 10-year-old, with examples'}
         placeholderTextColor={styles.placeholder.color} style={styles.input} />
 
@@ -54,7 +54,7 @@ export const PodcastOptionsForm: React.FC<{
       <View style={styles.chips}>
         {PICKER_STYLES.map((k) => (
           <TouchableOpacity key={k} onPress={() => set({ style: k })} testID={`podcast-format-${k}`} accessibilityRole="radio"
-            accessibilityState={{ selected: value.style === k }} style={[styles.chip, value.style === k && styles.chipOn]}>
+            accessibilityLabel={PODCAST_FORMATS[k].label} accessibilityState={{ selected: value.style === k }} style={[styles.chip, value.style === k && styles.chipOn]}>
             <Text style={value.style === k ? styles.chipTextOn : styles.chipText}>{PODCAST_FORMATS[k].label}</Text>
           </TouchableOpacity>
         ))}
@@ -66,7 +66,7 @@ export const PodcastOptionsForm: React.FC<{
         min={MIN_PODCAST_MINUTES} max={MAX_PODCAST_MINUTES} step={1} onChange={(minutes) => set({ minutes: clampMinutes(minutes) })} />
       <View style={styles.chips}>
         {PODCAST_MINUTE_PRESETS.map((m) => (
-          <TouchableOpacity key={m} onPress={() => set({ minutes: m })} testID={`podcast-minutes-${m}`} style={[styles.chip, value.minutes === m && styles.chipOn]}>
+          <TouchableOpacity key={m} onPress={() => set({ minutes: m })} testID={`podcast-minutes-${m}`} accessibilityRole="button" accessibilityLabel={`${m} minutes`} accessibilityState={{ selected: value.minutes === m }} style={[styles.chip, value.minutes === m && styles.chipOn]}>
             <Text style={value.minutes === m ? styles.chipTextOn : styles.chipText}>{m} min</Text>
           </TouchableOpacity>
         ))}
@@ -84,7 +84,7 @@ export const PodcastOptionsForm: React.FC<{
             : (
               <View style={styles.chips}>
                 {([1, 2, 3] as const).filter((n) => n <= Math.min(3, voiceCount)).map((n) => (
-                  <TouchableOpacity key={n} onPress={() => set({ hosts: n })} testID={`podcast-hosts-${n}`} style={[styles.chip, value.hosts === n && styles.chipOn]}>
+                  <TouchableOpacity key={n} onPress={() => set({ hosts: n })} testID={`podcast-hosts-${n}`} accessibilityRole="radio" accessibilityLabel={n === 1 ? 'Solo narrator' : `${n} hosts`} accessibilityState={{ selected: value.hosts === n }} style={[styles.chip, value.hosts === n && styles.chipOn]}>
                     <Text style={value.hosts === n ? styles.chipTextOn : styles.chipText}>{n === 1 ? 'Solo narrator' : `${n} hosts`}</Text>
                   </TouchableOpacity>
                 ))}
@@ -115,7 +115,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   warning: { ...TYPOGRAPHY.meta, color: colors.error, marginTop: SPACING.xs },
   input: { ...TYPOGRAPHY.body, backgroundColor: colors.background, color: colors.text, borderRadius: 8, padding: SPACING.sm, marginTop: SPACING.sm, minHeight: 56 },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, marginTop: SPACING.xs },
-  chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, minHeight: 44, justifyContent: 'center' as const },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
   chipTextOn: { ...TYPOGRAPHY.bodySmall, color: colors.background },

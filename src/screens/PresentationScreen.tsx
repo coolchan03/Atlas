@@ -145,7 +145,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
           {label('Choose a PowerPoint template')}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={staticStyles.h34}>
             {PRESENTATION_TEMPLATES.map(t => (
-              <TouchableOpacity key={t.id} accessibilityRole="button" accessibilityState={{ selected: styleId === t.id }}
+              <TouchableOpacity key={t.id} accessibilityRole="button" accessibilityLabel={`${t.name} template`} accessibilityState={{ selected: styleId === t.id }}
                 testID={'presentation-template-' + t.id} onPress={() => setStyleId(t.id)}
                 style={[staticStyles.h10, { backgroundColor: colors.surface, borderWidth: pick(styleId === t.id, 2, 1), borderColor: styleId === t.id ? colors.primary : colors.border }]}>
                 <View style={[staticStyles.h11, { aspectRatio: 16/9, backgroundColor: '#' + t.background }]}>
@@ -201,15 +201,20 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
         </View>
         <View style={[staticStyles.h28, { borderColor: colors.border }]}>
           <Text style={[staticStyles.h29, { color: colors.text }]}>Export</Text>
-          <Text style={{ color: colors.textSecondary }}>Files are saved to Downloads / Atlas. Text and shapes remain editable in PowerPoint.</Text>
-          {Platform.OS !== 'android' && <Text style={{ color: colors.textMuted }}>File export is currently available on Android.</Text>}
-          <View style={staticStyles.h30}>
-            {action('PowerPoint (.pptx)', () => save('pptx'), 'monitor', !!busy || Platform.OS !== 'android', true)}
-            {action('PDF (.pdf)', () => save('pdf'), 'file-text', !!busy || Platform.OS !== 'android', true)}
-            {lastExport && action('Share last export', () =>
-              sharePresentation(lastExport).catch(e => Alert.alert('Share failed', whatToTry(e))),
-              'share-2', !!busy)}
-          </View>
+          {Platform.OS === 'android' ? (
+            <>
+              <Text style={{ color: colors.textSecondary }}>Files are saved to Downloads / Atlas. Text and shapes remain editable in PowerPoint.</Text>
+              <View style={staticStyles.h30}>
+                {action('PowerPoint (.pptx)', () => save('pptx'), 'monitor', !!busy)}
+                {action('PDF (.pdf)', () => save('pdf'), 'file-text', !!busy)}
+                {lastExport && action('Share last export', () =>
+                  sharePresentation(lastExport).catch(e => Alert.alert('Share failed', whatToTry(e))),
+                  'share-2', !!busy)}
+              </View>
+            </>
+          ) : (
+            <Text style={{ color: colors.textSecondary }}>Export to PowerPoint or PDF is available in the Android app.</Text>
+          )}
           {!!busy && <View style={staticStyles.h31}>
             <ActivityIndicator color={colors.primary} accessibilityLabel={`Exporting ${busy.toUpperCase()}`} />
             <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary }}>Exporting {busy.toUpperCase()}...</Text>

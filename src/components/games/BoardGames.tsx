@@ -101,6 +101,7 @@ export function JeopardyGame({ result, projectId, onOpenSource }: GameProps) {
         <View style={uiStyles.playerRow}>
           {[1, 2, 3, 4].map((n) => (
             <TouchableOpacity key={n} onPress={() => { setPlayers(Array.from({ length: n }, (_, i) => `Player ${i + 1}`)); setScores(Array(n).fill(0)); }}
+              accessibilityRole="radio" accessibilityLabel={`${n} ${n === 1 ? 'player' : 'players'}`} accessibilityState={{ selected: players.length === n }}
               style={[uiStyles.playerButton, { backgroundColor: players.length === n ? colors.primary : colors.surface }]}>
               <Text style={[{ color: players.length === n ? COLOR_FFF : colors.text }, uiStyles.strongText]}>{n}</Text>
             </TouchableOpacity>

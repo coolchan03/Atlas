@@ -1,6 +1,6 @@
 /** Presentation Studio: selected layout state, 48 dp controls and header semantics. */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 
 jest.mock('@react-navigation/native', () => ({
@@ -12,6 +12,7 @@ jest.mock('@react-navigation/native', () => ({
 import { PresentationScreen } from '../../../src/screens/PresentationScreen';
 
 it('exposes the selected slide layout and gives controls full touch targets', () => {
+  Platform.OS = 'android';
   const view = render(<PresentationScreen />);
   expect(view.getByTestId('presentation-back').props.accessibilityRole).toBe('button');
   expect(view.getByText('Presentation Studio').props.accessibilityRole).toBe('header');
@@ -25,4 +26,11 @@ it('exposes the selected slide layout and gives controls full touch targets', ()
   expect(StyleSheet.flatten(slide.props.style).minHeight).toBeGreaterThanOrEqual(48);
   expect(StyleSheet.flatten(slide.props.style).minWidth).toBeGreaterThanOrEqual(48);
   expect(StyleSheet.flatten(view.getByLabelText('PowerPoint (.pptx)').props.style).minHeight).toBeGreaterThanOrEqual(48);
+});
+
+it('hides export buttons outside Android and says where export works', () => {
+  Platform.OS = 'ios';
+  const view = render(<PresentationScreen />);
+  expect(view.queryByLabelText('PowerPoint (.pptx)')).toBeNull();
+  expect(view.getByText('Export to PowerPoint or PDF is available in the Android app.')).toBeTruthy();
 });

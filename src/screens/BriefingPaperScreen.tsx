@@ -182,5 +182,5 @@ const staticStyles = StyleSheet.create({
   h23: { lineHeight: 22 },
   h24: { padding: 16 },
   h25: { lineHeight: 22 },
-  h26: { paddingBottom: 60 },
+  h26: { paddingBottom: 60, width: '100%' as const, maxWidth: 920, alignSelf: 'center' as const },
 });

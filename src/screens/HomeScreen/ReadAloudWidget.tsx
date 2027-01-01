@@ -24,7 +24,7 @@ export function ReadAloudWidget({ openReader }: { openReader: () => void }) {
       <Text style={[w.detail, { color: colors.textSecondary }]}>{detail}</Text>
       {!source.document && (
         <TextInput testID="widget-read-text" value={source.typed} onChangeText={source.setTyped} multiline numberOfLines={3} textAlignVertical="top"
-          placeholder="Paste text to read" placeholderTextColor={colors.textMuted}
+          placeholder="Paste text to read" accessibilityLabel="Text to read aloud" placeholderTextColor={colors.textMuted}
           style={[w.input, { color: colors.text, borderColor: colors.border }]} />
       )}
       <ReadVoiceChooser />

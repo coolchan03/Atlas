@@ -17,10 +17,12 @@ export interface DrawProps {
   tool: DrawTool | null;
   colour: string;
   size: number;
+  shapeFill: boolean;
   sticker: boolean;
   onTool: (tool: DrawTool) => void;
   onColour: (value: string) => void;
   onSize: (size: number) => void;
+  onShapeFill: (on: boolean) => void;
   onAddImage: () => void;
   onAddEmoji: (emoji: string) => void;
   onBigger: () => void;
@@ -33,6 +35,7 @@ export const DrawPanel: React.FC<DrawProps> = (props) => {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { tool, colour, size, sticker } = props;
+  const shape = tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'triangle';
   return (
     <Panel title="Draw">
       <View style={styles.chips}>
@@ -59,6 +62,13 @@ export const DrawPanel: React.FC<DrawProps> = (props) => {
           <Chip key={px} label={label} on={size === px} onPress={() => props.onSize(px)} testID={`draw-size-${px}`} />
         ))}
       </View>
+      {shape && tool !== 'line' && (
+        <View style={styles.chips}>
+          <Chip label="Filled shape" icon={props.shapeFill ? 'check-square' : 'square'} on={props.shapeFill}
+            onPress={() => props.onShapeFill(!props.shapeFill)} testID="draw-shape-fill" />
+        </View>
+      )}
+      <Text style={styles.hint}>Shapes use the colour and brush size above. Drag on the picture to draw one. Lines are always outlines.</Text>
       <View style={styles.chips}>
         <Chip label="Add a picture on top" icon="image" onPress={props.onAddImage} testID="draw-add-image" />
       </View>
@@ -136,11 +146,15 @@ export interface DrawingAiProps {
   status: string;
   description: string;
   change: string;
+  question: string;
+  answer: string;
   improved: string | null;
   improvedSaved: boolean;
   hasImageModel: boolean;
   onDescribe: () => void;
   onChange: (text: string) => void;
+  onQuestion: (text: string) => void;
+  onAsk: () => void;
   onImprove: () => void;
   onUseImproved: () => void;
   onSaveImproved: () => void;
@@ -159,8 +173,26 @@ export const DrawingAiPanel: React.FC<DrawingAiProps> = (props) => {
         {!!props.description && <Text style={[styles.description, { color: colors.text }]} testID="draw-description">{props.description}</Text>}
         {!props.description && <Text style={styles.hint} testID="draw-no-description">No description yet.</Text>}
       </Panel>
+      <Panel title="Ask the model about my picture">
+        <Text style={styles.hint}>Sends this picture to your loaded vision model as a picture, not to an image-making model. Ask a question, or leave it empty for feedback.</Text>
+        <TextInput
+          value={props.question}
+          onChangeText={props.onQuestion}
+          placeholder="For example: what should I add? Is the house straight?"
+          placeholderTextColor={colors.textSecondary}
+          style={styles.input}
+          accessibilityLabel="Question about this picture for the model"
+          testID="draw-question"
+          editable={!props.busy}
+        />
+        <View style={styles.chips}>
+          <Chip label="Send this picture to the model" icon="message-square" onPress={props.onAsk} disabled={props.busy} testID="draw-ask-model" />
+        </View>
+        {!!props.answer && <Text style={[styles.description, { color: colors.text }]} selectable testID="draw-answer">{props.answer}</Text>}
+        {!props.answer && <Text style={styles.hint} testID="draw-no-answer">No answer yet.</Text>}
+      </Panel>
       <Panel title="Improve my drawing with the model">
-        <Text style={styles.hint}>Say what you want changed. The image model reworks your drawing from its shapes and colours, or from the description when it cannot take the picture itself.</Text>
+        <Text style={styles.hint}>Say what you want changed. An image model reworks your drawing from its shapes and colours, or from the description when it cannot take the picture itself. To get words instead of a new picture, use Ask the model above.</Text>
         <TextInput
           value={props.change}
           onChangeText={props.onChange}

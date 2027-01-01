@@ -102,7 +102,8 @@ describe('EmptyState and ErrorState actions', () => {
   });
 
   it('renders plain text content as a fallback when no action is given', () => {
-    const { queryByRole } = render(<EmptyState icon="inbox" title="Nothing here" body="Nothing to do yet." />);
+    const { queryByRole, getByRole } = render(<EmptyState icon="inbox" title="Nothing here" body="Nothing to do yet." />);
     expect(queryByRole('button')).toBeNull();
+    expect(getByRole('header', { name: 'Nothing here' })).toBeTruthy();
   });
 });

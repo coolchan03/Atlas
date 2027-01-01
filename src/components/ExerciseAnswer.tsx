@@ -7,7 +7,7 @@ import type { Exercise, TableRow, Verdict } from '../study/exercises';
 export const Answer: React.FC<{ ex: Exercise; value: any; onChange: (v: any) => void; verdict?: Verdict; colors: Colors }> = ({ ex, value, onChange, verdict, colors }) => {
   const box = (ok?: boolean) => ({ borderWidth: 1, borderColor: ok === undefined ? colors.border : ok ? good : colors.error, borderRadius: 8, padding: 10, color: colors.text, marginTop: 6 });
   const choose = ({ label, on, press, key }: { label: string; on: boolean; press: () => void; key: string }) => (
-    <TouchableOpacity key={key} onPress={press} style={[st.choice, { borderColor: on ? colors.primary : colors.border }]}>
+    <TouchableOpacity key={key} onPress={press} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} style={[st.choice, { borderColor: on ? colors.primary : colors.border }]}>
       <Text style={{ color: colors.text }}>{label}</Text>
     </TouchableOpacity>
   );
@@ -15,7 +15,7 @@ export const Answer: React.FC<{ ex: Exercise; value: any; onChange: (v: any) => 
     case 'mcq': return <View>{ex.choices.map((c, i) => choose({ label: c, on: value === i, press: () => onChange(i), key: String(i) }))}</View>;
     case 'truefalse': return <View>{[true, false].map((b) => choose({ label: b ? 'True' : 'False', on: value === b, press: () => onChange(b), key: String(b) }))}</View>;
     case 'fill': case 'calc': case 'short':
-      return <TextInput testID="practice-input" value={value ?? ''} onChangeText={onChange} multiline={ex.kind === 'short'} placeholder={ex.kind === 'calc' ? `Number${ex.unit ? ' ('.concat(String(ex.unit), ')') : ''}` : 'Your answer'} placeholderTextColor={colors.textMuted} keyboardType={ex.kind === 'calc' ? 'numeric' : 'default'} style={box(verdict?.correct)} />;
+      return <TextInput testID="practice-input" value={value ?? ''} onChangeText={onChange} multiline={ex.kind === 'short'} placeholder={ex.kind === 'calc' ? `Number${ex.unit ? ' ('.concat(String(ex.unit), ')') : ''}` : 'Your answer'} placeholderTextColor={colors.textMuted} keyboardType={ex.kind === 'calc' ? 'numeric' : 'default'} accessibilityLabel={ex.kind === 'short' ? 'Your answer' : ex.kind === 'calc' ? 'Your numeric answer' : 'Your answer'} style={box(verdict?.correct)} />;
     case 'order': {
       const picked: string[] = value ?? [];
       const rest = [...ex.items].sort();
@@ -41,9 +41,9 @@ export const Answer: React.FC<{ ex: Exercise; value: any; onChange: (v: any) => 
         <View key={i} style={st.top10}>
           <Text style={{ color: verdict?.parts ? (verdict.parts[i] ? good : colors.error) : colors.text }}>{row.label}</Text>
           {row.options?.length ? <View style={st.wrap}>{row.options.map((o) => (
-            <TouchableOpacity key={o} onPress={() => set(i, { account: o })} style={[st.pill, { borderColor: rows[i]?.account === o ? colors.primary : colors.border }]}>
+            <TouchableOpacity key={o} onPress={() => set(i, { account: o })} accessibilityRole="button" accessibilityLabel={`${row.label}: ${o}`} accessibilityState={{ selected: rows[i]?.account === o }} style={[st.pill, { borderColor: rows[i]?.account === o ? colors.primary : colors.border }]}>
               <Text style={[st.small13, { color: colors.text }]}>{o}</Text></TouchableOpacity>))}</View> : null}
-          <TextInput value={rows[i]?.amount ?? ''} onChangeText={(t) => set(i, { amount: t })} keyboardType="numeric" placeholder="Amount" placeholderTextColor={colors.textMuted} style={box(verdict?.parts?.[i])} />
+          <TextInput value={rows[i]?.amount ?? ''} onChangeText={(t) => set(i, { amount: t })} keyboardType="numeric" placeholder="Amount" placeholderTextColor={colors.textMuted} accessibilityLabel={`Amount for ${row.label}`} style={box(verdict?.parts?.[i])} />
         </View>))}</View>;
     }
     case 'testlet': {

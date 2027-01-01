@@ -139,7 +139,7 @@ export const DrugReferenceScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { padding: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.md },
+  body: { padding: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.md, width: '100%' as const, maxWidth: 920, alignSelf: 'center' as const },
   block: { gap: SPACING.sm },
   row: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'center' },
   input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: SPACING.md },

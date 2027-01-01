@@ -70,7 +70,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
   'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'ask_person',
   'manage_document', 'list_files', 'search_code', 'debug_code',
   'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'save_skill', 'delegate_task', 'start_role', 'role_status', 'answer_role', 'stop_role',
-  'open_widget', 'web_search', 'agent_reach', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
+  'open_widget', 'web_search', 'agent_reach', 'read_url', 'deep_research', 'goal', 'get_current_datetime', 'analysis',
   'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
   'list_checkpoints', 'checkpoint_diff', 'restore_checkpoint', 'export_trajectory', 'improve_skill', 'x_search', 'ssh_hosts', 'ssh_exec', 'ssh_transfer',
   'calendar_helper', 'business_playbook', 'business_desk',

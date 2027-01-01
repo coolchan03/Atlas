@@ -30,13 +30,13 @@ import { pictureAsDataUrl, repaintSelection, repaintSupport, saveEditedPicture, 
 import { ChangePanels, RepaintPanel, SelectPanel, type SelectTool } from './EditorTools';
 import { DrawingAiPanel, DrawPanel, LayersPanel } from './DrawingPanels';
 import {
-  DEFAULT_DRAW_COLOUR, DEFAULT_DRAW_SIZE, DEFAULT_SELECT_SIZE, IMPROVE_STRENGTH,
-  cleanChangeRequest, cleanDrawingText, describeDrawingPrompt, improveDrawingPrompt, type DrawTool,
+  DEFAULT_DRAW_COLOUR, DEFAULT_DRAW_SIZE, DEFAULT_SELECT_SIZE, DEFAULT_SHAPE_FILL, IMPROVE_STRENGTH,
+  askDrawingPrompt, cleanChangeRequest, cleanDrawingText, describeDrawingPrompt, improveDrawingPrompt, type DrawTool,
 } from './drawing';
 
 type Navigation = { navigate: (route: string, params?: object) => void };
 type EditorTool = SelectTool | DrawTool;
-type DraftAction = 'save' | 'share' | 'describe' | 'improve';
+type DraftAction = 'save' | 'share' | 'describe' | 'ask-llm' | 'improve';
 const EMPTY: EditorState = { type: 'state', selected: false, canUndo: false, canRedo: false, width: 0, height: 0, layers: [], activeLayer: 0, sticker: false };
 const errorText = (e: unknown): string => String((e as Error)?.message || e);
 const isSelectTool = (t: EditorTool): t is SelectTool => t === 'brush' || t === 'box' || t === 'erase';
@@ -50,9 +50,12 @@ interface ToolColumnProps {
   selectSize: number;
   drawSize: number;
   colour: string;
+  shapeFill: boolean;
   sticker: boolean;
   description: string;
   change: string;
+  question: string;
+  answer: string;
   improved: string | null;
   improvedSaved: boolean;
   hasImageModel: boolean;
@@ -65,6 +68,9 @@ interface ToolColumnProps {
   onChooseColour: (value: string) => void;
   onChooseDrawSize: (size: number) => void;
   onChooseSelectSize: (size: number) => void;
+  onShapeFill: (on: boolean) => void;
+  onQuestion: (text: string) => void;
+  onAsk: () => void;
   onAddImage: () => void;
   onAddEmoji: (emoji: string) => void;
   onBigger: () => void;
@@ -91,8 +97,8 @@ const ToolColumn: React.FC<{ p: ToolColumnProps }> = ({ p }) => {
     <View style={[styles.stack, p.wide && styles.toolsWide]}>
       <View pointerEvents={p.locked} style={[styles.stack, p.busy && styles.locked]}>
         <DrawPanel
-          tool={p.drawTool} colour={p.colour} size={p.drawSize} sticker={p.sticker}
-          onTool={p.onChooseTool} onColour={p.onChooseColour} onSize={p.onChooseDrawSize}
+          tool={p.drawTool} colour={p.colour} size={p.drawSize} shapeFill={p.shapeFill} sticker={p.sticker}
+          onTool={p.onChooseTool} onColour={p.onChooseColour} onSize={p.onChooseDrawSize} onShapeFill={p.onShapeFill}
           onAddImage={p.onAddImage} onAddEmoji={p.onAddEmoji}
           onBigger={p.onBigger} onSmaller={p.onSmaller} onRemoveSticker={p.onRemoveSticker}
         />
@@ -103,9 +109,11 @@ const ToolColumn: React.FC<{ p: ToolColumnProps }> = ({ p }) => {
       </View>
       <DrawingAiPanel
         busy={p.busy} status={p.status} description={p.description} change={p.change}
+        question={p.question} answer={p.answer}
         improved={p.improved} improvedSaved={p.improvedSaved} hasImageModel={p.hasImageModel}
-        onDescribe={p.onDescribe} onChange={p.onChange} onImprove={p.onImprove}
-        onUseImproved={p.onUseImproved} onSaveImproved={p.onSaveImproved} onChooseImageModel={p.onChooseImageModel}
+        onDescribe={p.onDescribe} onChange={p.onChange} onQuestion={p.onQuestion} onAsk={p.onAsk}
+        onImprove={p.onImprove} onUseImproved={p.onUseImproved} onSaveImproved={p.onSaveImproved}
+        onChooseImageModel={p.onChooseImageModel}
       />
       <View pointerEvents={p.locked} style={[styles.stack, p.busy && styles.locked]}>
         <SelectPanel tool={p.selectTool} size={p.selectSize} onTool={p.onChooseTool} onSize={p.onChooseSelectSize} run={p.runChange} />
@@ -140,8 +148,11 @@ export const PhotoEditorScreen: React.FC = () => {
   const [selectSize, setSelectSize] = useState(DEFAULT_SELECT_SIZE);
   const [drawSize, setDrawSize] = useState(DEFAULT_DRAW_SIZE);
   const [colour, setColour] = useState(DEFAULT_DRAW_COLOUR);
+  const [shapeFill, setShapeFill] = useState(DEFAULT_SHAPE_FILL);
   const [description, setDescription] = useState('');
   const [change, setChange] = useState('');
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
   const [improved, setImproved] = useState<string | null>(null);
   const [improvedSaved, setImprovedSaved] = useState(false);
   const [improvedSize, setImprovedSize] = useState({ width: 0, height: 0 });
@@ -159,7 +170,7 @@ export const PhotoEditorScreen: React.FC = () => {
     setStatus(s.progress?.step ? `Step ${s.progress.step} of ${s.progress.totalSteps}` : s.status ?? '');
   }), []);
 
-  const clearDraftResult = () => { setDescription(''); setImproved(null); setImprovedSaved(false); setImprovedSize({ width: 0, height: 0 }); };
+  const clearDraftResult = () => { setDescription(''); setAnswer(''); setImproved(null); setImprovedSaved(false); setImprovedSize({ width: 0, height: 0 }); };
 
   const open = useCallback(async (uri: string) => {
     setMessage('');
@@ -198,6 +209,20 @@ export const PhotoEditorScreen: React.FC = () => {
       return text;
     } finally {
       await RNFS.unlink(file).catch(logIgnored('drawing draft temp file'));
+    }
+  };
+
+  const askDrawing = async (dataUrl: string): Promise<string> => {
+    if (!dataUrl.startsWith('data:image/')) throw new Error('The drawing could not be read.');
+    const file = `${RNFS.CachesDirectoryPath}/drawing-ask-${Date.now()}.png`;
+    try {
+      await RNFS.writeFile(file, dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+      const text = cleanDrawingText(await askAboutPicture({ uri: file, mimeType: 'image/png' }, askDrawingPrompt(question), 'Asking the model about your drawing'));
+      if (!text) throw new Error('The model did not answer. Try again.');
+      setAnswer(text);
+      return text;
+    } finally {
+      await RNFS.unlink(file).catch(logIgnored('drawing ask temp file'));
     }
   };
 
@@ -248,11 +273,13 @@ export const PhotoEditorScreen: React.FC = () => {
         setMessage('Saved to your gallery as a new picture.');
       } else if (action === 'describe') {
         await describeDrawing(dataUrl); setMessage('');
+      } else if (action === 'ask-llm') {
+        await askDrawing(dataUrl); setMessage('');
       } else if (action === 'improve') {
         await improveFromDraft(dataUrl);
       }
     } catch (e) { setMessage(errorText(e)); }
-    finally { if (action === 'describe' || action === 'improve') setBusy(false); }
+    finally { if (action === 'describe' || action === 'ask-llm' || action === 'improve') setBusy(false); }
   };
 
   const repaint = async (request: { image: string; mask: string }) => {
@@ -292,6 +319,7 @@ export const PhotoEditorScreen: React.FC = () => {
   };
   const exportFor = (action: 'save' | 'share') => { if (busy) return; if (!ready) { notReady(); return; } wanted.current = action; setMessage(''); run('export()'); };
   const requestDescribe = () => { if (busy) return; if (!ready) { notReady(); return; } wanted.current = 'describe'; setMessage(''); setBusy(true); run('export()'); };
+  const requestAskModel = () => { if (busy) return; if (!ready) { notReady(); return; } wanted.current = 'ask-llm'; setMessage(''); setAnswer(''); setBusy(true); run('export()'); };
 
   const requestImprove = async () => {
     if (busy) return;
@@ -345,6 +373,7 @@ export const PhotoEditorScreen: React.FC = () => {
   const chooseSelectSize = (next: number) => { setSelectSize(next); changeRun(`brush(${next})`); };
   const chooseDrawSize = (next: number) => { setDrawSize(next); changeRun(`paintBrush(${next})`); };
   const chooseColour = (value: string) => { setColour(value); changeRun(`colour(${JSON.stringify(value)})`); };
+  const chooseShapeFill = (on: boolean) => { setShapeFill(on); changeRun(`shapeFill(${on})`); };
   const addEmoji = (emoji: string) => changeRun(`addEmoji(${JSON.stringify(emoji)})`);
   const selectTool: SelectTool | null = isSelectTool(tool) ? tool : null;
   const drawTool: DrawTool | null = isSelectTool(tool) ? null : tool;
@@ -359,7 +388,7 @@ export const PhotoEditorScreen: React.FC = () => {
       <View style={styles.actions}>
         <Button title="Undo" variant="outline" size="small" onPress={() => run('undo()')} disabled={!state.canUndo || editingOff} testID="edit-undo" />
         <Button title="Redo" variant="outline" size="small" onPress={() => run('redo()')} disabled={!state.canRedo || editingOff} testID="edit-redo" />
-        <Button title="Save" size="small" onPress={() => exportFor('save')} disabled={editingOff} testID="edit-save" />
+        <Button title="Save to gallery" size="small" onPress={() => exportFor('save')} disabled={editingOff} testID="edit-save" />
         <Button title="Share" variant="outline" size="small" onPress={() => exportFor('share')} disabled={editingOff} testID="edit-share" />
       </View>
       {!!message && <Text style={styles.message} testID="edit-message">{message}</Text>}
@@ -382,11 +411,12 @@ export const PhotoEditorScreen: React.FC = () => {
           <View style={wide.isWide ? styles.panes : styles.stack}>
             {canvas}
             <ToolColumn p={{
-              wide: wide.isWide, busy, locked, selectTool, drawTool, selectSize, drawSize, colour,
-              sticker: !!state.sticker, description, change, improved, improvedSaved,
+              wide: wide.isWide, busy, locked, selectTool, drawTool, selectSize, drawSize, colour, shapeFill,
+              sticker: !!state.sticker, description, change, question, answer, improved, improvedSaved,
               hasImageModel: !!activeImageModelId, status, support, selected: state.selected,
               layerNames, activeLayerIndex, onChooseTool: chooseTool, onChooseColour: chooseColour,
-              onChooseDrawSize: chooseDrawSize, onChooseSelectSize: chooseSelectSize,
+              onChooseDrawSize: chooseDrawSize, onChooseSelectSize: chooseSelectSize, onShapeFill: chooseShapeFill,
+              onQuestion: setQuestion, onAsk: requestAskModel,
               onAddImage: () => { addImageOnTop().catch(logIgnored('add image on top')); },
               onAddEmoji: addEmoji,
               onBigger: () => changeRun('resizeSticker(1.2)'),

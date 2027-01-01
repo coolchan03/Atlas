@@ -15,7 +15,7 @@ export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = [
     version: '0.614',
     title: "What's new in 0.614",
     highlights: [
-      'Draw, fill, erase, use layers, add pictures and emojis in the photo editor, then ask the model to describe or improve your drawing.',
+      'Draw, fill, erase, draw shapes, use layers, add pictures and emojis in the photo editor. Save drawings to the gallery, or send the picture to the loaded vision model with a question. Ask a model to describe or improve your drawing too.',
       'Sensors has an Ask button that sends recent readings so the model can explain what is happening.',
       'Business projects can hold client projects as sub-project folders.',
       'Browser agent can click by words, fill fields by label and wait for pages.',

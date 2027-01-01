@@ -46,7 +46,7 @@ function CategoryCard({ category, installed, allInstalled, colors, onAdd, onRemo
   const matching = installedRows.length + offeredRows.length;
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={() => setUserOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`skill-category-${category.id}`}>
+      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={() => setUserOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`${category.title} skills`} accessibilityState={{ expanded: open }} testID={`skill-category-${category.id}`}>
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.text }]}>{category.title}</Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>

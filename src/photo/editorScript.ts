@@ -4,6 +4,7 @@
  * the app only through messages. `MAX` and `ACCENT` are supplied by editorPage().
  */
 import { EDITOR_FILTERS_SCRIPT } from './editorFiltersScript';
+import { EDITOR_SHAPES_SCRIPT } from './editorShapesScript';
 
 export const EDITOR_SCRIPT = `
 const post = (o) => window.ReactNativeWebView.postMessage(JSON.stringify(o));
@@ -11,9 +12,10 @@ const make = (w, h) => { const c = document.createElement('canvas'); c.width = M
 const view = document.getElementById('view');
 const vx = view.getContext('2d');
 const ctx = (c) => c.getContext('2d', { willReadFrequently: true });
-const TOOLS = { brush: 1, box: 1, erase: 1, draw: 1, paintfill: 1, eraser: 1 };
+const TOOLS = { brush: 1, box: 1, erase: 1, draw: 1, paintfill: 1, eraser: 1, line: 1, rect: 1, ellipse: 1, triangle: 1 };
+const SHAPE_TOOLS = { line: 1, rect: 1, ellipse: 1, triangle: 1 };
 let layers = [], active = 0, stickers = [], selectedSticker = null, layerSeq = 0, stickerSeq = 0;
-let mask = make(1, 1), tool = 'draw', paintSize = 12, selectSize = 40, size = 40, colour = '#111111';
+let mask = make(1, 1), tool = 'draw', paintSize = 12, selectSize = 40, size = 40, colour = '#111111', shapeFillOn = false;
 let drag = null, repaintBox = null, scale = 1, past = [], future = [];
 const MAX_HISTORY = 8, HISTORY_BYTES = 96 * 1024 * 1024;
 
@@ -35,21 +37,6 @@ function bounds() {
 }
 function ensureMask() { const W = docW() || 1, H = docH() || 1; if (mask.width !== W || mask.height !== H) mask = make(W, H); }
 
-function drawSticker(x, s) {
-  x.save();
-  x.translate(s.x + s.w / 2, s.y + s.h / 2);
-  if (s.rot) x.rotate((s.rot * Math.PI) / 180);
-  const quarter = Math.abs((s.rot || 0) % 180) === 90;
-  const dw = quarter ? s.h : s.w, dh = quarter ? s.w : s.h;
-  if (s.kind === 'image' && s.img) x.drawImage(s.img, -dw / 2, -dh / 2, dw, dh);
-  else if (s.kind === 'emoji') {
-    x.font = Math.round(dh * 0.9) + 'px sans-serif';
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#000000';
-    x.fillText(s.text, 0, 0);
-  }
-  x.restore();
-}
 function flattened() {
   const out = make(docW() || 1, docH() || 1);
   const x = out.getContext('2d');
@@ -112,6 +99,7 @@ function keep() {
 }
 
 ${EDITOR_FILTERS_SCRIPT}
+${EDITOR_SHAPES_SCRIPT}
 function hexToRgb(hex) {
   const v = String(hex);
   if (!/^#[0-9a-fA-F]{6}$/.test(v)) return [0, 0, 0];
@@ -406,7 +394,7 @@ function stickerHit(p) {
   }
   return null;
 }
-function isPaintTool() { return tool === 'draw' || tool === 'eraser' || tool === 'paintfill'; }
+function isPaintTool() { return tool === 'draw' || tool === 'eraser' || tool === 'paintfill' || !!SHAPE_TOOLS[tool]; }
 
 view.addEventListener('pointerdown', (e) => {
   if (!docW()) return;
@@ -423,6 +411,12 @@ view.addEventListener('pointerdown', (e) => {
       done(); return;
     }
     if (tool === 'paintfill') { fillAt(p); return; }
+    if (SHAPE_TOOLS[tool]) {
+      const layer = activeLayer(); if (!layer) return;
+      keep();
+      drag = { mode: 'shape', start: p, base: cloneCanvas(layer.canvas) };
+      draw(); return;
+    }
     keep(); drag = { mode: 'paint', last: p }; paintStroke(p, p); draw(); return;
   }
   drag = { start: p, last: p, box: null };
@@ -433,6 +427,12 @@ view.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const p = at(e);
   if (drag.mode === 'paint') { paintStroke(drag.last, p); drag.last = p; draw(); return; }
+  if (drag.mode === 'shape') {
+    const layer = activeLayer(); if (!layer) return;
+    shapeBase(layer, drag.base);
+    drawShape(drag.start, p);
+    drag.last = p; draw(); return;
+  }
   if (drag.mode === 'sticker-move') {
     const s = findSticker(drag.id); if (!s) return;
     const W = docW(), H = docH();
@@ -455,6 +455,13 @@ view.addEventListener('pointermove', (e) => {
 });
 view.addEventListener('pointerup', () => {
   if (!drag) return;
+  if (drag.mode === 'shape') {
+    const layer = activeLayer(); if (layer) {
+      shapeBase(layer, drag.base);
+      drawShape(drag.start, drag.last || drag.start);
+    }
+    drag = null; done(); return;
+  }
   if (drag.mode === 'paint' || drag.mode === 'sticker-move' || drag.mode === 'sticker-resize') { drag = null; done(); return; }
   if (drag.box) { const x = ctx(mask); x.fillStyle = ACCENT; x.fillRect(drag.box.x, drag.box.y, drag.box.w, drag.box.h); }
   drag = null; done();
@@ -467,6 +474,7 @@ window.photo = {
   brush(px) { const v = Number(px); if (Number.isFinite(v) && v > 0) selectSize = Math.min(400, v); },
   paintBrush(px) { const v = Number(px); if (Number.isFinite(v) && v > 0) paintSize = Math.min(200, v); },
   colour(hex) { if (/^#[0-9a-fA-F]{6}$/.test(String(hex))) colour = hex; },
+  shapeFill(on) { shapeFillOn = !!on; },
   addLayer, deleteLayer, selectLayer, addImage, addEmoji, resizeSticker, removeSticker,
   selectAll() { ensureMask(); const x = ctx(mask); x.fillStyle = ACCENT; x.fillRect(0, 0, mask.width, mask.height); done(); },
   clear() { ensureMask(); mask = make(mask.width, mask.height); done(); },

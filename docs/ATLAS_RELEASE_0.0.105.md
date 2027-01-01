@@ -7,7 +7,9 @@
   ## Drawing mini app
 
   - The photo editor now has a blank canvas, brush with colours, paint bucket fill, eraser, layers you can add, select and delete, pictures and emojis you can place, move and resize, undo and redo.
-  - Describe what you drew with the vision model, then ask the model to improve it and use or save the new picture.
+  - Shape tools draw lines, rectangles, ellipses and triangles with the current colour and brush size. Rectangles, ellipses and triangles can be outlines or filled shapes.
+  - Save to gallery saves the drawing as a new picture. The original photo is never overwritten.
+  - Describe what you drew with the vision model, or send the picture to the loaded vision model with a question and read its answer as words. An image model can still improve the drawing and you can use or save the new picture.
 
   ## Sensors
 
