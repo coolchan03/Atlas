@@ -3,6 +3,7 @@ import { navigationRef } from '../../utils/navigationRef';
 import { askChoice } from '../confirmChoice';
 import { browserService, normalizeBrowseUrl, Decision } from './browserService';
 import { formatSnapshot } from './pageSnapshot';
+import { CLICK_TEXT_KINDS, parseKind } from './browserMatch';
 import { planAutofill } from './autofillPlan';
 import { useAutofillProfile } from './autofillProfile';
 import { withActivity } from '../agentActivity';
@@ -26,6 +27,9 @@ function browserSummary(name: string, args: Record<string, unknown>): string {
   if (name === 'browse_key') return `pressed ${String(args.key ?? '?')}`;
   if (name === 'browse_resume') return 'resumed after the person acted';
   if (name === 'browse_tabs') return 'managed the browser tabs';
+  if (name === 'browse_click_text') return `looked for a control named "${String(args.text ?? '').slice(0, 80)}"`;
+  if (name === 'browse_fill') return `looked for a field labeled "${String(args.label ?? '').slice(0, 80)}"`;
+  if (name === 'browse_wait') return 'waited for the page';
   return 'read the page';
 }
 
@@ -67,6 +71,32 @@ async function autofill(jobName = ''): Promise<string> {
   return parts.join(' ');
 }
 
+/** Press by words, fill by label and wait share one path so the main dispatcher stays simple. */
+async function wordControl(name: string, args: Record<string, unknown>): Promise<string | null> {
+  if (name === 'browse_click_text') {
+    const text = String(args.text ?? '').trim();
+    if (!text) throw new Error('Missing required parameter: text');
+    const kind = parseKind(args.kind, CLICK_TEXT_KINDS);
+    return browserService.clickByText(text, kind, askPerson);
+  }
+  if (name === 'browse_fill') {
+    const label = String(args.label ?? '').trim();
+    if (!label) throw new Error('Missing required parameter: label');
+    if (typeof args.text !== 'string') throw new Error('Missing required parameter: text');
+    const submit = args.submit === true || args.submit === 'true';
+    return browserService.typeByLabel({ label, text: args.text, submit }, askPerson);
+  }
+  if (name === 'browse_wait') {
+    const text = typeof args.text === 'string' ? args.text.trim() : '';
+    const urlContains = typeof args.url_contains === 'string' ? args.url_contains.trim() : (typeof args.urlContains === 'string' ? args.urlContains.trim() : '');
+    if (!text && !urlContains) throw new Error('Give text or url_contains: what to wait for.');
+    const rawTimeout = args.timeout_ms ?? args.timeoutMs;
+    const timeoutMs = typeof rawTimeout === 'number' || typeof rawTimeout === 'string' ? Number(rawTimeout) : undefined;
+    return browserService.waitFor({ text, urlContains, ...(timeoutMs !== undefined && Number.isFinite(timeoutMs) ? { timeoutMs } : {}) });
+  }
+  return null;
+}
+
 /** Scroll, back and key controls share one small path so the main dispatcher stays simple. */
 async function browserPageControl(name: string, args: Record<string, unknown>): Promise<string | null> {
   if (name === 'browse_scroll') {
@@ -104,6 +134,8 @@ async function tabControl(args: Record<string, unknown>): Promise<string> {
 async function dispatchBrowserTool(name: string, args: Record<string, unknown>): Promise<string> {
   const pageControl = await browserPageControl(name, args);
   if (pageControl !== null) return pageControl;
+  const word = await wordControl(name, args);
+  if (word !== null) return word;
   switch (name) {
     case 'browse_autofill':
       return autofill(String(args.job ?? '').trim());

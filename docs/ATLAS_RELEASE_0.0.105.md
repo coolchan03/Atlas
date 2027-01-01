@@ -2,6 +2,31 @@
 
 ## Release notes
 
+- 0.614: A full drawing mini app in the photo editor, sensors that answer questions with their latest readings, client projects inside a business folder, freer browser agent tools, Windows file tools and a cleaner Studio hub.
+
+  ## Drawing mini app
+
+  - The photo editor now has a blank canvas, brush with colours, paint bucket fill, eraser, layers you can add, select and delete, pictures and emojis you can place, move and resize, undo and redo.
+  - Describe what you drew with the vision model, then ask the model to improve it and use or save the new picture.
+
+  ## Sensors
+
+  - Ask the model about your sensors. The latest readings and recent history are sent as context without exact coordinates.
+
+  ## Projects
+
+  - Business projects have a New client project action that makes a client sub-project inside the business folder.
+
+  ## Agent mode and Windows
+
+  - Browser agent can press a link or button by its words, fill a field by its label and wait for text or the page to load.
+  - Windows agent can move, copy and make folders inside allowed folders and open installed Start menu apps, always after approval.
+  - Windows window starts at a desktop size.
+
+  ## Cleanup
+
+  - The Studio hub keeps only working local tabs: Artifacts, Spaces and Memory. Empty placeholder tabs were removed.
+
 - 0.613: One pass over the shared controls for screen readers, touch and motion, plus small conveniences.
 
   ## Screen readers and touch

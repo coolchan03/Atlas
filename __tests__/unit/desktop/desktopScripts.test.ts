@@ -28,6 +28,9 @@ describe('Windows app scripts', () => {
   it('keeps saved Windows window bounds inside the current displays', () => {
     expect(run('window-bounds-test.cjs')).toContain('window-bounds-test ok');
   });
+  it('finds installed apps in the Start menu shortcuts by name', () => {
+    expect(run('screen-launch-app-test.cjs')).toContain('screen-launch-app-test ok');
+  });
   it('allows the browser guest webview and validates screenshot data URLs for OCR', () => {
     expect(run('browser-webview-test.cjs')).toContain('browser-webview-test ok');
     expect(run('browser-visual-test.cjs')).toContain('browser-visual-test ok');

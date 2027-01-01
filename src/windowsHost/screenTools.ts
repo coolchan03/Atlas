@@ -325,7 +325,7 @@ export const SCREEN_TOOL_SPECS: ToolDefinition[] = [
   },
   {
     id: 'screen_launch', name: 'screen_launch', displayName: 'Open an app, file or address', icon: 'external-link', windowsOnly: true,
-    description: 'Open an app by name (for example notepad, calc, explorer, msedge), a full Windows file or folder path, or a web address or mailto link on this PC, using the Windows default handler. You can also give optional arguments and a working folder. Ask for the person\'s yes first. Look at the screen after it opens.',
+    description: 'Open an app by name (for example notepad, calc, explorer, msedge, or an installed Start menu app such as Word or Spotify), a full Windows file or folder path, or a web address or mailto link on this PC, using the Windows default handler. You can also give optional arguments and a working folder. Ask for the person\'s yes first. Look at the screen after it opens.',
     parameters: {
       target: { type: 'string', description: 'App name, file or folder path, or web address (e.g. notepad or https://example.com)', required: true },
       args: { type: 'array', description: 'Optional arguments as a list of strings, e.g. ["C:\\docs\\note.txt"]. One string is also accepted as one argument.', items: { type: 'string', description: 'One argument' } },

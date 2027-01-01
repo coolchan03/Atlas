@@ -40,7 +40,7 @@ export function toolPresetOf(value: unknown): ToolPreset {
 const MACHINE_AND_EXEC_CONTROLS = new Set([
   'run_shell', 'query_database', 'git_pull_request', 'run_code', 'run_checks', 'coding_task', 'open_in_vscode', 'capture_api',
   'screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'screen_clipboard',
-  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_tabs', 'browse_autofill',
+  'browse_open', 'browse_read', 'browse_click', 'browse_click_text', 'browse_type', 'browse_fill', 'browse_scroll', 'browse_back', 'browse_key', 'browse_tabs', 'browse_autofill', 'browse_wait',
 ]);
 
 /**

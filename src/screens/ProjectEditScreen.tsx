@@ -34,7 +34,10 @@ import { FolderPicker } from '../components/FolderPicker';
 import { ProjectIconPicker } from '../components/ProjectIconPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterAgent, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
-import { TOOL_PRESETS, toolPresetOf } from '../projects/toolPreset';
+import { clientNameFieldCopy, clientSaveError, isClientProjectRequest, parentProjectFor, projectFormTitle } from '../business/clientProject';
+import { ClientProjectFormBanner } from '../projects/ClientProjectCards';
+import { projectInitialState, type ProjectDraftState } from '../projects/projectInitialDraft';
+import { TOOL_PRESETS } from '../projects/toolPreset';
 import { ProjectChatOverrideFields } from '../projects/ProjectChatOverrideFields';
 import { normalizeProjectChatOverrides } from '../projects/projectChatOverrides';
 import { whatToTry } from '../utils/whatToTry';
@@ -66,21 +69,6 @@ const uiStyles = StyleSheet.create({
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'ProjectEdit'>;
 type RouteProps = RouteProp<RootStackParamList, 'ProjectEdit'>;
 
-interface ProjectDraftState { kind: ProjectKind; parentId?: string; formData: ProjectFormData }
-
-/** The state the form opens with, and the baseline for the unsaved-changes check. */
-function projectInitialState(existingProject: any, parentIdParam?: string): ProjectDraftState {
-  const defaults: ProjectFormData = { name: '', description: '', iconName: '', iconImage: '', systemPrompt: '', allowLearningActivities: true, shareDocumentsWithChildren: false, shareContentWithParent: false, defaultAgentId: '', answerLength: 'normal', chatOverrides: {}, toolPreset: 'act' };
-  if (!existingProject) return { kind: 'general', parentId: parentIdParam, formData: defaults };
-  return {
-    kind: existingProject.kind ?? 'general',
-    parentId: existingProject.parentId,
-    formData: { ...defaults, name: existingProject.name ?? '', description: existingProject.description ?? '', iconName: existingProject.iconName ?? '', iconImage: existingProject.iconImage ?? '', systemPrompt: existingProject.systemPrompt ?? '',
-      allowLearningActivities: existingProject.allowLearningActivities !== false, shareDocumentsWithChildren: existingProject.shareDocumentsWithChildren !== false,
-      shareContentWithParent: !!existingProject.parentId && existingProject.shareContentWithParent !== false, defaultAgentId: existingProject.defaultAgentId ?? '',
-      answerLength: existingProject.answerLength ?? 'normal', chatOverrides: normalizeProjectChatOverrides(existingProject.chatOverrides) ?? {}, toolPreset: toolPresetOf(existingProject.toolPreset) },
-  };
-}
 const projectDraftSnapshot = (state: ProjectDraftState) => JSON.stringify({ kind: state.kind, parentId: state.parentId ?? '', formData: { ...state.formData, chatOverrides: normalizeProjectChatOverrides(state.formData.chatOverrides) ?? {} } });
 const draftLabel = (name: string, fallback: string) => name.trim() || fallback;
 const editorKey = (prefix: string, id?: string) => `${prefix}:${id ?? 'new'}`;
@@ -116,10 +104,17 @@ export const ProjectEditScreen: React.FC = () => {
   }, [mountGoTo]);
 
   const agents = useAgentStore((s) => s.agents);
-  const [initial] = useState(() => projectInitialState(existingProject, route.params?.parentId));
+  const isNewClientProject = isClientProjectRequest(existingProject, route.params?.template);
+  const nameCopy = clientNameFieldCopy(isNewClientProject);
+  const [initial] = useState(() => {
+    const startParent = parentProjectFor(getProject, route.params?.parentId);
+    return projectInitialState(existingProject, { parentId: route.params?.parentId, template: route.params?.template, parentProject: startParent });
+  });
   const [kind, setKind] = useState<ProjectKind>(initial.kind);
   // The folder this project is inside (a new project can start inside one, from a folder's page).
   const [parentId, setParentId] = useState<string | undefined>(initial.parentId);
+  // Read the parent from the folder now chosen in the form, so a client project cannot be saved outside a business folder.
+  const parentProject = parentProjectFor(getProject, parentId);
   const [formData, setFormData] = useState<ProjectFormData>(initial.formData);
   const baselineRef = useRef(projectDraftSnapshot(initial));
   const allowLeaveRef = useRef(false);
@@ -130,7 +125,7 @@ export const ProjectEditScreen: React.FC = () => {
     if (loadedProjectRef.current === existingProject) return;
     loadedProjectRef.current = existingProject;
     if (!existingProject) return;
-    const loaded = projectInitialState(existingProject, route.params?.parentId);
+    const loaded = projectInitialState(existingProject, { parentId: route.params?.parentId });
     setKind(loaded.kind); setParentId(loaded.parentId); setFormData(loaded.formData);
     baselineRef.current = projectDraftSnapshot(loaded); allowLeaveRef.current = false;
   }, [existingProject]); // eslint-disable-line react-hooks/exhaustive-deps -- load when a project arrives, keep edits
@@ -185,8 +180,9 @@ export const ProjectEditScreen: React.FC = () => {
     useUnsaved.getState().clearUnsaved(unsavedId);
   };
   const handleSave = () => {
-    if (!formData.name.trim()) {
-      setAlertState(showAlert('Error', 'Please enter a name for the project'));
+    const saveError = clientSaveError({ clientRequest: isNewClientProject, name: formData.name, parentId, parent: parentProject });
+    if (saveError) {
+      setAlertState(showAlert('Error', saveError));
       return;
     }
     saveProjectFlow({
@@ -211,9 +207,7 @@ export const ProjectEditScreen: React.FC = () => {
           <TouchableOpacity onPress={leaveWithConfirm} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>
-            {existingProject ? 'Edit Project' : 'New Project'}
-          </Text>
+          <Text style={styles.headerTitle}>{projectFormTitle(existingProject, isNewClientProject)}</Text>
           <TouchableOpacity onPress={handleSave} disabled={setupBusy} style={styles.headerButton} accessibilityRole="button" accessibilityLabel={saveButtonAccessibility(setupState)} accessibilityState={{ disabled: setupBusy }}>
             <Text style={styles.saveText}>{saveButtonLabel(setupBusy)}</Text>
           </TouchableOpacity>
@@ -250,6 +244,7 @@ export const ProjectEditScreen: React.FC = () => {
               <Text style={styles.hint}>{projectType(kind).hint}</Text>
             </>
           )}
+          <ClientProjectFormBanner enabled={isNewClientProject} parent={parentProject} />
           {existingProject?.course !== 'language' && (
             <>
               <Text style={styles.label}>Inside folder</Text>
@@ -257,15 +252,16 @@ export const ProjectEditScreen: React.FC = () => {
               <Text style={styles.hint}>Folder documents are available to nested projects only when that folder allows sharing below.</Text>
             </>
           )}
-          <Text style={styles.label}>Name *</Text>
+          <Text style={styles.label}>{nameCopy.label}</Text>
           <AttachStep index={8} fill>
             <TextInput
               style={styles.input}
               value={formData.name}
               onChangeText={(text) => setFormData({ ...formData, name: text })}
-              placeholder="e.g., Spanish Learning, Code Review"
+              placeholder={nameCopy.placeholder}
               placeholderTextColor={colors.textMuted}
-              accessibilityLabel="Project name"
+              accessibilityLabel={nameCopy.accessibilityLabel}
+              testID="project-name-input"
             />
           </AttachStep>
 

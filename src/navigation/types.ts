@@ -11,7 +11,7 @@ export type RootStackParamList = {
   Chat: { conversationId?: string; projectId?: string; privateChat?: boolean; /** Words from the search screen: the chat opens its find bar on them. */ find?: string; /** Text typed in the message box when the chat opens (a quick start). */ starter?: string; /** Tools added to a new chat for that chat only (a guided workflow or an AI tool card). */ scopedTools?: string[] };
   // Former ProjectsStack
   ProjectDetail: { projectId: string };
-  ProjectEdit: { projectId?: string; /** A new project goes inside this folder. */ parentId?: string };
+  ProjectEdit: { projectId?: string; /** A new project goes inside this folder. */ parentId?: string; /** 'business-client' opens the form prefilled as a client folder inside a Business project. */ template?: 'business-client' };
   AgentEdit: { agentId?: string; kind?: 'agent' | 'pal' };
   Learning: { agentId?: string } | undefined;
   TeachList: undefined;

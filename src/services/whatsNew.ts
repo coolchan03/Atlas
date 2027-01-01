@@ -12,6 +12,18 @@ export const WHATS_NEW_SEEN_KEY = 'atlas-whats-new-seen-v1';
 /** Keep one entry per shipped release; plain words, only what a person will notice. */
 export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = [
   {
+    version: '0.614',
+    title: "What's new in 0.614",
+    highlights: [
+      'Draw, fill, erase, use layers, add pictures and emojis in the photo editor, then ask the model to describe or improve your drawing.',
+      'Sensors has an Ask button that sends recent readings so the model can explain what is happening.',
+      'Business projects can hold client projects as sub-project folders.',
+      'Browser agent can click by words, fill fields by label and wait for pages.',
+      'The Windows app can move and copy files, make folders and open Start menu apps after your yes.',
+      'The Studio hub shows only working local tools: Artifacts, Spaces and Memory.',
+    ],
+  },
+  {
     version: '0.613',
     title: "What's new in 0.613",
     highlights: [

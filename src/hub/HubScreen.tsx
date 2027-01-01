@@ -40,7 +40,7 @@ export const HubScreen: React.FC<Props> = ({ title, tabs, testID }) => {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" testID={`${testID}-back`} onPress={() => navigation.goBack()} style={styles.back}>
           <Icon name="arrow-left" size={SIZES.icon.md} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} accessibilityRole="header" accessibilityLabel={title}>{title}</Text>
         <ConnectButton />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.tabBar, { borderBottomColor: colors.border }]}

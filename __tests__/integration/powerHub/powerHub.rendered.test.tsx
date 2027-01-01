@@ -1,4 +1,4 @@
-/** Power hub: every new feature panel is reachable, honest about missing live services, and local data saves. */
+/** Studio hub: only the three working local tools (artifact editor, Memory hub, shared spaces) are shown, with no placeholder-only tabs. */
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
@@ -11,7 +11,7 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: {} }),
 }));
 
-import { PowerHubScreen } from '../../../src/screens/PowerHubScreen';
+import { PowerHubScreen, powerHubTabs } from '../../../src/screens/PowerHubScreen';
 import { screenRequirement } from '../../../src/platform/screenManifest';
 import { APP_UTILITIES } from '../../../src/toolsLibrary/appUtilities';
 import { searchSettings, settingsPageTitle } from '../../../src/settings/settingsCategories';
@@ -25,47 +25,31 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-it('renders all eight feature panels in one reachable hub with honest empty states', async () => {
+it('shows only the working local tabs and opens on the artifact editor', async () => {
   const view = render(<PowerHubScreen />);
   expect(view.getByTestId('power-hub')).toBeTruthy();
+  expect(view.getByText('Studio & team hub')).toBeTruthy();
+  expect(powerHubTabs().map((tab) => tab.id)).toEqual(['deliverables', 'spaces', 'memory']);
+  // Tabs that only showed "not configured" placeholder text are gone.
+  for (const id of ['swarm', 'integrations', 'channels', 'coding', 'trust']) {
+    expect(view.queryByTestId(`power-hub-tab-${id}`)).toBeNull();
+  }
+  expect(view.queryByText('No task scheduled')).toBeNull();
 
-  expect(view.getByTestId('swarm-panel')).toBeTruthy();
-  expect(view.getByTestId('swarm-status')).toHaveTextContent(/Idle/);
-  expect(view.getByTestId('swarm-progress')).toHaveTextContent(/0\/1 tasks/);
-  expect(view.getByText('No task scheduled')).toBeTruthy();
-
-  fireEvent.press(view.getByTestId('power-hub-tab-integrations'));
-  expect(view.getByTestId('integration-hub-panel')).toBeTruthy();
-  await waitFor(() => expect(view.getByTestId('plugin-empty')).toBeTruthy());
-  expect(view.getByTestId('marketplace-empty')).toBeTruthy();
-  expect(view.getByTestId('integration-summary-line')).toHaveTextContent(/0 added/);
-
-  fireEvent.press(view.getByTestId('power-hub-tab-channels'));
-  expect(view.getByTestId('connector-catalog-panel')).toBeTruthy();
-  expect(view.getByTestId('channel-status-slack')).toHaveTextContent('Not connected');
-  expect(view.getByTestId('connector-status-google')).toHaveTextContent('Not connected');
-
-  fireEvent.press(view.getByTestId('power-hub-tab-coding'));
-  expect(view.getByTestId('coding-parity-panel')).toBeTruthy();
-  expect(view.getByTestId('coding-parity-worktrees-empty')).toBeTruthy();
-  expect(view.getByTestId('coding-parity-runs-empty')).toBeTruthy();
-  expect(view.getByTestId('coding-parity-security-empty')).toBeTruthy();
-
-  fireEvent.press(view.getByTestId('power-hub-tab-deliverables'));
+  // Default tab: the artifact editor, with real edit and save controls.
   expect(view.getByTestId('artifact-title')).toBeTruthy();
+  expect(view.getByTestId('artifact-add-block')).toBeTruthy();
   expect(view.getByTestId('artifact-save')).toBeTruthy();
 
   fireEvent.press(view.getByTestId('power-hub-tab-memory'));
   await waitFor(() => expect(view.getByTestId('memory-empty')).toBeTruthy());
+  expect(view.getByTestId('memory-add')).toBeTruthy();
+  expect(view.getByTestId('memory-export')).toBeTruthy();
 
   fireEvent.press(view.getByTestId('power-hub-tab-spaces'));
   await waitFor(() => expect(view.getByTestId('shared-space-panel')).toBeTruthy());
+  expect(view.getByTestId('shared-space-create')).toBeTruthy();
   expect(view.getByTestId('shared-space-empty')).toBeTruthy();
-
-  fireEvent.press(view.getByTestId('power-hub-tab-trust'));
-  expect(view.getByTestId('trust-center')).toBeTruthy();
-  expect(view.getByTestId('trust-performance-empty')).toBeTruthy();
-  expect(view.getByTestId('trust-evidence-android')).toHaveTextContent(/not-run/);
 });
 
 it('saves a new shared space on this device', async () => {
@@ -81,12 +65,16 @@ it('saves a new shared space on this device', async () => {
   });
 });
 
-it('registers the hub in navigation, screen manifest, search, tools and screen links', () => {
+it('registers the hub in navigation, screen manifest, search, tools and screen links with its working description', () => {
   expect(screenRequirement('PowerHub')).toBeDefined();
   expect(screenRequirement('PowerHub')?.operations).toEqual([]);
-  expect(APP_UTILITIES.some((item) => item.route === 'PowerHub')).toBe(true);
-  expect(areaFor('PowerHub')).toBeDefined();
-  expect(searchSettings('swarm', [], settingsPageTitle).pages.some((page) => page.screen === 'PowerHub')).toBe(true);
+  const utility = APP_UTILITIES.find((item) => item.route === 'PowerHub');
+  expect(utility?.title).toBe('Studio & team hub');
+  expect(utility?.description).not.toMatch(/swarm|trust/i);
+  expect(areaFor('PowerHub')?.ask).toMatch(/document/i);
+  expect(searchSettings('studio', [], settingsPageTitle).pages.some((page) => page.screen === 'PowerHub' && page.title === 'Studio & team hub')).toBe(true);
+  expect(searchSettings('shared spaces', [], settingsPageTitle).pages.some((page) => page.screen === 'PowerHub')).toBe(true);
+  expect(searchSettings('swarm', [], settingsPageTitle).pages.some((page) => page.screen === 'PowerHub')).toBe(false);
   expect(read('navigation/types.ts')).toContain('PowerHub:');
   expect(read('extraScreens.ts')).toMatch(/registerScreen\(\{ name: 'PowerHub', component: PowerHubScreen \}\)/);
   expect(read('navigation/AppNavigator.tsx')).not.toContain('name="PowerHub"');

@@ -197,7 +197,6 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Icon", route: "ProjectEdit" },
   { label: "Inside folder", route: "ProjectEdit" },
   { label: "Learning activities", route: "ProjectEdit" },
-  { label: "Name *", route: "ProjectEdit" },
   { label: "Parent folder access", route: "ProjectEdit" },
   { label: "Project encryption", route: "ProjectEdit" },
   { label: "Project knowledge sharing", route: "ProjectEdit" },

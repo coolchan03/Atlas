@@ -189,7 +189,7 @@ function createWindow() {
   const ws = windowState(app.getPath('userData'));
   win = new BrowserWindow({
     ...ws.state,
-    minWidth: 360, minHeight: 520,
+    minWidth: 900, minHeight: 600,
     show: false,
     backgroundColor: '#0F131A',
     title: 'Atlantis',

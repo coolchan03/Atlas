@@ -111,6 +111,23 @@ export const AndroidAgentStatusPanel: React.FC<Props> = ({ environment, onRefres
         </Text>
       </View>
 
+      <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="android-agent-browser">
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Browser agent</Text>
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          In the built-in browser, Shelly finds a button, link or field by its words, fills a form by label and waits for slow pages to load, so it needs fewer back-and-forth steps.
+        </Text>
+        {[
+          'It presses a control or fills a field by its words: if several match, it lists them and does nothing until it knows which one.',
+          'It waits up to 8 seconds for words or part of a web address to appear, then reads the page again.',
+          'It still asks your yes before every press, typed field, send or submit. Passwords, payment fields, uploads and CAPTCHAs stay in your hands.',
+        ].map((line) => (
+          <View key={line} style={styles.bulletRow}>
+            <Icon name="check" size={16} color={colors.success} />
+            <Text style={[styles.bullet, { color: colors.text }]}>{line}</Text>
+          </View>
+        ))}
+      </View>
+
       <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="android-agent-limits">
         <Text style={[styles.cardTitle, { color: colors.text }]}>What Android can stop</Text>
         {limits.map((limit) => (

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { NativeModules, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -17,6 +17,8 @@ import { Sparkline } from './Sparkline';
 import { Fold } from '../components/Fold';
 import { realBatteryTemp } from '../utils/batteryTemp';
 import { shownOnly } from '../platform/featureSupport';
+import { SensorAskCard } from './SensorAskCard';
+import { buildSensorAskContext } from './sensorAsk';
 
 /** The sensors a phone usually has. When one is missing the screen says so instead of leaving a gap. */
 const EXPECTED = [5, 4, 6, 8, 12, 13];
@@ -86,13 +88,19 @@ export const SensorsScreen: React.FC = () => {
   const pressure = values[6]?.[0];
   const missing = EXPECTED.filter((t) => sensors.length > 0 && !sensors.some((s) => s.type === t));
   const gpsAltitude = fix && fix.altitude > -99999 ? fix.altitude : null;
+  const imperial = units.imperial;
+  const tempUnit = units.temp;
+  const askContext = useMemo(
+    () => buildSensorAskContext({ sensors, values, history, fix: fix ?? null, batteryTempC: batteryTemp, units: { imperial, temp: tempUnit } }),
+    [sensors, values, history, fix, batteryTemp, imperial, tempUnit],
+  );
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenBackground screenKey="Sensors" />
       <ScreenHeader title="Sensors" />
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[styles.note, { color: colors.textSecondary }]}>Every sensor this phone has, live while this screen is open. Graphs show the last half minute. Nothing is recorded or sent anywhere, except the air pressure history kept on this phone for the weather trend.</Text>
+        <Text style={[styles.note, { color: colors.textSecondary }]}>Every sensor this phone has, live while this screen is open. Graphs show the last half minute. Readings stay on this phone unless you ask the model with Ask. Ask sends the latest readings and recent history without exact coordinates. The air pressure history stays on this phone for the weather trend.</Text>
 
         <View style={styles.tools}>
           {shownOnly(TOOLS, (t) => t.to).map((t) => (
@@ -102,6 +110,8 @@ export const SensorsScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
+
+        <SensorAskCard context={askContext} />
 
         <Text style={[styles.section, { color: colors.textMuted }]}>POSITION</Text>
         <Card style={styles.card} testID="sensor-gps">

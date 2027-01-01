@@ -33,7 +33,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'SyncConflict', title: 'Sync conflict resolution', description: 'Compare two versions side by side and choose which to keep or merge', icon: 'git-merge', category: 'system' },
   { route: 'ModelCompare', title: 'Compare models', description: 'Run the same fixed prompts on two local models and compare speed, memory and errors', icon: 'columns', category: 'system' },
   { route: 'ConnectionsAutomation', title: 'Connections & automation', description: 'MCP servers, APIs and hooks in one place, grouped by what they need', icon: 'plug', category: 'system' },
-  { route: 'PowerHub', title: 'Swarm & team hub', description: 'Swarm monitor, plugins, channels, coding parity, live artifacts, Memory hub, shared spaces and trust in one hub', icon: 'cpu', category: 'system' },
+  { route: 'PowerHub', title: 'Studio & team hub', description: 'Live artifact editor, the Memory hub and local shared spaces in one hub', icon: 'layers', category: 'system' },
   { route: 'DownloadManager', title: 'Downloads', description: 'Model and file downloads in progress', icon: 'download', category: 'system' },
   { route: 'Telegram', title: 'Telegram', description: 'Reach Atlantis from your phone and approve actions there', icon: 'send', category: 'system' },
   { route: 'Channels', title: 'Chat channels', description: 'Answer from Discord, Slack, WhatsApp and Signal with plain text', icon: 'message-square', category: 'system' },

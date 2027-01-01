@@ -35,6 +35,7 @@ import { MarketResearchStartCard } from '../marketResearch/MarketResearchStartCa
 import { isMarketResearchProject } from '../marketResearch/template';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
+import { ClientProjectSection } from '../projects/ClientProjectCards';
 import { projectDocRoute } from '../artifacts/projectFiles';
 import { ProjectBadge } from '../projects/ProjectBadge';
 import { exportableProjectChats } from '../projects/projectChatExport';
@@ -366,7 +367,7 @@ export const ProjectDetailScreen: React.FC = () => {
       case 'notebook': return notebookPanel;
       case 'courses': return coursesPanel;
       case 'github': return project && (project.githubFolder || project.githubRepo) ? <GitHubRepoSection project={project} /> : null;
-      case 'folders': return <FolderContents projectId={projectId} onOpen={(pid) => navigation.push('ProjectDetail', { projectId: pid })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} />;
+      case 'folders': return <FolderContents projectId={projectId} onOpen={(pid) => navigation.push('ProjectDetail', { projectId: pid })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} onNewClient={(parentId) => navigation.navigate('ProjectEdit', { parentId, template: 'business-client' })} />;
       case 'snapshots': return <ProjectSnapshotsSection projectId={projectId} setAlertState={setAlertState} />;
       case 'pinned': return <ProjectPinnedSection projectId={projectId} />;
       case 'actions': return <ProjectActionsSection projectId={projectId} />;
@@ -375,7 +376,7 @@ export const ProjectDetailScreen: React.FC = () => {
           {layout.chatsFirst ? <>{chatsPanel}{knowledgePanel}</> : <>{knowledgePanel}{chatsPanel}</>}
         </View>
       );
-      default: return null;
+      default: return <ProjectOverview projectId={projectId} />;
     }
   };
 
@@ -402,6 +403,13 @@ export const ProjectDetailScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
       {project.course === 'language' && <LanguageCourseCard />}
       {isMarketResearchProject(project) && <MarketResearchStartCard projectId={projectId} />}
+
+      <ClientProjectSection
+        project={project}
+        getProject={getProject}
+        onNewClient={(parentId) => navigation.navigate('ProjectEdit', { parentId, template: 'business-client' })}
+        onOpenFolder={(pid) => navigation.push('ProjectDetail', { projectId: pid })}
+      />
 
       {layout.primary.map((id) => <React.Fragment key={id}>{panel(id)}</React.Fragment>)}
 

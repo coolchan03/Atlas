@@ -1,11 +1,11 @@
-# Public release runbook (0.613)
+# Public release runbook (0.614)
 
 This is the exact path from the open pull request to public Android, Windows and web releases. It does not invent device results. Stable publishing stays blocked until real device runs are recorded.
 
 ## Current state
 
 - Branch: `feat/designer-skills-audit-0.613`, pull request #126.
-- Version: `0.613`.
+- Version: `0.614`.
 - Local checks after the last pass: TypeScript passes, changed-file ESLint passes with 0 errors and 0 warnings, and the focused suites for the follow-up changes pass.
 - Release evidence: `docs/release-evidence/{android,windows,web}.json` still have `testedDevices: []` and `deviceTests: "not-run"`.
 - Stable gate: closed on purpose. Preview builds can be public. Stable builds need real device runs first.
@@ -46,7 +46,7 @@ Without `publish: true`, the workflow uploads a workflow artifact only. That is 
 
 Stable publishing is allowed only after all three evidence files record real runs, passing checks and linked logs or screenshots.
 
-1. Fill `docs/release-evidence/android.json`, `windows.json` and `web.json`. Use `scripts/release/release-evidence.example.json` for the shape. Keep old device runs as history only; the gate reads the run for 0.613.
+1. Fill `docs/release-evidence/android.json`, `windows.json` and `web.json`. Use `scripts/release/release-evidence.example.json` for the shape. Keep old device runs as history only; the gate reads the run for 0.614.
 2. Run the guards locally or wait for CI:
 
 ```bash
@@ -57,7 +57,7 @@ npx jest __tests__/unit/release/releaseEvidence.test.ts __tests__/unit/workspace
 4. Dispatch **Build Atlantis APK** with `publish: true` and `prerelease: false` (stable).
 5. Dispatch **Build Atlantis for Windows** with `publish: true` and `preview: false` (stable).
 6. Let the push to `main` deploy the stable web build.
-7. Check each public release page: build number is new, every install file downloads, About shows 0.613 and the new build number, and the in-app update check works.
+7. Check each public release page: build number is new, every install file downloads, About shows 0.614 and the new build number, and the in-app update check works.
 
 If only one platform has real device results, publish only that platform and keep the others in preview. Do not bypass the release gate with a fake evidence edit.
 

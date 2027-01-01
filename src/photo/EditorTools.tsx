@@ -10,7 +10,7 @@ import type { RepaintSupport } from './repaint';
 
 export type SelectTool = 'brush' | 'box' | 'erase';
 
-const SELECT: Array<[SelectTool, string, string]> = [['brush', 'edit-2', 'Brush'], ['box', 'square', 'Box'], ['erase', 'delete', 'Erase']];
+const SELECT: Array<[SelectTool, string, string]> = [['brush', 'edit-2', 'Selection brush'], ['box', 'square', 'Box select'], ['erase', 'delete', 'Selection eraser']];
 const SIZES: Array<[number, string]> = [[18, 'Small'], [40, 'Medium'], [80, 'Large']];
 const STRENGTHS: Array<[number, string]> = [[0.55, 'A little'], [0.75, 'Some'], [0.95, 'A lot']];
 const ADJUSTMENTS: Array<[string, string]> = [
@@ -18,7 +18,7 @@ const ADJUSTMENTS: Array<[string, string]> = [
   ['grayscale', 'Black and white'], ['sepia', 'Sepia'], ['warmer', 'Warmer'], ['cooler', 'Cooler'], ['blur', 'Blur'], ['sharpen', 'Sharpen'], ['invert', 'Negative'],
 ];
 
-const Chip: React.FC<{ label: string; on?: boolean; icon?: string; onPress: () => void; testID: string; disabled?: boolean }> = ({ label, on, icon, onPress, testID, disabled }) => {
+export const Chip: React.FC<{ label: string; on?: boolean; icon?: string; onPress: () => void; testID: string; disabled?: boolean }> = ({ label, on, icon, onPress, testID, disabled }) => {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   return (
@@ -29,7 +29,7 @@ const Chip: React.FC<{ label: string; on?: boolean; icon?: string; onPress: () =
   );
 };
 
-const Panel: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => {
+export const Panel: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.panel}>
@@ -39,7 +39,7 @@ const Panel: React.FC<{ title: string; children: React.ReactNode }> = ({ title, 
   );
 };
 
-export interface SelectProps { tool: SelectTool; size: number; onTool: (t: SelectTool) => void; onSize: (s: number) => void; run: (call: string) => void }
+export interface SelectProps { tool: SelectTool | null; size: number; onTool: (t: SelectTool) => void; onSize: (s: number) => void; run: (call: string) => void }
 
 export const SelectPanel: React.FC<SelectProps> = ({ tool, size, onTool, onSize, run }) => {
   const styles = useThemedStyles(createStyles);

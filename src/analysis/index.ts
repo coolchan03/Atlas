@@ -50,7 +50,10 @@ export function markdown(title: string, out: Output, limit = 500): string {
 /** The assistant tool: with no inputs it explains a method (or lists them); with inputs it runs it. */
 export function analysisTool(args: Record<string, unknown>): string {
   const id = String(args.method ?? '').trim().toLowerCase();
-  const list = () => METHODS.map((m) => `${m.id}: ${m.title}. ${m.summary}`).join('\n');
+  const list = () => METHODS.map((m) => {
+    const place = m.branch ? `${m.group}, ${m.branch}` : m.group;
+    return `${m.id}: ${m.title} (${place}). ${m.summary}`;
+  }).join('\n');
   const method = methodById(id);
   if (!method) return `${id ? `There is no method called "${id}". ` : ''}Choose one of:\n${list()}`;
   const help = () => method.fields.map((f) => `- ${f.id}${f.optional ? ' (optional)' : ''}: ${f.label}. ${f.help}\n  example: ${JSON.stringify(f.example)}`).join('\n');

@@ -27,7 +27,7 @@ const CLIPBOARD_EXFIL_COMMAND = /\bset-clipboard\b[^\n]*(?:\$env:|get-content|\.
 const URL_TOOLS = new Set(['read_url', 'browse_open', 'web_search', 'x_search', 'agent_reach', 'find_image', 'public_data', 'save_link']);
 const CLIPBOARD_TOOLS = new Set(['clipboard_copy', 'share_text']);
 const SHELL_TOOLS = new Set(['run_shell', 'run_code', 'coding_task', 'debug_code', 'check_page', 'ssh_exec']);
-const SEND_PATTERN = /^(?:email$|github_(?:create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)|ssh_transfer$|browse_type$)/;
+const SEND_PATTERN = /^(?:email$|github_(?:create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)|ssh_transfer$|browse_type$|browse_click_text$|browse_fill$)/;
 
 /** True when the text carries a credential-looking value. Pure. */
 export function containsSecretValue(text: string): boolean {

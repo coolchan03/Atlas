@@ -6,7 +6,7 @@
  */
 /* eslint-disable max-lines -- The bounded Windows run session owns scope checks, checkpoints, history and recovery together. */
 export type AgentPhase = 'idle' | 'observing' | 'running' | 'paused' | 'awaiting-authorization' | 'completed' | 'failed' | 'cancelled';
-export type AgentActionKind = 'read' | 'open' | 'focus' | 'create' | 'edit' | 'delete' | 'overwrite' | 'send' | 'purchase' | 'publish';
+export type AgentActionKind = 'read' | 'open' | 'focus' | 'create' | 'edit' | 'move' | 'delete' | 'overwrite' | 'send' | 'purchase' | 'publish';
 
 export interface AgentScope {
   projectId?: string;
@@ -31,6 +31,8 @@ export interface AgentStepRequest {
   kind: AgentActionKind;
   application: string;
   target: string;
+  /** New path for a move. Both the source and the destination must be inside the authorized scope. */
+  destination?: string;
   description: string;
   effectId?: string;
 }
@@ -141,6 +143,13 @@ export function authorizeAgentAction(action: AgentStepRequest, scope: AgentScope
   const needsFolder = action.kind !== 'focus' && action.kind !== 'open';
   if (needsFolder && !scope.files?.some((file) => normalizePath(file) === normalizePath(action.target)) && !insideFolders(action.target, scope.folders)) {
     return { allowed: false, requiresAuthorization: false, reason: `The target ${action.target} is outside the authorized folders and files.` };
+  }
+  if (action.kind === 'move') {
+    const destination = String(action.destination ?? '').trim();
+    if (!destination) return { allowed: false, requiresAuthorization: false, reason: 'A move needs a destination path inside the authorized folders.' };
+    const destinationAllowed = scope.files?.some((file) => normalizePath(file) === normalizePath(destination)) || insideFolders(destination, scope.folders);
+    if (!destinationAllowed) return { allowed: false, requiresAuthorization: false, reason: `The destination ${destination} is outside the authorized folders and files.` };
+    if (normalizePath(destination) === normalizePath(action.target)) return { allowed: false, requiresAuthorization: false, reason: 'The source and destination are the same path.' };
   }
   return { allowed: true, requiresAuthorization: HIGH_IMPACT.includes(action.kind), reason: '' };
 }

@@ -1,10 +1,12 @@
+/* eslint-disable max-lines -- The browser service owns reads, presses, typing by words, waiting, tabs and safe navigation in one place. */
 /**
  * The one owner of the in-app browser. The browser screen attaches its WebView as a bridge;
  * the model's browse_* tools drive the page through here. Nothing here is reactive state:
  * the screen only displays what it is told.
  */
 import { PageCommand, PageReply, pageScript } from './pageScript';
-import { PageElement, PageSnapshot, SnapshotReadOptions, capText, isPasswordField, riskForElement } from './pageSnapshot';
+import { PageElement, PageElementKind, PageSnapshot, SnapshotReadOptions, capText, isPasswordField, riskForElement } from './pageSnapshot';
+import { CLICK_TEXT_KINDS, ambiguousReply, pickControl } from './browserMatch';
 import { actionDestination } from './actionRisk';
 import { buildPageDocument } from './pageDocument';
 import { isGranted, useSiteGrants, applyAllowed } from './siteGrants';
@@ -125,7 +127,7 @@ export class BrowserService {
     }
     const orphaned = this.session.invalidate();
     const navigated = !blank && /^https?:\/\//i.test(url || '');
-    const actionOps = new Set(['click', 'type', 'key', 'back']);
+    const actionOps = new Set(['click', 'type', 'key', 'back', 'wait']);
     orphaned.forEach((entry) => {
       if (navigated && actionOps.has(entry.op)) {
         entry.resolve({ ok: true, action: entry.op, navigated: true, observed: { navigated: true, urlChanged: true, url } });
@@ -281,6 +283,78 @@ export class BrowserService {
     const reply = await this.ask({ op: 'click', id });
     this.failIfNotDone(reply, name);
     return clickResultMessage(name, reply);
+  }
+  /**
+   * Finds visible controls by their words on the open page and keeps them in the last snapshot under their numbers,
+   * so a press or fill by words goes through the same review, handoff and risk checks as a press by number.
+   */
+  private async findControls(text: string, kind?: PageElementKind): Promise<{ matches: PageElement[]; total: number }> {
+    const query = String(text ?? '').replace(/\s+/g, ' ').trim();
+    if (!query) throw new Error('Give the words of the control to find.');
+    const reply = await this.ask({ op: 'find_all', text: query, ...(kind ? { kind } : {}) });
+    if (!reply.ok) throw new Error('The page did not answer. Call browse_read and try again.');
+    const matches = Array.isArray(reply.matches) ? reply.matches : [];
+    const total = typeof reply.totalMatches === 'number' && reply.totalMatches >= matches.length ? reply.totalMatches : matches.length;
+    if (matches.length) {
+      if (this.last) {
+        for (const match of matches) {
+          const at = this.last.elements.findIndex((el) => el.id === match.id);
+          if (at >= 0) this.last.elements[at] = match; else this.last.elements.push(match);
+        }
+      } else {
+        this.last = { url: this.currentUrl, title: '', text: '', elements: [...matches] };
+      }
+    }
+    return { matches, total };
+  }
+  /** Presses the one visible button, link, tab or menu item whose words match; ambiguous matches press nothing. */
+  async clickByText(text: string, kind: PageElementKind | undefined, confirm: Confirm): Promise<string> {
+    const query = String(text ?? '').replace(/\s+/g, ' ').trim();
+    if (!query) throw new Error('Give the words of the button or link to press, for example "Sign in".');
+    const wantKind = kind;
+    const { matches, total } = await this.findControls(query, wantKind);
+    const candidates = wantKind ? matches : matches.filter((el) => CLICK_TEXT_KINDS.includes(el.kind));
+    const hidden = matches.length - candidates.length;
+    if (!candidates.length) {
+      return `No visible ${wantKind ?? 'button, link or control'} matches "${query}". Call browse_read to see the page, or scroll and try again.`;
+    }
+    const pick = pickControl(candidates, query);
+    if (pick.kind === 'many') {
+      return ambiguousReply(query, pick.matches, { what: wantKind ?? 'button, link or control', total: Math.max(0, total - hidden), nextTool: 'browse_click' });
+    }
+    if (pick.kind !== 'one') return `No visible ${wantKind ?? 'control'} matches "${query}".`;
+    return this.click(pick.el.id, confirm);
+  }
+  /** Types into the one visible text field whose label matches; ambiguous matches type nothing. */
+  async typeByLabel(field: { label: string; text: string; submit: boolean }, confirm: Confirm): Promise<string> {
+    const query = String(field.label ?? '').replace(/\s+/g, ' ').trim();
+    if (!query) throw new Error('Give the label of the field to fill, for example "Email".');
+    const { matches, total } = await this.findControls(query, 'field');
+    if (!matches.length) {
+      return `No visible text field matches "${query}". Call browse_read to see the fields on the page.`;
+    }
+    const pick = pickControl(matches, query);
+    if (pick.kind === 'many') {
+      return ambiguousReply(query, pick.matches, { what: 'field', total, nextTool: 'browse_type' });
+    }
+    if (pick.kind !== 'one') return `No visible text field matches "${query}".`;
+    return this.type({ id: pick.el.id, text: field.text, submit: field.submit }, confirm);
+  }
+  /** Waits inside the page (bounded to 8 seconds) until the given words appear and/or the address changes. */
+  async waitFor(target: { text?: string; urlContains?: string; timeoutMs?: number }): Promise<string> {
+    const text = String(target.text ?? '').replace(/\s+/g, ' ').trim();
+    const urlContains = String(target.urlContains ?? '').trim();
+    if (!text && !urlContains) throw new Error('Say what to wait for: some words on the page or part of the web address.');
+    const asked = Number(target.timeoutMs);
+    const ms = Math.max(300, Math.min(8000, Number.isFinite(asked) && asked > 0 ? Math.round(asked) : 5000));
+    const reply = await this.ask({ op: 'wait', text, urlContains, timeoutMs: ms });
+    if (reply.navigated) return 'The page changed while waiting. Call browse_read to see the page now.';
+    this.failIfNotDone(reply, 'the wait');
+    const rawWaited = Number(reply.waitedMs);
+    const waited = Number.isFinite(rawWaited) && rawWaited >= 0 ? Math.round(rawWaited) : ms;
+    const what = [text ? `the text "${text}"` : '', urlContains ? `an address containing "${urlContains}"` : ''].filter(Boolean).join(' and ');
+    if (reply.found) return `Waited ${waited} ms: found ${what}. Call browse_read to see the page now.`;
+    return `Waited ${waited} ms: ${what} did not appear. The page may still be loading: call browse_wait again, or browse_read to check.`;
   }
   async type(target: { id: number; text: string; submit: boolean }, confirm: Confirm): Promise<string> {
     const { id, text, submit } = target;

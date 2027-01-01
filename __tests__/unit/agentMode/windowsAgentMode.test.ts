@@ -50,6 +50,19 @@ describe('Windows agent mode outcome, scope and observation checks', () => {
     expect(authorizeAgentAction({ kind: 'read', application: 'Ledger', target: 'C:/Users/Sam/Invoices2/secret.pdf', description: 'read' }, scope).allowed).toBe(false);
   });
 
+  it('allows a move only when the source and destination are both inside the authorized scope', () => {
+    const inside = authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'C:\\Users\\Sam\\Invoices\\2026\\March.pdf', description: 'file March' }, scope);
+    expect(inside).toEqual({ allowed: true, requiresAuthorization: false, reason: '' });
+    expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'C:\\Users\\Sam\\Desktop\\March.pdf', description: 'move out' }, scope))
+      .toMatchObject({ allowed: false, requiresAuthorization: false, reason: expect.stringMatching(/destination .* outside the authorized folders/) });
+    expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', description: 'no destination' }, scope))
+      .toMatchObject({ allowed: false, reason: expect.stringMatching(/needs a destination/) });
+    expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'c:/users/sam/invoices/MARCH.pdf', description: 'same path' }, scope))
+      .toMatchObject({ allowed: false, reason: expect.stringMatching(/same path/) });
+    expect(authorizeAgentAction({ kind: 'move', application: 'Browser', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'C:\\Users\\Sam\\Invoices\\April.pdf', description: 'wrong app' }, scope).allowed).toBe(false);
+    expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Desktop\\March.pdf', destination: 'C:\\Users\\Sam\\Invoices\\March.pdf', description: 'source outside' }, scope).allowed).toBe(false);
+  });
+
   it('redacts secrets from activity text', () => {
     expect(redactActivityText('Sent token=abc123 and password: hunter2 to the mail app')).toBe('Sent token=[removed] and password=[removed] to the mail app');
     expect(redactActivityText('normal text')).toBe('normal text');
@@ -142,5 +155,26 @@ describe('Windows agent run session', () => {
     expect(replay.reason).toMatch(/already finished/);
     expect(sends).toBe(1);
     expect(restored.state.history.some((h) => h.status === 'authorized')).toBe(true);
+  });
+
+  it('runs a move step inside the scope, records the destination as its artifact and refuses one outside it', async () => {
+    const session = AgentRunSession.start({ runId: 'run-4', request: 'Tidy the invoices', scope, availableApplications: ['Ledger', 'Mail'] });
+    session.observe(window);
+    const moved = await session.runStep(
+      { kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'C:\\Users\\Sam\\Invoices\\2026\\March.pdf', description: 'File March', effectId: 'move-march' },
+      async () => ({ detail: 'Moved March.pdf into the 2026 folder', artifact: 'C:\\Users\\Sam\\Invoices\\2026\\March.pdf' }),
+    );
+    expect(moved.ok).toBe(true);
+    expect(session.state.step).toBe(1);
+    expect(session.state.checkpoint.completedEffectIds).toEqual(['move-march']);
+    expect(session.state.checkpoint.artifacts).toEqual(['C:\\Users\\Sam\\Invoices\\2026\\March.pdf']);
+    expect(session.state.history.at(-1)).toMatchObject({ action: 'move', status: 'done' });
+    const blocked = await session.runStep(
+      { kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\March.pdf', destination: 'C:\\Users\\Sam\\Desktop\\March.pdf', description: 'Move out' },
+      async () => ({ detail: 'should not run' }),
+    );
+    expect(blocked.ok).toBe(false);
+    expect(blocked.reason).toMatch(/destination .* outside/);
+    expect(session.state.step).toBe(1);
   });
 });

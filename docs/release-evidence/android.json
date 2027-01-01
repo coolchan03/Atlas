@@ -1,11 +1,11 @@
 {
-  "version": "0.613",
+  "version": "0.614",
   "changelog": [
-    "Version 0.613. The full list of changes is the 0.613 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
+    "Version 0.614. The full list of changes is the 0.614 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
   ],
   "knownIssues": [
     "Not tried on a physical phone or emulator for this version.",
-    "No Android device or browser run is recorded for 0.613 yet. The 0.0.604 record is kept under historicalTestedDevices only and does not satisfy the stable release gate.",
+    "No Android device or browser run is recorded for 0.614 yet. The 0.0.604 record is kept under historicalTestedDevices only and does not satisfy the stable release gate.",
     "The photo editor's AI repaint has not been tried on a phone.",
     "Online compilers (off by default) send code to godbolt.org."
   ],
@@ -35,6 +35,6 @@
   },
   "rollback": {
     "artifacts": [],
-    "notes": "No artifact is recorded for a 0.613 release yet. Before a stable publish, record the previous published build links for rollback. No data migration is added in 0.613; saved chats and settings stay compatible with the previous release."
+    "notes": "No artifact is recorded for a 0.614 release yet. Before a stable publish, record the previous published build links for rollback. No data migration is added in 0.614; saved chats and settings stay compatible with the previous release."
   }
 }

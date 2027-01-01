@@ -119,7 +119,7 @@ export function isProtectedProject(projectId: string | undefined): boolean {
 
 /** Tools a broad team member-tools toggle must never pre-approve: sends, finance, deletes and commands always ask a person. */
 const SENSITIVE_TEAM_TOOL = /(^|_)(delete|remove|trash|destroy|drop|overwrite|pay|payment|purchase|transfer|bank|finance|financial|invoice|receipt|statement|tax|reconcile|email|send|post|comment|upload|publish|merge|pull|push|write|shell|ssh|exec|run|browse_click|browse_type|browse_key|autofill|submit|approve)($|_)/i;
-const NEVER_AUTO_APPROVED = new Set(['manage_document']);
+const NEVER_AUTO_APPROVED = new Set(['manage_document', 'move_file', 'copy_file', 'create_folder']);
 
 /** True when a team toggle may pre-approve this tool for its chat. Only reversible local writes qualify. */
 export function isAutoApprovedTeamTool(name: string): boolean {

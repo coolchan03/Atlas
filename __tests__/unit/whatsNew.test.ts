@@ -10,6 +10,7 @@ function memoryStorage(initial: Record<string, string> = {}): WhatsNewStorage & 
 }
 
 it('finds notes from a version label with or without a build suffix', () => {
+  expect(releaseForLabel('0.614')?.version).toBe('0.614');
   expect(releaseForLabel('0.613')?.version).toBe('0.613');
   expect(releaseForLabel('0.613.0 (build 700)')?.version).toBe('0.613');
   expect(releaseForLabel('0.612')).toBeNull();
@@ -36,6 +37,6 @@ it('shows notes once after an update and keeps them closed after dismiss', async
 
 it('records a new version with no notes without showing an empty card', async () => {
   const storage = memoryStorage({ [WHATS_NEW_SEEN_KEY]: '0.612' });
-  await expect(checkWhatsNew('0.614 (build 701)', storage)).resolves.toEqual({ show: false, release: null, currentLabel: '0.614 (build 701)' });
-  expect(storage.data[WHATS_NEW_SEEN_KEY]).toBe('0.614 (build 701)');
+  await expect(checkWhatsNew('0.615 (build 702)', storage)).resolves.toEqual({ show: false, release: null, currentLabel: '0.615 (build 702)' });
+  expect(storage.data[WHATS_NEW_SEEN_KEY]).toBe('0.615 (build 702)');
 });

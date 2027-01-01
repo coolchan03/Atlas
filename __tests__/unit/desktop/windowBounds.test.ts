@@ -16,7 +16,7 @@ describe('Windows saved window bounds', () => {
   it('keeps the window on the secondary display it overlaps most', () => {
     const displays = [display(0, 0, 1920, 1080), display(1920, 0, 1280, 1024)];
     expect(clampBoundsToDisplays({ x: 2100, y: 50, width: 800, height: 600 }, displays))
-      .toEqual({ x: 2100, y: 50, width: 800, height: 600 });
+      .toEqual({ x: 2100, y: 50, width: 900, height: 600 });
     const shifted = clampBoundsToDisplays({ x: 3000, y: 900, width: 800, height: 600 }, displays);
     expect(shifted.x + shifted.width).toBeLessThanOrEqual(1920 + 1280);
     expect(shifted.y + shifted.height).toBeLessThanOrEqual(1024);

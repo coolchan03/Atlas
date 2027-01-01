@@ -31,6 +31,7 @@ import { LEAD_TOOL_SPECS } from '../../leads/leadTool';
 import { BUSINESS_DESK_TOOL_SPECS, runBusinessDeskTool } from './businessDeskTools';
 import { MAIL_TOOL_SPECS } from '../../mail/mailTool';
 import { APP_TOOL_SPECS } from '../../connect/appToolSpecs';
+import { WINDOWS_FILE_TOOL_SPECS } from '../../windowsHost/fileTools';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...APP_TOOL_SPECS,
@@ -61,6 +62,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...LEAD_TOOL_SPECS,
   ...BUSINESS_DESK_TOOL_SPECS,
   ...MAIL_TOOL_SPECS,
+  ...WINDOWS_FILE_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
@@ -87,6 +89,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'outreach', label: 'Sales outreach', hint: 'Prospects, drafts and replies for this Business project. Never approves or sends: you approve and send in the Sales outreach screen', tools: ['sales_outreach'] },
   { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
   { id: 'email', label: 'Email (Windows)', hint: 'Read your inbox, summarize and answer messages, draft replies and send after your yes. Connect your mailbox under Coding rules, Email account', tools: ['email'] },
+  { id: 'winfiles', label: 'Files on this PC (Windows)', hint: 'Move, copy or create folders on this PC inside the Atlas folder, the work folder or folders you picked in a dialog. Never overwrites; asks before each change', tools: ['move_file', 'copy_file', 'create_folder'] },
   { id: 'leads', label: 'Find clients and job leads', hint: 'Search public posts and listings on Reddit, Hacker News, Craigslist and job boards, plus public Facebook and LinkedIn results. Save a lead as a client, prospect or job, and set a daily check. Never logs in or contacts anyone', tools: ['find_leads'] },
   { id: 'businessdesk', label: 'Business desk', hint: 'Repurpose an approved post, build a campaign link, fill a client template from the Business Profile, review a campaign with your own numbers, and make a monthly snapshot. Nothing is posted or sent', tools: ['business_desk'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
@@ -149,6 +152,9 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   ssh_exec: /\b(ssh|remote (server|host|machine|computer)|open ?ssh)\b/i,
   ssh_transfer: /\b(ssh|sftp|remote (server|host|machine|computer)|open ?ssh)\b/i,
   export_trajectory: /\b(export|download|save|share)\b[^.?!]{0,40}\b(chat|conversation|trajectory|transcript|history|messages)\b/i,
+  move_file: /\b(move|rename|tidy|organi[sz]e)\b[^.?!]{0,40}\b(file|folder|files|folders|downloads|documents|desktop|pictures|into)\b|\b(move|rename) (it|this|that|them)\b/i,
+  copy_file: /\b(copy|duplicate)\b[^.?!]{0,40}\b(file|folder|files|folders|it|this|that|them)\b/i,
+  create_folder: /\b(make|create|new)\b[^.?!]{0,30}\bfolder\b/i,
 };
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
@@ -191,6 +197,9 @@ const RUNNERS: Record<string, Runner> = {
   open_screen: (args) => (require('../../connect/appTools') as typeof import('../../connect/appTools')).openScreen(args),
   read_screen_records: (args, c) => (require('../../connect/appTools') as typeof import('../../connect/appTools')).readScreenRecords(args, c?.projectId),
   email: (args) => (require('../../mail/mailTool') as typeof import('../../mail/mailTool')).runMailTool(args),
+  move_file: (args) => (require('../../windowsHost/fileTools') as typeof import('../../windowsHost/fileTools')).runWindowsFileTool('move_file', args),
+  copy_file: (args) => (require('../../windowsHost/fileTools') as typeof import('../../windowsHost/fileTools')).runWindowsFileTool('copy_file', args),
+  create_folder: (args) => (require('../../windowsHost/fileTools') as typeof import('../../windowsHost/fileTools')).runWindowsFileTool('create_folder', args),
 };
 
 /** Runs one of the tools above. */

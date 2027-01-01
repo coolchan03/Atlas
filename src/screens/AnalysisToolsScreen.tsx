@@ -74,6 +74,7 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
   return (
     <View style={styles.stack}>
       <Text style={[styles.headline, { color: colors.text }]}>{method.title}</Text>
+      {!!method.branch && <Text style={[styles.branch, { color: colors.primary }]} testID="analysis-branch">{method.branch}</Text>}
       <Text style={[styles.note, { color: colors.textSecondary }]}>{method.summary}</Text>
       {method.id === 'element' && <PeriodicTable picked={values.element} onPick={(e) => pick(e.symbol)} />}
       {method.fields.map((f) => (
@@ -104,11 +105,12 @@ export const AnalysisToolsScreen: React.FC<{ route?: { params?: { method?: strin
   const [find, setFind] = useState('');
   const recent = useKept((s) => s.recents['analysis-methods']);
   const wanted = find.trim().toLowerCase();
-  const matches = (m: Method) => !wanted || `${m.title} ${m.summary}`.toLowerCase().includes(wanted);
+  const haystack = (m: Method) => `${m.title} ${m.branch ?? ''} ${m.summary}`.toLowerCase();
+  const matches = (m: Method) => !wanted || haystack(m).includes(wanted);
   const recentMethods = (recent ?? []).map(methodById).filter((m): m is Method => !!m && matches(m));
   const groups = [
     ...(!wanted && recentMethods.length ? [{ group: 'Used recently', methods: recentMethods }] : []),
-    ...METHOD_GROUPS.map((group) => ({ group: group as string, methods: METHODS.filter((m) => m.group === group && (!wanted || `${m.title} ${m.summary}`.toLowerCase().includes(wanted))) })),
+    ...METHOD_GROUPS.map((group) => ({ group: group as string, methods: METHODS.filter((m) => m.group === group && matches(m)) })),
   ].filter((g) => g.methods.length > 0);
   const list = (
     <View style={[styles.stack, wide.isWide && styles.side]}>
@@ -122,6 +124,7 @@ export const AnalysisToolsScreen: React.FC<{ route?: { params?: { method?: strin
             <TouchableOpacity key={m.id} onPress={() => setMethod(m)} style={[styles.item, { borderColor: colors.border }]} testID={group === 'Used recently' ? `analysis-recent-${m.id}` : `analysis-method-${m.id}`}
               accessibilityRole="button" accessibilityState={{ selected: method?.id === m.id }}>
               <Text style={[styles.title, { color: method?.id === m.id ? colors.primary : colors.text }]}>{m.title}</Text>
+              {!!m.branch && <Text style={[styles.branch, { color: colors.textSecondary }]}>{m.branch}</Text>}
               {!wide.isWide && <Text style={[styles.note, { color: colors.textSecondary }]}>{m.summary}</Text>}
             </TouchableOpacity>
           ))}
@@ -163,6 +166,7 @@ const styles = StyleSheet.create({
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget },
   multiline: { minHeight: 120, textAlignVertical: 'top' },
   headline: { ...TYPOGRAPHY.h3 },
+  branch: { ...TYPOGRAPHY.meta, textTransform: 'uppercase' as const, letterSpacing: 0.8 },
   title: { ...TYPOGRAPHY.body },
   note: { ...TYPOGRAPHY.bodySmall },
   row: { flexDirection: 'row', borderBottomWidth: 1 },
