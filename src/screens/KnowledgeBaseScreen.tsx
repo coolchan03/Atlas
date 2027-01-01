@@ -30,6 +30,7 @@ import { localUniqueId } from '../utils/uniqueId';
 import { importZipPack } from '../atlasTools/packImport';
 import logger from '../utils/logger';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { createStyles } from './KnowledgeBaseScreen.styles';
 import { useProjectStore } from '../stores';
 import { ragService } from '../services/rag';
@@ -71,6 +72,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
   const { projectId } = route.params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(1100);
 
   const [kbDocs, setKbDocs] = useState<RagDocument[]>([]);
   const [indexingFile, setIndexingFile] = useState<string | null>(null);
@@ -403,7 +405,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
           renderItem={renderDoc}
           keyExtractor={(item) => String(item.id)}
           style={styles.list}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, wide.column]}
           showsVerticalScrollIndicator={false}
         />
       )}

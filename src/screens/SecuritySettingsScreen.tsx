@@ -8,6 +8,7 @@ import {
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { Button } from '../components/Button';
 import { useNavigation } from '@react-navigation/native';
@@ -33,6 +34,7 @@ export const SecuritySettingsScreen: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const { colors } = useTheme();
+  const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
   const still = useMotionReduced();
 
@@ -104,7 +106,7 @@ export const SecuritySettingsScreen: React.FC = () => {
         <Text style={styles.title}>Security</Text>
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <Card style={styles.section}>
           <Text style={styles.sectionTitle}>App Lock</Text>
           <View style={styles.settingRow}>

@@ -56,7 +56,7 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
           activeOpacity={1}
           onPress={onClose}
           accessible={false}
-        />
+         accessibilityLabel={"Image Details"} />
         {image && (
           <View style={styles.viewerContent}>
             {!showDetails && (

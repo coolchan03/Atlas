@@ -15,7 +15,7 @@ export const LessonChips: React.FC<{ names: string[] }> = ({ names }) => {
       <View style={styles.row}>
         {names.map((name) => (
           <TouchableOpacity key={name} testID={`lesson-chip-${name}`} accessibilityRole="button" onPress={() => setOpen(open === name ? null : name)}
-            style={[styles.chip, { borderColor: open === name ? colors.primary : colors.border, backgroundColor: colors.surface }]}>
+            style={[styles.chip, { borderColor: open === name ? colors.primary : colors.border, backgroundColor: colors.surface }]} accessibilityLabel={name}>
             <Text style={[styles.text, { color: colors.textSecondary }]}>{name}</Text>
           </TouchableOpacity>
         ))}

@@ -50,7 +50,7 @@ export function HomeStudyCard({ navigation }: { navigation: any }) {
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="home-study">
       {target && !hidden && (
         <TouchableOpacity style={styles.row} onPress={() => go('TopicSquare', { courseId: target.courseId, key: target.key })} onLongPress={askHide} delayLongPress={450} {...swipeAway}
-          testID="home-continue" accessibilityRole="button" accessibilityHint="Press and hold, or swipe sideways, to hide this">
+          testID="home-continue" accessibilityRole="button" accessibilityLabel={`Continue learning: ${target.squareTitle}`} accessibilityHint="Press and hold, or swipe sideways, to hide this">
           <Icon name="play" size={18} color={colors.primary} />
           <View style={styles.grow}>
             <Text style={[styles.title, { color: colors.text }]}>Continue: {target.squareTitle}</Text>
@@ -59,24 +59,24 @@ export function HomeStudyCard({ navigation }: { navigation: any }) {
         </TouchableOpacity>
       )}
       {due > 0 && (
-        <TouchableOpacity style={styles.row} onPress={() => go('Practice')} testID="home-review" accessibilityRole="button">
+        <TouchableOpacity style={styles.row} onPress={() => go('Practice')} testID="home-review" accessibilityRole="button" accessibilityLabel={`${due} question${due === 1 ? '' : 's'} to review`}>
           <Icon name="repeat" size={18} color={colors.primary} />
           <Text style={[styles.title, styles.grow, { color: colors.text }]}>{due} question{due === 1 ? '' : 's'} to review</Text>
         </TouchableOpacity>
       )}
       {weak && (
-        <TouchableOpacity style={styles.row} onPress={() => go('Practice', { ...(weak.projectId ? { projectId: weak.projectId } : {}), topic: weak.topic })} testID="home-weak" accessibilityRole="button">
+        <TouchableOpacity style={styles.row} onPress={() => go('Practice', { ...(weak.projectId ? { projectId: weak.projectId } : {}), topic: weak.topic })} testID="home-weak" accessibilityRole="button" accessibilityLabel={`Weakest topic: ${weak.topic}`}>
           <Icon name="target" size={18} color={colors.primary} />
           <Text style={[styles.title, styles.grow, { color: colors.text }]}>Weakest topic: {weak.topic} ({weak.percent}% right)</Text>
         </TouchableOpacity>
       )}
       {target && hidden && (
-        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-show" accessibilityRole="button" style={styles.restoreRow}>
+        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-show" accessibilityRole="button" accessibilityLabel="Show Continue learning again" style={styles.restoreRow}>
           <Text style={[styles.small, { color: colors.textMuted }]}>Show “Continue learning” again</Text>
         </TouchableOpacity>
       )}
       {!!exam && <Text style={[styles.small, { color: colors.textSecondary }]} testID="home-exam-line">{exam}</Text>}
-      <TouchableOpacity style={styles.row} onPress={remind} disabled={reminding} testID="home-remind" accessibilityRole="button"
+      <TouchableOpacity style={styles.row} onPress={remind} disabled={reminding} testID="home-remind" accessibilityRole="button" accessibilityLabel="Remind me to study every day"
         accessibilityState={{ disabled: reminding, busy: reminding }}>
         <Icon name="bell" size={18} color={colors.primary} />
         <Text style={[styles.small, styles.grow, { color: colors.primary }]}>{reminding ? 'Opening your calendar…' : 'Remind me to study every day (opens your calendar)'}</Text>

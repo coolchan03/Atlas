@@ -39,8 +39,7 @@ export const AdvancedToggle: React.FC<AdvancedToggleProps> = ({ isExpanded, onPr
       style={styles.container}
       onPress={onPress}
       activeOpacity={0.7}
-      testID={testID}
-    >
+      testID={testID} accessibilityLabel="Toggle advanced settings">
       <Text style={styles.label}>Advanced</Text>
       <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textMuted} />
     </TouchableOpacity>

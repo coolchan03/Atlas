@@ -15,6 +15,7 @@ import {
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -33,6 +34,7 @@ export { CLOUD_PROVIDER_KEY_PAGES };
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'RemoteServers'>;
 
 export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const wide = useWideLayout(1100);
   const navigation = useNavigation<NavigationProp>();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -138,7 +140,7 @@ export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded
         </View>
       )}
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         {servers.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIcon}>

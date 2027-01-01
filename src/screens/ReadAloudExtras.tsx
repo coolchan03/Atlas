@@ -35,7 +35,7 @@ export const ReadAloudExtras: React.FC<{ text: string; title: string; canSave: b
       <Text style={[styles.label, { color: colors.text }]}>Sleep timer</Text>
       <View style={styles.row}>
         {SLEEP_CHOICES.map((m) => (
-          <TouchableOpacity key={m} onPress={() => chooseSleep(m)} accessibilityRole="radio" accessibilityState={{ selected: minutes === m }} testID={`read-aloud-sleep-${m}`}
+          <TouchableOpacity key={m} onPress={() => chooseSleep(m)} accessibilityRole="radio" accessibilityLabel={m ? `${m} minutes` : 'Off'} accessibilityState={{ selected: minutes === m }} testID={`read-aloud-sleep-${m}`}
             style={[styles.chip, { borderColor: minutes === m ? colors.primary : colors.border, backgroundColor: minutes === m ? colors.primary : colors.surface }]}>
             <Text style={{ color: minutes === m ? colors.background : colors.text }}>{m ? `${m} min` : 'Off'}</Text>
           </TouchableOpacity>

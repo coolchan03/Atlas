@@ -245,7 +245,7 @@ export const MapsScreen: React.FC = () => {
         const d = here ? distanceM(here, w) : null;
         const b = here ? bearingDeg(here, w) : null;
         return (
-          <TouchableOpacity key={w.id} accessibilityRole="button" accessibilityHint="Shows this place on the map. Long press for rename, copy or delete." onPress={() => goTo(w.lat, w.lon, Math.max(mapCenter?.zoom || 0, 15))}
+          <TouchableOpacity key={w.id} accessibilityRole="button" accessibilityLabel={w.name} accessibilityHint="Shows this place on the map. Long press for rename, copy or delete." onPress={() => goTo(w.lat, w.lon, Math.max(mapCenter?.zoom || 0, 15))}
             onLongPress={() => Alert.alert(w.name, fmtCoord(w.lat, w.lon), [
               { text: 'Rename', onPress: () => setNaming({ id: w.id, lat: w.lat, lon: w.lon, name: w.name }) },
               { text: 'Copy coordinates', onPress: () => Clipboard.setString(`${w.lat.toFixed(6)}, ${w.lon.toFixed(6)}`) },
@@ -276,15 +276,15 @@ export const MapsScreen: React.FC = () => {
 
   const actions = (
     <View style={uiStyles.buttonRow}>
-      <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: follow }} onPress={centerMe} style={[uiStyles.flexOne, { backgroundColor: follow ? accent : colors.surface }, uiStyles.actionButton]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Center on me" accessibilityState={{ selected: follow }} onPress={centerMe} style={[uiStyles.flexOne, { backgroundColor: follow ? accent : colors.surface }, uiStyles.actionButton]}>
         <Icon name="navigation" size={18} color={follow ? ON_COLOR : colors.text} />
         <Text style={[{ color: follow ? COLOR_FFF : colors.text }, uiStyles.actionMeta]}>Center on me</Text>
       </TouchableOpacity>
-      <TouchableOpacity accessibilityRole="button" onPress={() => mapCenter ? setNaming({ lat: mapCenter.lat, lon: mapCenter.lon, name: '' }) : Alert.alert('Open a map first')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save spot at the map centre" onPress={() => mapCenter ? setNaming({ lat: mapCenter.lat, lon: mapCenter.lon, name: '' }) : Alert.alert('Open a map first')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
         <Icon name="plus-circle" size={18} color={colors.text} />
         <Text style={[{ color: colors.text }, uiStyles.actionMeta]}>Save spot (+)</Text>
       </TouchableOpacity>
-      <TouchableOpacity accessibilityRole="button" onPress={() => here ? setNaming({ lat: here.lat, lon: here.lon, name: '' }) : Alert.alert('No GPS fix yet')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save my position" onPress={() => here ? setNaming({ lat: here.lat, lon: here.lon, name: '' }) : Alert.alert('No GPS fix yet')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
         <Icon name="map-pin" size={18} color={colors.text} />
         <Text style={[{ color: colors.text }, uiStyles.actionMeta]}>Save my position</Text>
       </TouchableOpacity>
@@ -311,7 +311,7 @@ export const MapsScreen: React.FC = () => {
             {mapError || 'Download the map for your state or country while you have internet (Wi-Fi recommended). After that it works with no internet at all. GPS, coordinates and saved places work even without a map.'}
           </Text>
           {!!AtlasMapView && (
-            <TouchableOpacity accessibilityRole="button" onPress={() => setManager(true)} style={[uiStyles.topGap, { backgroundColor: accent }, uiStyles.primaryButton]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Get a map" onPress={() => setManager(true)} style={[uiStyles.topGap, { backgroundColor: accent }, uiStyles.primaryButton]}>
               <Text style={uiStyles.primaryButtonText}>Get a map</Text>
             </TouchableOpacity>
           )}
@@ -351,8 +351,8 @@ export const MapsScreen: React.FC = () => {
               placeholder="e.g. Camp, Car, Spring, Shelter" placeholderTextColor={colors.textMuted}
               style={[{ backgroundColor: colors.background, color: colors.text }, uiStyles.modalField]} />
             <View style={uiStyles.modalFooter}>
-              <TouchableOpacity accessibilityRole="button" onPress={() => setNaming(null)} style={uiStyles.modalAction}><Text style={[{ color: colors.textSecondary }, uiStyles.modalText]}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" onPress={savePlace} style={uiStyles.modalAction}><Text style={[{ color: accent }, uiStyles.modalTextStrong]}>Save</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => setNaming(null)} style={uiStyles.modalAction}><Text style={[{ color: colors.textSecondary }, uiStyles.modalText]}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save place" onPress={savePlace} style={uiStyles.modalAction}><Text style={[{ color: accent }, uiStyles.modalTextStrong]}>Save</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -457,7 +457,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={uiStyles.modalContent}>
             {local.map((m) => (
               <View key={m.path} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.path ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
-                <TouchableOpacity accessibilityRole="button" style={uiStyles.flexOne} onPress={() => { setCurrent(m.path); onClose(); }}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={m.name} style={uiStyles.flexOne} onPress={() => { setCurrent(m.path); onClose(); }}>
                   <Text style={[{ color: colors.text }, uiStyles.infoCardTitle]}>{m.name}</Text>
                   <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>{mb(m.size)}{current === m.path ? ' · in use' : ' · tap to use'}</Text>
                 </TouchableOpacity>
@@ -476,7 +476,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
             )}
             {external.map((m) => (
               <View key={m.uri} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.uri ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
-                <TouchableOpacity accessibilityRole="button" style={uiStyles.flexOne} onPress={() => { setCurrent(m.uri); onClose(); }}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={m.name} style={uiStyles.flexOne} onPress={() => { setCurrent(m.uri); onClose(); }}>
                   <Text style={[{ color: colors.text }, uiStyles.listRowTitle]}>{m.name}</Text>
                   <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>From your files{current === m.uri ? ' · in use' : ' · tap to use'}</Text>
                 </TouchableOpacity>
@@ -495,10 +495,10 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
                 </View>
               );
             })}
-            <TouchableOpacity accessibilityRole="button" onPress={() => setPath('')} style={[{ backgroundColor: accent }, uiStyles.choiceButton]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Download a map from the internet" onPress={() => setPath('')} style={[{ backgroundColor: accent }, uiStyles.choiceButton]}>
               <Text style={uiStyles.choiceButtonText}>Download a map (needs internet)</Text>
             </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" onPress={openFile} style={[uiStyles.choiceButtonOutline, { borderColor: colors.border }]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open a map file already on this device" onPress={openFile} style={[uiStyles.choiceButtonOutline, { borderColor: colors.border }]}>
               <Text style={{ color: colors.text }}>Open a .map or .zip file already on the phone</Text>
             </TouchableOpacity>
             <Text style={[{ color: colors.textSecondary }, uiStyles.emptyText]}>Where to find map files</Text>

@@ -314,7 +314,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       {!!chat.researchStatus && (
         <View style={staticStyles.detailsRow} testID="deep-research-status">
           <Text style={[styles.classifyingText, { color: colors.textSecondary }]}>{chat.researchStatus}</Text>
-          <TouchableOpacity accessibilityRole="button" testID="cancel-deep-research" onPress={() => { cancelDeepResearch(); }} style={staticStyles.detailsAction}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancel research" testID="cancel-deep-research" onPress={() => { cancelDeepResearch(); }} style={staticStyles.detailsAction}>
             <Text style={[staticStyles.detailsActionText, { color: colors.primary }]}>Cancel research</Text>
           </TouchableOpacity>
         </View>

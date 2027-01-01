@@ -32,7 +32,7 @@ export function MistakeReviewSection({ refreshKey }: { refreshKey: number }) {
   const filter = query.trim().toLowerCase();
   const shown = history.filter(e => `${e.topic} ${e.attempt} ${e.correction ?? ''}`.toLowerCase().includes(filter));
   return <View style={[s.card, { borderColor: colors.border }]} testID="learning-mistakes">
-    <TouchableOpacity onPress={() => setExpanded(v => !v)} accessibilityRole="button" accessibilityState={{ expanded }} testID="learning-mistakes-toggle">
+    <TouchableOpacity onPress={() => setExpanded(v => !v)} accessibilityRole="button" accessibilityLabel={expanded ? 'Hide mistake library' : 'Show mistake library'} accessibilityState={{ expanded }} testID="learning-mistakes-toggle">
       <Text style={[s.title, { color: colors.text }]}>Mistake library {expanded ? '-' : '+'}</Text>
     </TouchableOpacity>
     <Text style={[s.note, { color: colors.textSecondary }]}>Recorded failures and corrections. Corrections are study leads, not verified evidence.</Text>

@@ -15,7 +15,7 @@ export const ExportSection: React.FC = () => {
     try { Alert.alert('Saved', await job()); } catch (e: any) { Alert.alert('Could not export', whatToTry(e)); } finally { setBusy(false); }
   };
   const button = (label: string, testID: string, job: () => Promise<string>) => (
-    <TouchableOpacity onPress={() => run(job)} disabled={busy} style={[s.button, { borderColor: busy ? colors.border : colors.primary }]} accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} testID={testID}>
+    <TouchableOpacity onPress={() => run(job)} disabled={busy} style={[s.button, { borderColor: busy ? colors.border : colors.primary }]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: busy, busy }} testID={testID}>
       <Text style={{ color: busy ? colors.textMuted : colors.primary }}>{busy ? 'Working…' : label}</Text>
     </TouchableOpacity>
   );

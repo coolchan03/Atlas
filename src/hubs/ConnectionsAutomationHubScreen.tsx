@@ -118,8 +118,7 @@ const ConnectionOverview: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ selected: filter === item.id }}
             testID={`connections-filter-${item.id}`}
-            style={[styles.filterChip, { borderColor: filter === item.id ? colors.primary : colors.border }]}
-          >
+            style={[styles.filterChip, { borderColor: filter === item.id ? colors.primary : colors.border }]} accessibilityLabel={`${item.label} filter`}>
             <Text style={[styles.note, { color: filter === item.id ? colors.primary : colors.textSecondary }]}>
               {item.label} ({item.id === 'all' ? manager.actions.length : manager.sections[item.id].length})
             </Text>
@@ -150,7 +149,7 @@ const ConnectionOverview: React.FC = () => {
             <Text style={[styles.note, { color: colors.textSecondary }]} testID={missingConnector ? 'connections-missing-connector' : 'connections-no-actions'}>
               {missingConnector
                 ? `No matching action. ${missingConnector} is not connected yet. Open its setup to add it.`
-                : 'No matching action.'}
+                : 'No matching action. Try another word, or clear the search to browse every connection.'}
             </Text>
           ) : matchingActions.map((action) => (
             <View key={action.id} testID={`connection-action-${action.id}`} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -182,8 +181,7 @@ const ConnectionOverview: React.FC = () => {
                       style={styles.keyLink}
                       onPress={() => { Linking.openURL(link.url).catch(() => undefined); }}
                       accessibilityRole="link"
-                      testID={`connection-key-${entry.id}-${index}`}
-                    >
+                      testID={`connection-key-${entry.id}-${index}`} accessibilityLabel={`Get key or token: ${link.label}`}>
                       <Icon name="external-link" size={15} color={colors.primary} />
                       <Text style={[styles.note, { color: colors.primary }]}>{link.label}</Text>
                     </TouchableOpacity>
@@ -237,10 +235,10 @@ export const ConnectionsAutomationHubScreen: React.FC = () => (
 );
 
 const styles = StyleSheet.create({
-  content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+  content: { width: '100%' as const, maxWidth: 1100, alignSelf: 'center' as const, padding: SPACING.lg, paddingBottom: SPACING.xxl },
   search: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
   filters: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, marginTop: SPACING.sm, marginBottom: SPACING.sm },
-  filterChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.sm, minHeight: 36, justifyContent: 'center' as const },
+  filterChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.sm, minHeight: 44, justifyContent: 'center' as const },
   intro: { ...TYPOGRAPHY.bodySmall, marginBottom: SPACING.md },
   group: { marginBottom: SPACING.lg, gap: SPACING.xs },
   heading: { ...TYPOGRAPHY.h3 },

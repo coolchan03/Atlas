@@ -14,7 +14,7 @@ type Story = NonNullable<StudyResult['headlines']>[number];
 function Row({ icon, label, onPress, testID }: { icon: string; label: string; onPress: () => void; testID: string }) {
   const { colors } = useTheme();
   return (
-    <TouchableOpacity onPress={onPress} testID={testID} accessibilityRole="button" style={styles.row}>
+    <TouchableOpacity onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={label} style={styles.row}>
       <Icon name={icon} size={20} color={colors.textSecondary} />
       <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
     </TouchableOpacity>

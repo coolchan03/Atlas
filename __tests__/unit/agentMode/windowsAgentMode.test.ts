@@ -69,6 +69,39 @@ describe('Windows agent mode outcome, scope and observation checks', () => {
     expect(authorizeAgentAction({ kind: 'move', application: 'Ledger', target: 'C:\\Users\\Sam\\Desktop\\March.pdf', destination: 'C:\\Users\\Sam\\Invoices\\March.pdf', description: 'source outside' }, scope).allowed).toBe(false);
   });
 
+  it('checks both sides of a copy and lets an intentional window change be accepted with a fresh observation', async () => {
+    expect(authorizeAgentAction({ kind: 'create', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\a.pdf', destination: 'C:\\Users\\Sam\\Invoices\\b.pdf', description: 'copy' }, scope).allowed).toBe(true);
+    expect(authorizeAgentAction({ kind: 'create', application: 'Ledger', target: 'C:\\Users\\Sam\\Invoices\\a.pdf', destination: 'C:\\Users\\Sam\\Desktop\\b.pdf', description: 'copy out' }, scope))
+      .toMatchObject({ allowed: false, requiresAuthorization: false, reason: expect.stringMatching(/destination .* outside the authorized folders/) });
+
+    const session = AgentRunSession.start({ runId: 'run-window-change', request: 'Open a window', scope, availableApplications: ['Ledger', 'Mail'] });
+    expect(session.observe(window).ok).toBe(true);
+    // The next look after an action that deliberately changes the window is accepted as a fresh observation.
+    const changed = { ...window, targetId: 'win-2', title: 'Second window' };
+    expect(session.observe(changed, { acceptChange: true }).ok).toBe(true);
+    expect(session.state.phase).toBe('running');
+
+    // A paused run does not restart itself with a screen look, even on the same window.
+    const pausedView = session.observe({ ...changed, targetId: 'win-3' });
+    expect(pausedView.ok).toBe(false);
+    expect(session.state.phase).toBe('paused');
+    const afterPause = session.observe({ ...changed, targetId: 'win-3' }, { acceptChange: true });
+    expect(afterPause.ok).toBe(false);
+    expect(session.state.phase).toBe('paused');
+    expect(afterPause.reason).toMatch(/paused|changed/i);
+    const active = { ...changed, targetId: 'win-3' };
+    expect(session.resumeAfterInspection({ window: active }).ok).toBe(true);
+
+    // A failed run also stays failed and cannot restart itself with a look.
+    expect(session.observe(active).ok).toBe(true);
+    const failed = await session.runStep({ kind: 'create', application: 'Ledger', target: 'C:\\Users\\Sam\\Desktop\\evil.xlsx', description: 'Outside' }, async () => ({ detail: 'never' }));
+    expect(failed.ok).toBe(false);
+    expect(session.state.phase).toBe('failed');
+    const lookAfterFail = session.observe(active, { acceptChange: true });
+    expect(lookAfterFail.ok).toBe(false);
+    expect(session.state.phase).toBe('failed');
+  });
+
   it('redacts secrets from activity text', () => {
     expect(redactActivityText('Sent token=abc123 and password: hunter2 to the mail app')).toBe('Sent token=[removed] and password=[removed] to the mail app');
     expect(redactActivityText('normal text')).toBe('normal text');

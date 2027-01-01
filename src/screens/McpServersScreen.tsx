@@ -91,12 +91,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         <View style={styles.credentialBox} testID={`mcp-credential-needed-${server.id}`}>
           <Text style={[styles.note, { color: colors.error }]}>{need.note}</Text>
           {need.getKeyUrl ? (
-            <TouchableOpacity
-              style={styles.keyLink}
-              onPress={() => { void keyLink.open(need.getKeyUrl); }}
-              accessibilityRole="link"
-              testID={`mcp-get-key-${server.id}`}
-            >
+            <TouchableOpacity style={styles.keyLink} onPress={() => { void keyLink.open(need.getKeyUrl); }} accessibilityRole="link" accessibilityLabel={need.getKeyLabel ?? 'Get an API key'} testID={`mcp-get-key-${server.id}`} >
               <Icon name="external-link" size={15} color={colors.primary} />
               <Text style={[styles.note, { color: colors.primary }]}>{need.getKeyLabel ?? 'Get an API key'}</Text>
             </TouchableOpacity>
@@ -327,7 +322,7 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
             <TouchableOpacity style={[styles.primaryButton, adding && styles.buttonDisabled]} disabled={adding} onPress={addGate.onPress} testID="mcp-add-button" accessibilityRole="button" accessibilityLabel="Add and check server" accessibilityState={{ disabled: adding, busy: adding }}>
               {adding ? <ActivityIndicator size="small" color={colors.background} /> : <Text style={[styles.primaryButtonText, { color: colors.background }]}>Add and check</Text>}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.linkButton} onPress={() => setJsonOpen((v) => !v)} testID="mcp-json-toggle" accessibilityRole="button" accessibilityState={{ expanded: jsonOpen }}>
+            <TouchableOpacity style={styles.linkButton} onPress={() => setJsonOpen((v) => !v)} testID="mcp-json-toggle" accessibilityRole="button" accessibilityLabel={jsonOpen ? 'Hide JSON import' : 'Import from a JSON config'} accessibilityState={{ expanded: jsonOpen }}>
               <Text style={[styles.linkButtonText, { color: colors.primary }]}>{jsonOpen ? 'Hide JSON import' : 'Import from a JSON config'}</Text>
             </TouchableOpacity>
           </View>

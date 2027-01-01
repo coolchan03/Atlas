@@ -6,6 +6,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useChatOptions } from '../components/ChatOptions';
@@ -120,6 +121,7 @@ function ProjectDetailChatRow({ item, styles, colors, onPress, onOpen }: {
 }
 
 export const ProjectDetailScreen: React.FC = () => {
+  const wide = useWideLayout(1200);
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { projectId } = route.params;
@@ -400,7 +402,7 @@ export const ProjectDetailScreen: React.FC = () => {
         <ConnectButton />
       </View>
 
-      <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
+      <ScrollView contentContainerStyle={[styles.pageBody, wide.column]} testID="project-detail-scroll">
       {project.course === 'language' && <LanguageCourseCard />}
       {isMarketResearchProject(project) && <MarketResearchStartCard projectId={projectId} />}
 

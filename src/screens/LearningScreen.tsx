@@ -119,7 +119,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const fold = (key: string) => setFolded((f) => ({ ...f, [key]: !f[key] }));
   const foldHead = (key: string, text: string) => (
-    <TouchableOpacity onPress={() => fold(key)} style={styles.foldHead} accessibilityRole="button" accessibilityState={{ expanded: !folded[key] }} testID={`fold-${key}`}>
+    <TouchableOpacity onPress={() => fold(key)} style={styles.foldHead} accessibilityRole="button" accessibilityLabel={text} accessibilityState={{ expanded: !folded[key] }} testID={`fold-${key}`}>
       <Text style={[styles.label, styles.grow]}>{text}</Text>
       <Icon name={folded[key] ? 'chevron-down' : 'chevron-up'} size={16} color={colors.textMuted} />
     </TouchableOpacity>
@@ -201,7 +201,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
   const settings = (
     <View>
-      <TouchableOpacity onPress={() => navigation.navigate('Knowledge')} style={styles.textbookCard} testID="open-textbook" accessibilityRole="button">
+      <TouchableOpacity onPress={() => navigation.navigate('Knowledge')} style={styles.textbookCard} testID="open-textbook" accessibilityRole="button" accessibilityLabel="Open the textbook and long PDF study guide">
         <Icon name="book-open" size={20} color={colors.primary} />
         <View style={styles.grow}>
           <Text style={styles.chipText}>Studying a textbook or a long PDF?</Text>
@@ -220,7 +220,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           <Text style={styles.counts}>Task: {cfg.topic || 'none'}</Text>
           <Text style={styles.counts}>Knowledge base: {projects.find((p) => p.id === cfg.projectId)?.name ?? 'None'}</Text>
           <Text style={styles.counts}>Offline library: {cfg.useLibrary ? 'on' : 'off'} · Web: {cfg.useWeb ? 'on' : 'off'}</Text>
-          <TouchableOpacity onPress={unlockSetup} style={styles.smallBtn} testID="unlock-setup" accessibilityRole="button">
+          <TouchableOpacity onPress={unlockSetup} style={styles.smallBtn} testID="unlock-setup" accessibilityRole="button" accessibilityLabel={"Change setup"} >
             <Text style={styles.smallBtnText}>Change setup</Text>
           </TouchableOpacity>
         </View>
@@ -237,14 +237,14 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             placeholderTextColor={colors.textMuted}
             multiline
           />
-          <TouchableOpacity onPress={refine} disabled={running || refining || cfg.topic.trim().length < 3} testID="learning-refine" accessibilityRole="button" accessibilityState={{ disabled: running || refining || cfg.topic.trim().length < 3, busy: refining }} style={styles.smallBtn}>
+          <TouchableOpacity onPress={refine} disabled={running || refining || cfg.topic.trim().length < 3} testID="learning-refine" accessibilityRole="button" accessibilityLabel={refining ? 'Refining with AI' : 'Refine with AI'} accessibilityState={{ disabled: running || refining || cfg.topic.trim().length < 3, busy: refining }} style={styles.smallBtn}>
             <Text style={[styles.smallBtnText, { color: cfg.topic.trim().length < 3 ? colors.textMuted : colors.primary }]}>{refining ? 'Refining…' : 'Refine with AI'}</Text>
           </TouchableOpacity>
           {!!suggestion && (
             <View testID="learning-suggestion" style={styles.row}>
               <Text style={[styles.counts, styles.suggestionText]}>Suggested task: {suggestion}</Text>
-              <TouchableOpacity onPress={() => { setConfig(agentId, { topic: suggestion }); setSuggestion(''); }} testID="learning-suggestion-use" accessibilityRole="button" style={styles.smallBtn}><Text style={styles.smallBtnText}>Use it</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => setSuggestion('')} testID="learning-suggestion-keep" accessibilityRole="button" style={styles.smallBtn}><Text style={styles.smallBtnText}>Keep mine</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => { setConfig(agentId, { topic: suggestion }); setSuggestion(''); }} testID="learning-suggestion-use" accessibilityRole="button" style={styles.smallBtn} accessibilityLabel={"Use it"} ><Text style={styles.smallBtnText}>Use it</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setSuggestion('')} testID="learning-suggestion-keep" accessibilityRole="button" style={styles.smallBtn} accessibilityLabel={"Keep mine"} ><Text style={styles.smallBtnText}>Keep mine</Text></TouchableOpacity>
             </View>
           )}
 
@@ -258,13 +258,13 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           </ScrollView>
           <Text style={styles.note}>The learner reads these documents first and cites them. Add your own: pick individual files, pick an entire folder (e.g. your tax documents), or put files in the Atlas folder and add the whole Atlas folder. They are added to the chosen project (one named after this subject is made if you chose none).</Text>
           <View style={styles.row}>
-            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('files')} style={styles.smallBtn} testID="learn-add-files" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }}>
+            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('files')} style={styles.smallBtn} testID="learn-add-files" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }} accessibilityLabel={"Add files"} >
               <Text style={styles.smallBtnText}>Add files</Text>
             </TouchableOpacity>
-            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('pick-folder')} style={styles.smallBtn} testID="learn-add-pick-folder" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }}>
+            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('pick-folder')} style={styles.smallBtn} testID="learn-add-pick-folder" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }} accessibilityLabel={"Add a folder"} >
               <Text style={styles.smallBtnText}>Add a folder</Text>
             </TouchableOpacity>
-            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('folder')} style={styles.smallBtn} testID="learn-add-folder" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }}>
+            <TouchableOpacity disabled={running || !!docStatus} onPress={() => addDocuments('folder')} style={styles.smallBtn} testID="learn-add-folder" accessibilityRole="button" accessibilityState={{ disabled: running || !!docStatus, busy: !!docStatus }} accessibilityLabel={"Add the Atlas folder"} >
               <Text style={styles.smallBtnText}>Add the Atlas folder</Text>
             </TouchableOpacity>
           </View>
@@ -323,7 +323,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <Text style={styles.label}>How demanding the judge is</Text>
       <View style={styles.chipRow} testID="learning-strictness">
         {STRICTNESS_OPTIONS.map((o) => (
-          <TouchableOpacity key={o.id} disabled={running} onPress={() => setConfig(agentId, { judgeStrictness: o.id })} accessibilityRole="radio" accessibilityState={{ selected: (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id, disabled: running }} testID={`learning-strictness-${o.id}`}
+          <TouchableOpacity key={o.id} disabled={running} onPress={() => setConfig(agentId, { judgeStrictness: o.id })} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected: (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id, disabled: running }} testID={`learning-strictness-${o.id}`}
             style={[styles.chip, (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id && styles.chipOn, running && styles.dim]}>
             <Text style={[styles.chipText, (cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === o.id && styles.chipTextOn]}>{o.label}</Text>
           </TouchableOpacity>
@@ -332,7 +332,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <Text style={styles.counts}>{STRICTNESS_OPTIONS.find((o) => o.id === (cfg.judgeStrictness ?? DEFAULT_STRICTNESS))?.hint}</Text>
       <Text style={styles.note}>Sources that differ: say what field this is and which source wins (the law over a guide, a newer edition over an older one, a filing over news). A source that outranks another replaces its claim instead of starting a dispute.</Text>
       <SourceRulesFields key={agentId} value={cfg} names={docNames} disabled={running} onChange={(patch) => setConfig(agentId, patch)} />
-      <TouchableOpacity style={styles.row} accessibilityRole="switch" accessibilityState={{ checked: cfg.keepAwake !== false, disabled: running }} testID="learning-keep-awake" disabled={running}
+      <TouchableOpacity style={styles.row} accessibilityRole="switch" accessibilityLabel="Keep the screen on while learning" accessibilityState={{ checked: cfg.keepAwake !== false, disabled: running }} testID="learning-keep-awake" disabled={running}
         onPress={() => setConfig(agentId, { keepAwake: cfg.keepAwake === false })}>
         <Icon name={cfg.keepAwake !== false ? 'check-square' : 'square'} size={18} color={colors.primary} />
         <Text style={styles.counts}>  Keep the screen on while it learns. If the device sleeps, learning stops.</Text>
@@ -360,7 +360,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <View style={styles.reportsHead}>
         <View style={styles.grow}>{foldHead('reports', 'Reports it wrote')}</View>
         {!folded.reports && (st?.reportLog ?? []).length > 0 && (
-          <TouchableOpacity onPress={shareReports} disabled={sharing} style={styles.smallBtn} testID="share-reports" accessibilityRole="button" accessibilityState={{ disabled: sharing, busy: sharing }}>
+          <TouchableOpacity onPress={shareReports} disabled={sharing} style={styles.smallBtn} testID="share-reports" accessibilityRole="button" accessibilityLabel={sharing ? 'Sharing reports' : 'Share reports'} accessibilityState={{ disabled: sharing, busy: sharing }}>
             <Text style={styles.smallBtnText}>{sharing ? 'Sharing…' : 'Share reports'}</Text>
           </TouchableOpacity>
         )}
@@ -372,7 +372,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         const isOpen = openReport === r.id;
         const color = r.status === 'pass' ? HUE.lime700 : r.status === 'fail' ? colors.error : colors.textMuted;
         return (
-          <TouchableOpacity key={r.id} onPress={() => setOpenReport(isOpen ? null : r.id)} style={styles.bankRow} testID={`learn-report-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}>
+          <TouchableOpacity key={r.id} onPress={() => setOpenReport(isOpen ? null : r.id)} style={styles.bankRow} testID={`learn-report-${r.id}`} accessibilityRole="button" accessibilityLabel={r.q} accessibilityState={{ expanded: isOpen }}>
             <View style={[styles.dot, { backgroundColor: color }]} />
             <View style={styles.grow}>
               <Text style={styles.chipText}>{r.q}</Text>
@@ -422,7 +422,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         </>
       )}
 
-      <TouchableOpacity onPress={() => setAdvanced((v) => !v)} style={styles.advToggle} accessibilityRole="button" accessibilityState={{ expanded: advanced }} testID="learning-advanced">
+      <TouchableOpacity onPress={() => setAdvanced((v) => !v)} style={styles.advToggle} accessibilityRole="button" accessibilityState={{ expanded: advanced }} testID="learning-advanced" accessibilityLabel={"More options"} >
         <Text style={styles.label}>More options</Text>
         <Icon name={advanced ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
       </TouchableOpacity>
@@ -488,7 +488,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         const isOpen = openQ === b.id;
         return (
           <View key={b.id}>
-            <TouchableOpacity onPress={() => setOpenQ(isOpen ? null : b.id)} style={styles.bankRow} testID={`bank-row-${b.id}`} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}>
+            <TouchableOpacity onPress={() => setOpenQ(isOpen ? null : b.id)} style={styles.bankRow} testID={`bank-row-${b.id}`} accessibilityRole="button" accessibilityLabel={b.q} accessibilityState={{ expanded: isOpen }}>
               <View style={[styles.dot, { backgroundColor: STATUS_COLOR[b.status] || colors.textMuted }]} />
               <View style={styles.grow}>
                 <Text style={styles.chipText}>{b.q}</Text>
@@ -501,13 +501,13 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             )}
             {isOpen && (
               <View style={styles.row}>
-                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'approved')} style={styles.smallBtn} testID={`bank-approve-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }}>
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'approved')} style={styles.smallBtn} testID={`bank-approve-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }} accessibilityLabel={"Approve"} >
                   <Text style={styles.smallBtnText}>Approve</Text>
                 </TouchableOpacity>
-                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'rejected')} style={styles.smallBtn} testID={`bank-reject-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }}>
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'rejected')} style={styles.smallBtn} testID={`bank-reject-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }} accessibilityLabel={"Reject"} >
                   <Text style={styles.smallBtnText}>Reject</Text>
                 </TouchableOpacity>
-                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'dropped')} style={styles.smallBtn} testID={`bank-remove-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }}>
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'dropped')} style={styles.smallBtn} testID={`bank-remove-${b.id}`} accessibilityRole="button" accessibilityState={{ disabled: !canEditQuestion(b.status, running) }} accessibilityLabel={"Remove"} >
                   <Text style={styles.smallBtnText}>Remove</Text>
                 </TouchableOpacity>
               </View>
@@ -555,7 +555,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       {foldHead('activity', 'Activity')}
       {!folded.activity && events.length === 0 && <Text style={styles.note}>Nothing yet. Describe the task and press Start.</Text>}
       {!folded.activity && events.map((e: LearnEvent) => (
-        <TouchableOpacity key={e.id} onPress={() => setOpen(open === e.id ? null : e.id)} style={styles.event} accessibilityRole="button" accessibilityState={{ expanded: open === e.id }} testID={`learning-activity-${e.id}`}>
+        <TouchableOpacity key={e.id} onPress={() => setOpen(open === e.id ? null : e.id)} style={styles.event} accessibilityRole="button" accessibilityLabel={e.title} accessibilityState={{ expanded: open === e.id }} testID={`learning-activity-${e.id}`}>
           <View style={styles.eventHead}>
             <Icon name={KIND_ICON[e.kind] || 'circle'} size={14} color={e.kind === 'error' ? colors.error : e.kind === 'manager' ? colors.primary : colors.textSecondary} />
             <Text style={styles.eventTitle}>{e.title}</Text>

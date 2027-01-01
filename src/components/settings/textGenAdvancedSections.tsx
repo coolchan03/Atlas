@@ -70,8 +70,7 @@ function SegmentedRow<T extends string>(props: {
               testID={testIdFor?.(o.id)}
               style={[styles.button, active && styles.buttonActive]}
               disabled={isDisabled?.(o.id)}
-              onPress={() => onSelect(o.id)}
-            >
+              onPress={() => onSelect(o.id)} accessibilityLabel={`${o.label}${active ? ", selected" : ""}`}>
               <Text style={[styles.buttonText, active && styles.buttonTextActive]}>{o.label}</Text>
             </TouchableOpacity>
           );
@@ -175,8 +174,7 @@ export const BackendSelector: React.FC = () => {
             <TouchableOpacity
               testID="gpu-layers-max-button"
               style={[styles.button, gpuLayersEffective >= GPU_LAYERS_MAX && styles.buttonActive]}
-              onPress={() => updateSettings({ gpuLayers: GPU_LAYERS_MAX })}
-            >
+              onPress={() => updateSettings({ gpuLayers: GPU_LAYERS_MAX })} accessibilityLabel="Use maximum safe GPU layers">
               <Text style={[styles.buttonText, gpuLayersEffective >= GPU_LAYERS_MAX && styles.buttonTextActive]}>
                 Maximum safe
               </Text>
@@ -440,11 +438,11 @@ export const SafeModelLoadingToggle: React.FC = () => {
     >
       <Text style={styles.desc} testID="load-health-summary">{health.summary}</Text>
       <Text style={styles.label}>Model health center</Text>
-      <TouchableOpacity style={styles.button} testID="model-health-refresh" onPress={() => refresh().catch(logIgnored('refresh()'))}><Text style={styles.buttonText}>Refresh diagnostics</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.button} testID="model-health-refresh" onPress={() => refresh().catch(logIgnored('refresh()'))} accessibilityLabel="Refresh diagnostics"><Text style={styles.buttonText}>Refresh diagnostics</Text></TouchableOpacity>
       {!!diagnostics && <Text style={styles.desc}>{diagnostics}</Text>}
-      <TouchableOpacity style={styles.button} testID="model-health-safe-profile" onPress={() => updateSettings({ safeModelLoading: true, warmUpAfterLoad: false, contextLength: Math.min(settings.contextLength, 4096) })}><Text style={styles.buttonText}>Use conservative profile (reload required)</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.button} testID="model-health-safe-profile" onPress={() => updateSettings({ safeModelLoading: true, warmUpAfterLoad: false, contextLength: Math.min(settings.contextLength, 4096) })} accessibilityLabel="Use conservative profile, reload required"><Text style={styles.buttonText}>Use conservative profile (reload required)</Text></TouchableOpacity>
       {health.crashes.length > 0 && (
-        <TouchableOpacity testID="forget-crash-history-button" style={styles.button} onPress={forget}>
+        <TouchableOpacity testID="forget-crash-history-button" style={styles.button} onPress={forget} accessibilityLabel="Forget crash history">
           <Text style={styles.buttonText}>Forget crash history</Text>
         </TouchableOpacity>
       )}
@@ -473,8 +471,7 @@ export const CpuThreadsSlider: React.FC = () => {
         <TouchableOpacity
           testID="cpu-threads-auto-button"
           style={[styles.button, auto && styles.buttonActive]}
-          onPress={() => updateSettings({ nThreads: 0 })}
-        >
+          onPress={() => updateSettings({ nThreads: 0 })} accessibilityLabel="Use automatic CPU threads">
           <Text style={[styles.buttonText, auto && styles.buttonTextActive]}>Auto</Text>
         </TouchableOpacity>
       </View>

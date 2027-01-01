@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useEmergencyColors, useOffGrid } from '../atlasTools/offGrid';
@@ -54,6 +55,7 @@ const uiStyles = StyleSheet.create({
 });
 
 export const MetalDetectorScreen: React.FC = () => {
+  const wide = useWideLayout();
   const { colors: base } = useTheme();
   const colors = useEmergencyColors(base);
   const night = useOffGrid((s) => s.nightRed);
@@ -104,7 +106,7 @@ export const MetalDetectorScreen: React.FC = () => {
     <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]}>
       <ScreenBackground screenKey="MetalDetector" />
       <ScreenHeader title="Metal Detector" colors={colors} />
-      <ScrollView contentContainerStyle={uiStyles.content}>
+      <ScrollView contentContainerStyle={[uiStyles.content, wide.column]}>
         <View style={[uiStyles.meterBar, uiStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityRole="progressbar" accessibilityLabel="Magnetic field strength" accessibilityValue={{ min: 0, max: 150, now: Math.min(150, magnitude) }}>
           <Animated.View style={[uiStyles.meterFill, { width: barWidth, backgroundColor: barColor }]} />
         </View>

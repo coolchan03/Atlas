@@ -142,7 +142,7 @@ export const ModelsScreen: React.FC = () => {
             </View>
           ) : (
             <TouchableOpacity style={styles.importButton} onPress={vm.handleImportLocalModel} testID="import-local-model" disabled={vm.isImporting}
-              accessibilityRole="button" accessibilityState={{ disabled: vm.isImporting }}>
+              accessibilityRole="button" accessibilityState={{ disabled: vm.isImporting }} accessibilityLabel={"Import Local File"} >
               <Icon name="folder-plus" size={20} color={colors.primary} />
               <Text style={styles.importButtonText}>Import Local File</Text>
             </TouchableOpacity>
@@ -176,7 +176,7 @@ export const ModelsScreen: React.FC = () => {
               vm.setTextFiltersVisible(false);
               vm.setImageFiltersVisible(false);
             }}
-          >
+           accessibilityLabel={"Text Models"} >
             <Text style={[styles.tabText, vm.activeTab === 'text' && styles.tabTextActive]}>Text Models</Text>
             {vm.activeTab === 'text' && <View style={styles.tabIndicator} />}
           </TouchableOpacity>
@@ -191,7 +191,7 @@ export const ModelsScreen: React.FC = () => {
                 vm.setTextFiltersVisible(false);
                 vm.setImageFiltersVisible(false);
               }}
-            >
+             accessibilityLabel={"Image Models"} >
               <Text style={[styles.tabText, vm.activeTab === 'image' && styles.tabTextActive]}>Image Models</Text>
               {vm.activeTab === 'image' && <View style={styles.tabIndicator} />}
             </TouchableOpacity>
@@ -207,7 +207,7 @@ export const ModelsScreen: React.FC = () => {
               vm.setTextFiltersVisible(false);
               vm.setImageFiltersVisible(false);
             }}
-          >
+           accessibilityLabel={"Voice Models"} >
             <Text style={[styles.tabText, vm.activeTab === 'voice' && styles.tabTextActive]}>Voice Models</Text>
             {vm.activeTab === 'voice' && <View style={styles.tabIndicator} />}
           </TouchableOpacity>
@@ -222,7 +222,7 @@ export const ModelsScreen: React.FC = () => {
               vm.setTextFiltersVisible(false);
               vm.setImageFiltersVisible(false);
             }}
-          >
+           accessibilityLabel={"Transcription Models"} >
             <Text style={[styles.tabText, vm.activeTab === 'transcription' && styles.tabTextActive]}>Transcription Models</Text>
             {vm.activeTab === 'transcription' && <View style={styles.tabIndicator} />}
           </TouchableOpacity>

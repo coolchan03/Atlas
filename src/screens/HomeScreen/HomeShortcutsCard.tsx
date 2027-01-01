@@ -230,7 +230,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
         {choices.map((choice) => {
           const selected = (value || '') === choice.id;
           return (
-            <TouchableOpacity key={`${caption}-${choice.id}`} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setter(choice.id || undefined)}
+            <TouchableOpacity key={`${caption}-${choice.id}`} accessibilityRole="radio" accessibilityLabel={choice.label} accessibilityState={{ selected }} onPress={() => setter(choice.id || undefined)}
               style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : colors.background }]}>
               <Text style={{ color: selected ? colors.background : colors.text }}>{choice.label}</Text>
             </TouchableOpacity>
@@ -263,7 +263,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
       <View style={styles.top}>
         <Icon name="sliders" size={18} color={colors.primary} />
         <Text style={[styles.heading, { color: colors.text }]}>My home widgets</Text>
-        <TouchableOpacity onPress={() => (open ? closeEditor() : setOpen(true))} accessibilityRole="button" style={styles.addBtn} testID="home-add-shortcut">
+        <TouchableOpacity onPress={() => (open ? closeEditor() : setOpen(true))} accessibilityRole="button" style={styles.addBtn} testID="home-add-shortcut" accessibilityLabel={"Cancel"} >
           <Text style={{ color: colors.primary }}>{open ? 'Cancel' : '+ Add widget'}</Text>
         </TouchableOpacity>
       </View>
@@ -280,7 +280,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
         return (
           <View key={widget.id} style={[styles.savedRow, { borderTopColor: colors.border }]}>
             <View style={styles.flex}>
-              <TouchableOpacity accessibilityRole="button" accessibilityState={{ busy: launchingId === widget.id }} onPress={() => launch(widget)} style={styles.launchBtn} testID={`launch-shortcut-${widget.id}`}>
+              <TouchableOpacity accessibilityRole="button" accessibilityState={{ busy: launchingId === widget.id }} onPress={() => launch(widget)} style={styles.launchBtn} testID={`launch-shortcut-${widget.id}`} accessibilityLabel={"Call"} >
                 <Text style={[styles.widgetTitle, { color: colors.text }]}>{widget.title}{launchingId === widget.id ? ` · ${launchStatus ?? 'Starting…'}` : ''}</Text>
                 <Text style={[styles.small, { color: colors.textSecondary }]}>{inChat(widget.action)
                   ? [widget.action === 'call' ? 'Call' : 'Chat', agent, localModels.find((m) => m.id === widget.modelId)?.name, projects.find((p) => p.id === widget.projectId)?.name,
@@ -341,7 +341,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
             choices: [...(draft.action === 'practice' ? [{ id: '', label: 'All projects' }] : []), ...projects.map((p) => ({ id: p.id, label: p.name }))] })}
           {draft.action === 'resume-most' && <Text style={[styles.small, { color: colors.textSecondary }]}>Uses the number of your sent messages to find your most-used unlocked chat. No message content is inspected.</Text>}
           {draft.action === 'resume-last' && <Text style={[styles.small, { color: colors.textSecondary }]}>Opens your last active unlocked chat, or the most recently updated one.</Text>}
-          <TouchableOpacity accessibilityRole="button" style={[styles.save, { borderColor: colors.primary }]} onPress={add} testID="home-save-shortcut">
+          <TouchableOpacity accessibilityRole="button" style={[styles.save, { borderColor: colors.primary }]} onPress={add} testID="home-save-shortcut" accessibilityLabel={"Save changes"} >
             <Text style={[styles.centered, { color: colors.primary }]}>{editingId ? 'Save changes' : 'Add to Atlantis home'}</Text>
           </TouchableOpacity>
         </View>

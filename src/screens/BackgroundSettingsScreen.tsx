@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useAppStore } from '../stores/appStore';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { SIZES } from '../design/tokens';
@@ -28,6 +29,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(920);
   const screenBackgrounds = useAppStore((s) => s.settings.screenBackgrounds) ?? {};
   const updateSettings = useAppStore((s) => s.updateSettings);
   const [selected, setSelected] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
         <View style={styles.backButton} />
         <ConnectButton />
       </View>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <Text style={styles.sectionLabel}>SCREENS</Text>
         <View style={styles.list}>
           {shownOnly(SCREENS, (s) => s.key).map((s) => {

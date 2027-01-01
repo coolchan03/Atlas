@@ -122,7 +122,7 @@ export const AnalysisToolsScreen: React.FC<{ route?: { params?: { method?: strin
           <Text style={[styles.note, { color: colors.textSecondary }]}>{group}</Text>
           {methods.map((m) => (
             <TouchableOpacity key={m.id} onPress={() => setMethod(m)} style={[styles.item, { borderColor: colors.border }]} testID={group === 'Used recently' ? `analysis-recent-${m.id}` : `analysis-method-${m.id}`}
-              accessibilityRole="button" accessibilityState={{ selected: method?.id === m.id }}>
+              accessibilityRole="button" accessibilityLabel={m.title} accessibilityState={{ selected: method?.id === m.id }}>
               <Text style={[styles.title, { color: method?.id === m.id ? colors.primary : colors.text }]}>{m.title}</Text>
               {!!m.branch && <Text style={[styles.branch, { color: colors.textSecondary }]}>{m.branch}</Text>}
               {!wide.isWide && <Text style={[styles.note, { color: colors.textSecondary }]}>{m.summary}</Text>}

@@ -29,6 +29,14 @@
 
   - The Studio hub keeps only working local tabs: Artifacts, Spaces and Memory. Empty placeholder tabs were removed.
 
+  ## Full audit fixes
+
+  - Screens use centred wide layouts on tablets and desktops. Pressable controls and form fields have screen-reader labels, and several forms show visible labels.
+  - Presentation export works on Android, iOS, Windows and web, and never overwrites an earlier export.
+  - Windows Agent mode uses the run session in the live tool loop: it checks scope, needs a fresh screen look before actions, stops at risky steps until you agree, and keeps finished effects from replaying.
+  - Screen looks and waits no longer ask for approval each time while screen control is on. Clicks, typing and other actions still ask.
+  - Agent Activity and Approvals empty states offer a next step.
+
 - 0.613: One pass over the shared controls for screen readers, touch and motion, plus small conveniences.
 
   ## Screen readers and touch

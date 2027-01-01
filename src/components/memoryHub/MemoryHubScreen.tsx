@@ -51,23 +51,34 @@ function MemoryForm({ draft, colors, onChange, onSave, onCancel }: { draft: Draf
         ))}
       </View>
       {draft.scope !== 'user' && (
-        <TextInput testID="memory-scope-id-input" value={draft.scopeId} onChangeText={(scopeId) => onChange({ ...draft, scopeId })}
-          placeholder={`${draft.scope} id`} placeholderTextColor={colors.textMuted} accessibilityLabel={`${draft.scope} id`}
-          style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Scope ID</Text>
+          <TextInput testID="memory-scope-id-input" value={draft.scopeId} onChangeText={(scopeId) => onChange({ ...draft, scopeId })}
+            placeholder={`${draft.scope} id`} placeholderTextColor={colors.textMuted} accessibilityLabel={`${draft.scope} id`}
+            style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        </>
       )}
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Memory text</Text>
       <TextInput testID="memory-text-input" value={draft.text} onChangeText={(text) => onChange({ ...draft, text })} multiline
         placeholder="What should Atlantis remember?" placeholderTextColor={colors.textMuted} accessibilityLabel="Memory text"
         style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border }]} />
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Tags</Text>
       <TextInput testID="memory-tags-input" value={draft.tags} onChangeText={(tags) => onChange({ ...draft, tags })}
         placeholder="Tags, separated by commas" placeholderTextColor={colors.textMuted} accessibilityLabel="Memory tags"
         style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
       <View style={styles.twoCols}>
-        <TextInput testID="memory-source-input" value={draft.source} onChangeText={(source) => onChange({ ...draft, source })}
-          placeholder="Source (chat, user, import)" placeholderTextColor={colors.textMuted} accessibilityLabel="Memory source"
-          style={[styles.input, styles.flex, { color: colors.text, borderColor: colors.border }]} />
-        <TextInput testID="memory-confidence-input" value={draft.confidence} onChangeText={(confidence) => onChange({ ...draft, confidence })}
-          placeholder="Confidence 0-1" placeholderTextColor={colors.textMuted} keyboardType="decimal-pad" accessibilityLabel="Memory confidence"
-          style={[styles.input, styles.confidence, { color: colors.text, borderColor: colors.border }]} />
+        <View style={styles.flex}>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Source</Text>
+          <TextInput testID="memory-source-input" value={draft.source} onChangeText={(source) => onChange({ ...draft, source })}
+            placeholder="Source (chat, user, import)" placeholderTextColor={colors.textMuted} accessibilityLabel="Memory source"
+            style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        </View>
+        <View style={styles.confidence}>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Confidence</Text>
+          <TextInput testID="memory-confidence-input" value={draft.confidence} onChangeText={(confidence) => onChange({ ...draft, confidence })}
+            placeholder="0 to 1" placeholderTextColor={colors.textMuted} keyboardType="decimal-pad" accessibilityLabel="Memory confidence"
+            style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        </View>
       </View>
       <View style={styles.rowActions}>
         <Button title="Save memory" size="small" onPress={onSave} testID="memory-save" />
@@ -177,7 +188,16 @@ export function MemoryHubScreen({ initialEntries, storage, semanticRanker, now, 
       {draft ? <MemoryForm draft={draft} colors={colors} onChange={setDraft} onSave={() => { void saveDraft(); }} onCancel={() => setDraft(null)} /> : null}
       {!!status && <Text testID="memory-status" accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>{status}</Text>}
       {loading && <Text style={[styles.note, { color: colors.textSecondary }]}>Loading memories…</Text>}
-      {!loading && visible.length === 0 && <Text testID="memory-empty" style={[styles.note, { color: colors.textSecondary }]}>No memories here yet.</Text>}
+      {!loading && visible.length === 0 && (
+        <View style={styles.emptyBox} testID="memory-empty">
+          <Text style={[styles.note, { color: colors.textSecondary }]}>
+            {query.trim() || filter !== 'all' ? 'No memories match this search and filter.' : 'No memories here yet. Add one to keep a fact for chats.'}
+          </Text>
+          {query.trim() || filter !== 'all'
+            ? <Button title="Clear search and filters" size="small" variant="outline" onPress={() => { setQuery(''); setFilter('all'); }} testID="memory-empty-clear" />
+            : <Button title="Add a memory" size="small" onPress={openAdd} testID="memory-empty-add" />}
+        </View>
+      )}
       {visible.map((entry) => (
         <MemoryRow key={entry.id} entry={entry} colors={colors} now={now} disabled={saving} onEdit={openEdit} onDelete={(id) => { void deleteEntry(id); }} />
       ))}
@@ -186,7 +206,8 @@ export function MemoryHubScreen({ initialEntries, storage, semanticRanker, now, 
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: SPACING.lg, gap: SPACING.sm, paddingBottom: SPACING.xxl },
+  screen: { width: '100%' as const, maxWidth: 1100, alignSelf: 'center' as const, padding: SPACING.lg, gap: SPACING.sm, paddingBottom: SPACING.xxl },
+  emptyBox: { gap: SPACING.sm, alignItems: 'flex-start' as const },
   title: { ...TYPOGRAPHY.h2 },
   heading: { ...TYPOGRAPHY.h3 },
   note: { ...TYPOGRAPHY.bodySmall },
@@ -198,6 +219,7 @@ const styles = StyleSheet.create({
   twoCols: { flexDirection: 'row', gap: SPACING.xs },
   flex: { flex: 1 },
   confidence: { width: 120 },
+  fieldLabel: { ...TYPOGRAPHY.meta },
   rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   item: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.xs },
   itemText: { ...TYPOGRAPHY.body },

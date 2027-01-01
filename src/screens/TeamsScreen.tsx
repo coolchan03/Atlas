@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Alert, View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
@@ -21,6 +22,7 @@ import { Button } from '../components/Button';
 
 /** Teams: two or more agents that review each other's work in rounds. Start from a preset, or open a team to edit and run it. */
 export const TeamsScreen: React.FC = () => {
+  const wide = useWideLayout(1100);
   const navigation = useNavigation<any>();
   const route = useRoute<any>() as { params?: { agentId?: string; projectId?: string; shared?: string } };
   const projectId = route.params?.projectId;
@@ -98,7 +100,7 @@ export const TeamsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="teams-screen">
       <ScreenHeader title="Teams" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         <Text style={styles.help}>
           A team is two or more agents that talk in rounds on a project. The first member writes. The others review and name
           each passage they question. Checks run first. Open points after the round limit come back to you.

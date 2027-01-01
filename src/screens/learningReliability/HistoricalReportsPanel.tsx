@@ -82,7 +82,7 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
         <Button title="Previous" size="small" variant="outline" disabled={page===0} onPress={()=>setPage(p=>Math.max(0,p-1))}/>
         <Button title="Next" size="small" variant="outline" disabled={(page+1)*PAGE>=count} onPress={()=>setPage(p=>p+1)}/>
       </View>
-      {rows.map(r=><TouchableOpacity key={r.id} onPress={()=>setExpanded(id=>id===r.id?'':r.id)} style={[s.report,{borderColor:colors.border}]} accessibilityRole="button" accessibilityState={{expanded:expanded===r.id}}>
+      {rows.map(r=><TouchableOpacity key={r.id} onPress={()=>setExpanded(id=>id===r.id?'':r.id)} style={[s.report,{borderColor:colors.border}]} accessibilityRole="button" accessibilityLabel={r.q} accessibilityState={{expanded:expanded===r.id}}>
         <Text style={{color:colors.text}}>{r.q}</Text>
         <Text style={{color:colors.textSecondary}}>{new Date(r.at).toLocaleString()} · {r.status}{r.score!==undefined?` · ${r.score}/10`:''}</Text>
         {expanded===r.id&&<>

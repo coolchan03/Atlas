@@ -7,10 +7,24 @@ interface Slide { layout: string; title: string; subtitle: string; bullets: stri
 interface Template { background: string; foreground: string; secondary: string; accent: string; panel: string }
 const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
 
-async function exportsDir(name: string) {
+/** A path and name in the exports folder that do not overwrite an earlier file. */
+async function exportsTarget(name: string): Promise<{ path: string; name: string }> {
   const dir = '/atlas/files/exports';
   await fs().mkdir(dir);
-  return `${dir}/${name}`;
+  let finalName = name;
+  let path = `${dir}/${finalName}`;
+  if (await fs().exists(path)) {
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    let suffix = 2;
+    do {
+      finalName = `${base}-${suffix}${ext}`;
+      path = `${dir}/${finalName}`;
+      suffix += 1;
+    } while (await fs().exists(path));
+  }
+  return { path, name: finalName };
 }
 
 registerNativeModule('AtlasPresentationExporter', {
@@ -44,17 +58,17 @@ registerNativeModule('AtlasPresentationExporter', {
         }
       }
     });
-    const out = await exportsDir(name);
-    await fs().writeFile(out, new Uint8Array(doc.output('arraybuffer')));
-    await saveToUser(out, name, 'application/pdf');
-    return `file://${out}`;
+    const target = await exportsTarget(name);
+    await fs().writeFile(target.path, new Uint8Array(doc.output('arraybuffer')));
+    await saveToUser(target.path, target.name, 'application/pdf');
+    return `file://${target.path}`;
   },
   async publishFile(archivePath: string, name: string, mime: string) {
     // The caller deletes the archive right after this resolves, so the bytes are copied first.
-    const out = await exportsDir(name);
-    await fs().writeFile(out, await fs().readFile(norm(archivePath)));
-    await saveToUser(out, name, mime);
-    return `file://${out}`;
+    const target = await exportsTarget(name);
+    await fs().writeFile(target.path, await fs().readFile(norm(archivePath)));
+    await saveToUser(target.path, target.name, mime);
+    return `file://${target.path}`;
   },
   async shareUri(uri: string, mime: string) {
     const p = norm(uri);

@@ -33,8 +33,7 @@ const ChoiceChip: React.FC<{ label: string; selected: boolean; onPress: () => vo
 }) => {
   const { colors } = useTheme();
   return (
-    <TouchableOpacity onPress={onPress} accessibilityRole={role} accessibilityState={{ selected, checked: selected }}
-      testID={testID} style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.surfaceHover : colors.surface }]}>
+    <TouchableOpacity onPress={onPress} accessibilityRole={role} accessibilityLabel={label} accessibilityState={{ selected, checked: selected }} testID={testID} style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.surfaceHover : colors.surface }]}>
       <Text style={[styles.chipText, { color: selected ? colors.primary : colors.text }]}>{label}</Text>
     </TouchableOpacity>
   );

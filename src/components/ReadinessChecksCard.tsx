@@ -46,7 +46,7 @@ export const ReadinessChecksCard: React.FC = () => {
             {toolId}: {ACCEPTANCE_TOOL_PROBES[toolId].action}
           </Text>
           <TouchableOpacity style={styles.tapRow} onPress={() => { void check(toolId); }} disabled={busy !== null}
-            accessibilityRole="button" accessibilityState={{ disabled: busy !== null }} testID={`readiness-check-${toolId}`}>
+            accessibilityRole="button" accessibilityState={{ disabled: busy !== null }} testID={`readiness-check-${toolId}`} accessibilityLabel={`Run check for ${toolId}`}>
             <Text style={[styles.linkText, { color: colors.primary }]}>{busy === toolId ? 'Checking…' : 'Run check'}</Text>
           </TouchableOpacity>
         </View>

@@ -78,7 +78,7 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
             const on = kind === k.id;
             return (
               <TouchableOpacity key={k.id} testID={`tools-kind-${k.id}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setKind(k.id)}
-                style={[styles.chip, { borderColor: on ? colors.primary : colors.border, borderRadius: radius('pill', shape.radius) }, on && { backgroundColor: colors.surfaceHover }]}>
+                style={[styles.chip, { borderColor: on ? colors.primary : colors.border, borderRadius: radius('pill', shape.radius) }, on && { backgroundColor: colors.surfaceHover }]} accessibilityLabel={`${k.label} category`}>
                 <Text style={[styles.chipText, { color: on ? colors.primary : colors.text }]}>{k.label} {filterCatalog(items, { kind: k.id }).length}</Text>
               </TouchableOpacity>
             );

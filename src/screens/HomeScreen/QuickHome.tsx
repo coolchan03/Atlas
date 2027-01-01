@@ -178,7 +178,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
               <Text style={{ color: colors.primary }}>{showStudy ? 'Hide the study and reminders card' : 'Show the study and reminders card'}</Text>
             </TouchableOpacity>
             {!showStudy && lastHiddenStudy && (
-              <TouchableOpacity testID="home-study-undo" accessibilityRole="button" onPress={() => { setNudge('homeStudy', true); setLastHiddenStudy(false); }} style={staticStyles.h15}>
+              <TouchableOpacity testID="home-study-undo" accessibilityRole="button" accessibilityLabel="Undo hiding the study and reminders card" onPress={() => { setNudge('homeStudy', true); setLastHiddenStudy(false); }} style={staticStyles.h15}>
                 <Icon name="rotate-ccw" size={18} color={colors.primary} />
                 <Text style={{ color: colors.primary }}>Undo hiding the study and reminders card</Text>
               </TouchableOpacity>
@@ -236,7 +236,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
           })}
         </View>
         {!focus && (
-          <TouchableOpacity testID="home-customize" onPress={() => setEditing((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: editing }} style={staticStyles.h10}>
+          <TouchableOpacity testID="home-customize" onPress={() => setEditing((v) => !v)} accessibilityRole="button" accessibilityLabel={editing ? 'Done customizing your home screen' : 'Customize this screen'} accessibilityState={{ expanded: editing }} style={staticStyles.h10}>
             <Text style={[staticStyles.h11, { color: colors.primary }]}>{editing ? 'Done' : 'Customize this screen'}</Text>
           </TouchableOpacity>
         )}

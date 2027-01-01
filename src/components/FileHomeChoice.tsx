@@ -45,7 +45,7 @@ export const FileHomeChoice: React.FC<{ granted: boolean }> = ({ granted }) => {
         const on = c.id === place;
         return (
           <TouchableOpacity key={c.id} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => { choose(c.id); }} testID={`file-home-${c.id}`}
-            style={[styles.choice, { borderColor: on ? colors.primary : colors.border }]}>
+            style={[styles.choice, { borderColor: on ? colors.primary : colors.border }]} accessibilityLabel={c.label}>
             <Text style={[styles.title, { color: on ? colors.primary : colors.text }]}>{c.label}</Text>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{c.about}</Text>
           </TouchableOpacity>

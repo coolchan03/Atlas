@@ -33,7 +33,7 @@ export function Select({ label, options, value, values, multiple, onChange, onTo
         <Icon name="chevron-down" size={16} color={colors.textMuted} />
       </TouchableOpacity>
       <Modal visible={open} transparent animationType={still ? 'none' : 'fade'} onRequestClose={() => setOpen(false)}>
-        <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setOpen(false)} accessible={false}>
+        <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setOpen(false)} accessible={false} accessibilityLabel="Close choices">
           <View style={[styles.sheet, { backgroundColor: colors.surface }]} onStartShouldSetResponder={() => true} accessibilityViewIsModal>
             <Text style={[styles.sheetTitle, { color: colors.text }]} accessibilityRole="header">{label}</Text>
             <ScrollView style={styles.list}>

@@ -35,7 +35,7 @@ export const ProjectZip: React.FC<{ projectId: string }> = ({ projectId }) => {
     return `${r.project}: ${r.documents} document${r.documents === 1 ? '' : 's'} added, ${r.records} learned record${r.records === 1 ? '' : 's'} added (${r.skippedRecords} already here), ${r.notes} note${r.notes === 1 ? '' : 's'}, ${r.questions} study question${r.questions === 1 ? '' : 's'}.`;
   });
   const button = ({ label, kind, onPress, testID }: { label: string; kind: 'export' | 'import'; onPress: () => void; testID: string }) => (
-    <TouchableOpacity onPress={onPress} disabled={!!busy} accessibilityRole="button" accessibilityState={{ disabled: !!busy, busy: busy === kind }} testID={testID} style={[s.button, { borderColor: colors.primary }]}>
+    <TouchableOpacity onPress={onPress} disabled={!!busy} accessibilityRole="button" accessibilityLabel={busy === kind ? 'Working' : label} accessibilityState={{ disabled: !!busy, busy: busy === kind }} testID={testID} style={[s.button, { borderColor: colors.primary }]}>
       <Text style={{ color: busy ? colors.textMuted : colors.primary }}>{busy === kind ? 'Working…' : label}</Text>
     </TouchableOpacity>
   );

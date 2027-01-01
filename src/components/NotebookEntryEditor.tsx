@@ -22,7 +22,7 @@ function Field({label,value,onChange,limit,id,multiline}:FieldProps) {
 const STATUS:FindingStatus[]=['supported by user review','uncertain','disputed'];
 function Choice({label,selected,onPress,id}:{label:string;selected:boolean;onPress:()=>void;id:string}) {
  const {colors}=useTheme();
- return <TouchableOpacity accessibilityRole="radio" accessibilityState={{selected}} onPress={onPress} style={[s.choice,{borderColor:selected?colors.primary:colors.border}]} testID={id}><Text style={{color:colors.text}}>{label}</Text></TouchableOpacity>;
+ return <TouchableOpacity accessibilityRole="radio" accessibilityState={{selected}} onPress={onPress} style={[s.choice,{borderColor:selected?colors.primary:colors.border}]} testID={id} accessibilityLabel={label}><Text style={{color:colors.text}}>{label}</Text></TouchableOpacity>;
 }
 function NoteForm({text,onAdd,projectId}:{text:string;onAdd:(text:string)=>void;projectId:string}) {
  const [section,setSection]=useState<NotebookSection>('question');

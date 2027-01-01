@@ -348,7 +348,7 @@ export const ImageModelTestScreen: React.FC = () => {
                 <Switch accessibilityLabel="Include ESRGAN upscaler" disabled={running} value={includeUpscaler} onValueChange={setIncludeUpscaler} />
               </View>
               <Text style={[{ color: colors.textMuted }, uiStyles.smallText]}>Both off by default. RealESRGAN_x4plus.pth is a 4x upscaler, not a style LoRA.</Text>
-              <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu} accessibilityRole="button" accessibilityState={{ disabled: running || probingGpu }}
+              <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu} accessibilityRole="button" accessibilityLabel={probingGpu ? 'Checking GPU hardware' : 'Check GPU without loading Anima'} accessibilityState={{ disabled: running || probingGpu }}
                 style={[bordered(colors.primary), uiStyles.centeredTop]}>
                 <Text style={[{ color: colors.primary }, uiStyles.buttonLabel]}>
                   {probingGpu ? 'Checking GPU hardware…' : 'Check GPU without loading Anima'}
@@ -381,7 +381,7 @@ export const ImageModelTestScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
             {canForce && !running && (
-              <TouchableOpacity testID="model-test-load-anyway" onPress={() => doTest(true)} accessibilityRole="button" style={[uiStyles.loadAnywayButton, { borderColor: colors.error }, uiStyles.loadAnywayInner]}>
+              <TouchableOpacity testID="model-test-load-anyway" onPress={() => doTest(true)} accessibilityRole="button" style={[uiStyles.loadAnywayButton, { borderColor: colors.error }, uiStyles.loadAnywayInner]} accessibilityLabel={"Load anyway"} >
                 <Text style={{ color: colors.error }}>Load anyway</Text>
                 <Text style={[{ color: colors.textMuted }, uiStyles.loadAnywayNote]}>May close other apps or crash if memory runs out</Text>
               </TouchableOpacity>

@@ -27,7 +27,7 @@ const TargetChooser: React.FC<{ target: ImportTarget; onChange: (target: ImportT
     {TARGETS.map((t) => {
       const selected = target === t.id;
       return (
-        <TouchableOpacity key={t.id} onPress={() => onChange(t.id)} accessibilityRole="radio" accessibilityState={{ selected }} testID={`import-target-${t.id}`}
+        <TouchableOpacity key={t.id} onPress={() => onChange(t.id)} accessibilityRole="radio" accessibilityLabel={t.label} accessibilityState={{ selected }} testID={`import-target-${t.id}`}
           style={[s.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : colors.surface }]}>
           <Text style={{ color: selected ? colors.background : colors.text }}>{t.label}</Text>
         </TouchableOpacity>
@@ -97,8 +97,8 @@ export const QuestionImport: React.FC<{ subjectId?: string; onAdded: () => void;
       <TextInput testID="import-source" value={source} onChangeText={setSource} multiline accessibilityLabel="Questions or test text" placeholder={'1. What is the boiling point of water at sea level?\nAnswer: 100 C\n\n2. Which is a noble gas? a) Oxygen b) Neon c) Iron\nAnswer: b'} placeholderTextColor={colors.textMuted}
         style={[s.input, s.multiline, { color: colors.text, borderColor: colors.border }]} />
       <View style={s.row}>
-        <TouchableOpacity onPress={chooseFile} disabled={busy} style={[s.button, { borderColor: colors.border }]} accessibilityRole="button" accessibilityState={{ disabled: busy }}><Text style={{ color: busy ? colors.textMuted : colors.text }}>Choose a file</Text></TouchableOpacity>
-        <TouchableOpacity onPress={read} disabled={busy || source.trim().length < 15} style={[s.button, { borderColor: busy || source.trim().length < 15 ? colors.border : colors.primary }]} accessibilityRole="button" accessibilityState={{ disabled: busy || source.trim().length < 15, busy }} testID="import-read">
+        <TouchableOpacity onPress={chooseFile} disabled={busy} style={[s.button, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel="Choose a file" accessibilityState={{ disabled: busy }}><Text style={{ color: busy ? colors.textMuted : colors.text }}>Choose a file</Text></TouchableOpacity>
+        <TouchableOpacity onPress={read} disabled={busy || source.trim().length < 15} style={[s.button, { borderColor: busy || source.trim().length < 15 ? colors.border : colors.primary }]} accessibilityRole="button" accessibilityLabel="Read questions from the text or file" accessibilityState={{ disabled: busy || source.trim().length < 15, busy }} testID="import-read">
           {busy ? <ActivityIndicator color={colors.primary} accessibilityLabel="Reading questions" /> : <Text style={{ color: source.trim().length < 15 ? colors.textMuted : colors.primary }}>Read the questions</Text>}
         </TouchableOpacity>
       </View>
@@ -111,7 +111,7 @@ export const QuestionImport: React.FC<{ subjectId?: string; onAdded: () => void;
           ))}
           {!onConfirm && <TargetChooser target={target} onChange={setTarget} colors={colors} />}
           {!onConfirm && <Text style={[s.small, { color: colors.textSecondary }]}>{TARGETS.find((t) => t.id === target)!.note} {split ? `${split.study.length} to study, ${split.exam.length} to the exam.` : ''}</Text>}
-          <TouchableOpacity onPress={add} disabled={!found.length || busy} accessibilityState={{ disabled: !found.length || busy }} style={[s.button, { borderColor: !found.length || busy ? colors.border : colors.primary }]} accessibilityRole="button" testID="import-add"><Text style={{ color: !found.length || busy ? colors.textMuted : colors.primary }}>{onConfirm ? 'Add to practice' : 'Add to this subject'}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={add} disabled={!found.length || busy} accessibilityState={{ disabled: !found.length || busy }} style={[s.button, { borderColor: !found.length || busy ? colors.border : colors.primary }]} accessibilityRole="button" accessibilityLabel={onConfirm ? 'Add questions to practice' : 'Add questions to this subject'} testID="import-add"><Text style={{ color: !found.length || busy ? colors.textMuted : colors.primary }}>{onConfirm ? 'Add to practice' : 'Add to this subject'}</Text></TouchableOpacity>
         </View>
       )}
     </View>

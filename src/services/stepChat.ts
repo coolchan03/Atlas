@@ -14,6 +14,7 @@ import type { StepResult } from './stepRunner';
 import { isSessionOnlyChat } from './tools/chatPrivacy';
 import { enterSessionOnlyDiagnostics } from '../utils/diagnosticPrivacy';
 import { beforeToolCall, afterToolCall } from '../extensions/toolHooks';
+import { beginWindowsLiveRun, endWindowsLiveRun, markWindowsLiveRunUnavailable, runWindowsLiveTool } from '../windowsAgent/liveRun';
 
 /** The tools this chat may use: the chat's own list when it has one, else the app's, and only tools that exist. */
 export function enabledToolsFor(conversation: { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | undefined): string[] {
@@ -43,8 +44,15 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
   const abort = new AbortController();
   let saved = false;
   let stoppedByPerson = false;
+  let runFailed = false;
   const saveUser = () => { if (!saved) { saved = true; chat.addMessage(conversationId, { role: 'user', content: text }); } };
   try {
+    try {
+      await beginWindowsLiveRun({ chatId: conversationId, request: text, projectId });
+    } catch (e) {
+      const detail = (e as Error)?.message || String(e);
+      markWindowsLiveRunUnavailable(conversationId, `The Windows agent run session could not start (${detail}), so PC tools are blocked for this turn.`);
+    }
     const outcome = await trackTask({ type: 'other', title: 'Working through steps', sessionOnly, link: sessionOnly ? undefined : { label: 'Open the chat', route: 'Chat', params: { conversationId } } }, async (ctl) => {
       const poll = setInterval(() => { if (ctl.cancelled()) abort.abort(); }, 500);
       try {
@@ -60,7 +68,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
             await beforeToolCall(name, args as Record<string, unknown>, conversationId);
             let ok = false;
             try {
-              const result = await runGatedTool(call, conversationId, () => executeToolCall(call));
+              const result = await runGatedTool(call, conversationId, (gate) => runWindowsLiveTool(call, conversationId, { perform: () => executeToolCall(call), approvedByPerson: gate.approvedByPerson }));
               if (result.error) throw new Error(result.error);
               ok = true;
               return result.content;
@@ -80,10 +88,14 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
     if (saved || stoppedByPerson) { saveUser(); chat.addMessage(conversationId, { role: 'assistant', content: 'Stopped. Nothing from the unfinished steps was used.' }); return true; }
     return false; // no usable plan: send the message the ordinary way
   } catch (e: any) {
+    runFailed = true;
     if (!saved) throw e; // nothing ran yet: the caller sends the message normally
     chat.addMessage(conversationId, { role: 'assistant', content: `The steps could not be finished: ${String(e?.message || e)}` });
     return true;
   } finally {
+    try {
+      await endWindowsLiveRun(conversationId, { interrupted: stoppedByPerson, incomplete: runFailed });
+    } catch { /* a close failure must not change the saved answer; the next turn starts fresh */ }
     releaseDiagnostics?.();
   }
 }

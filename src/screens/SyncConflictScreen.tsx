@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles, type ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -280,6 +281,7 @@ const SyncConflictContent: React.FC<ContentProps> = ({ data, actions, preview, o
 };
 
 export const SyncConflictScreen: React.FC = () => {
+  const wide = useWideLayout(1100);
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const report = useSyncConflictCount((state) => state.report);
@@ -290,7 +292,7 @@ export const SyncConflictScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']} testID="sync-conflict-screen">
       <ScreenHeader title="Sync conflicts" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         <SyncConflictContent data={data} actions={actions} preview={preview} onPreview={onPreview} />
       </ScrollView>
     </SafeAreaView>

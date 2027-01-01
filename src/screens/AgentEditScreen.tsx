@@ -277,7 +277,7 @@ export const AgentEditScreen: React.FC = () => {
           <Text style={styles.label}>Type</Text>
           <View style={styles.kindRow}>
             {([['agent', 'Agent', 'Own instructions, thinking skills and outside tools'], ['pal', 'Pal', 'A character to talk or role-play with only']] as const).map(([k, name, hint]) => (
-              <TouchableOpacity key={k} testID={`agent-kind-${k}`} accessibilityRole="button" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={[styles.kindCard, kind === k && styles.kindCardOn]}>
+              <TouchableOpacity key={k} testID={`agent-kind-${k}`} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={[styles.kindCard, kind === k && styles.kindCardOn]}>
                 <Text style={styles.kindName}>{name}</Text>
                 <Text style={styles.kindHint}>{hint}</Text>
               </TouchableOpacity>

@@ -16,6 +16,7 @@ import { EmptyState } from '../components/EmptyState';
 import type { ConversationKind } from '../types';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
@@ -177,6 +178,7 @@ export const ProjectChatsScreen: React.FC = () => {
   const { projectId } = route.params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(1100);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
 
   const { getProject } = useProjectStore();
@@ -318,7 +320,7 @@ export const ProjectChatsScreen: React.FC = () => {
           data={projectChats}
           renderItem={renderChat}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, wide.column]}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={Platform.OS !== 'android'}
         />

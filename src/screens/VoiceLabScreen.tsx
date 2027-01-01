@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Clipboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -17,6 +18,7 @@ import { useScreenGuard } from '../platform/actionReadiness';
 
 /** Hidden screen (tap the version in About seven times): a deeper test of the cloning voice. */
 export const VoiceLabScreen: React.FC = () => {
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const target = currentTarget();
   const [text, setText] = useState(DEFAULT_LAB_TEXT);
@@ -59,7 +61,7 @@ export const VoiceLabScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Voice lab" />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={small}>
           Makes the same sentence with the cloned voice at several quality steps, saves each as a WAV file, and measures it. Play each file two ways: if it sounds
           clean with Android's player but glitches through the voice output, the problem is playback; if it glitches both ways, it is the voice.
@@ -80,7 +82,7 @@ export const VoiceLabScreen: React.FC = () => {
         <Text style={[styles.label, { color: colors.text }]}>Quality steps to compare</Text>
         <View style={styles.row}>
           {LAB_STEPS.concat([8]).map((n) => (
-            <TouchableOpacity key={n} onPress={() => toggle(n)} accessibilityRole="checkbox" accessibilityState={{ checked: steps.includes(n) }} testID={`voice-lab-step-${n}`}
+            <TouchableOpacity key={n} onPress={() => toggle(n)} accessibilityRole="checkbox" accessibilityLabel={`${n} quality steps`} accessibilityState={{ checked: steps.includes(n) }} testID={`voice-lab-step-${n}`}
               style={[styles.chip, { borderColor: steps.includes(n) ? colors.primary : colors.border, backgroundColor: steps.includes(n) ? colors.primary : colors.surface }]}>
               <Text style={{ color: steps.includes(n) ? colors.background : colors.text }}>{n}</Text>
             </TouchableOpacity>
@@ -110,10 +112,10 @@ export const VoiceLabScreen: React.FC = () => {
                       {r.millis} ms to make {r.stats.seconds.toFixed(2)} s · {r.audioRate} Hz (engine {r.engineRate}) · {r.stats.bursts} bursts · gap {r.stats.longestGapMs} ms · lead {r.stats.leadSilenceMs} ms · trail {r.stats.trailSilenceMs} ms · clipped {r.stats.clippedPercent.toFixed(1)}%
                     </Text>
                     <View style={styles.row}>
-                      <TouchableOpacity onPress={() => play(playThroughVoice, r.path)} style={[styles.action, { borderColor: colors.primary }]} testID={`voice-lab-play-voice-${r.steps}`} accessibilityRole="button">
+                      <TouchableOpacity onPress={() => play(playThroughVoice, r.path)} style={[styles.action, { borderColor: colors.primary }]} testID={`voice-lab-play-voice-${r.steps}`} accessibilityRole="button" accessibilityLabel="Play through the voice">
                         <Text style={{ color: colors.primary }}>Play through the voice</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => play(playWithAndroid, r.path)} style={[styles.action, { borderColor: colors.primary }]} testID={`voice-lab-play-android-${r.steps}`} accessibilityRole="button">
+                      <TouchableOpacity onPress={() => play(playWithAndroid, r.path)} style={[styles.action, { borderColor: colors.primary }]} testID={`voice-lab-play-android-${r.steps}`} accessibilityRole="button" accessibilityLabel="Play with Android">
                         <Text style={{ color: colors.primary }}>Play with Android</Text>
                       </TouchableOpacity>
                     </View>
@@ -131,12 +133,12 @@ export const VoiceLabScreen: React.FC = () => {
                   <Text style={small}>{advice ? advice.why : 'No setting came out clean enough to recommend one.'}{own ? ` This voice is set to ${own} steps.` : ' This voice follows the app setting (automatic by default).'}</Text>
                   <View style={styles.row}>
                     {!!advice && !!current && (
-                      <TouchableOpacity onPress={() => setProfileSteps(current.id, advice.steps)} style={[styles.action, { borderColor: colors.primary }]} testID="voice-lab-use-steps" accessibilityRole="button">
+                      <TouchableOpacity onPress={() => setProfileSteps(current.id, advice.steps)} style={[styles.action, { borderColor: colors.primary }]} testID="voice-lab-use-steps" accessibilityRole="button" accessibilityLabel={`Use ${advice.steps} steps for ${result.voice}`}>
                         <Text style={{ color: colors.primary }}>Use {advice.steps} steps for {result.voice}</Text>
                       </TouchableOpacity>
                     )}
                     {!!own && !!current && (
-                      <TouchableOpacity onPress={() => setProfileSteps(current.id, undefined)} style={[styles.action, { borderColor: colors.border }]} testID="voice-lab-clear-steps" accessibilityRole="button">
+                      <TouchableOpacity onPress={() => setProfileSteps(current.id, undefined)} style={[styles.action, { borderColor: colors.border }]} testID="voice-lab-clear-steps" accessibilityRole="button" accessibilityLabel="Follow the app setting">
                         <Text style={{ color: colors.text }}>Follow the app setting</Text>
                       </TouchableOpacity>
                     )}
@@ -146,10 +148,10 @@ export const VoiceLabScreen: React.FC = () => {
             })()}
             <Text style={small}>Files are in {result.report.folder}</Text>
             <View style={styles.row}>
-              <TouchableOpacity onPress={() => { Clipboard.setString(formatReport(result.report, result.text, result.voice)); setCopied(true); }} style={[styles.action, { borderColor: colors.border }]} testID="voice-lab-copy" accessibilityRole="button">
+              <TouchableOpacity onPress={() => { Clipboard.setString(formatReport(result.report, result.text, result.voice)); setCopied(true); }} style={[styles.action, { borderColor: colors.border }]} testID="voice-lab-copy" accessibilityRole="button" accessibilityLabel="Copy report">
                 <Text style={{ color: colors.text }}>{copied ? 'Copied' : 'Copy report'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => { stopLab().catch(() => undefined); }} style={[styles.action, { borderColor: colors.border }]} testID="voice-lab-stop" accessibilityRole="button">
+              <TouchableOpacity onPress={() => { stopLab().catch(() => undefined); }} style={[styles.action, { borderColor: colors.border }]} testID="voice-lab-stop" accessibilityRole="button" accessibilityLabel="Stop playing">
                 <Text style={{ color: colors.text }}>Stop playing</Text>
               </TouchableOpacity>
             </View>

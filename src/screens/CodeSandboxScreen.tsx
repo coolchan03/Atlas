@@ -7,6 +7,7 @@ import { useTheme, useThemedStyles, type ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { ErrorState } from '../components/ErrorState';
 import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import { useScreenGuard } from '../platform/actionReadiness';
@@ -46,6 +47,7 @@ const InlineError: React.FC<{ testID: string; message: string; color: string }> 
 /** Runs code in the sandbox on this device: JavaScript always, downloaded engines only when already installed. */
 export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
+  const wide = useWideLayout(1000);
   const styles = useThemedStyles(createStyles);
   const [code, setCode] = useState(STARTER_CODE);
   const [stdin, setStdin] = useState('');
@@ -211,7 +213,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   return (
     <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Code sandbox" />}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} testID="code-sandbox-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, wide.column]} testID="code-sandbox-screen">
         <InlineError testID="code-sandbox-runtime-error" message={runtimeError} color={colors.error} />
         <RuntimeNotes runtime={runtime} onOpenSettings={() => go('SandboxBackend')} />
         <LanguagePicker runtime={runtime} online={online} value={language} onChange={chooseLanguage} />

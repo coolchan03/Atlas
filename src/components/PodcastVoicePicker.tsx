@@ -126,7 +126,7 @@ export function PodcastVoicePicker({ hosts = 3 }: { hosts?: number }) {
         </View>
       ))}
       {(chosen.length > 0 || extras.length > 0) && (
-        <TouchableOpacity onPress={() => { useAtlasVoiceStore.getState().setPodcastVoices([]); useAtlasVoiceStore.getState().setPodcastExtraVoices([]); }}>
+        <TouchableOpacity onPress={() => { useAtlasVoiceStore.getState().setPodcastVoices([]); useAtlasVoiceStore.getState().setPodcastExtraVoices([]); }} accessibilityLabel="Use the three automatic voices">
           <Text style={styles.reset}>Use the three automatic voices</Text>
         </TouchableOpacity>
       )}

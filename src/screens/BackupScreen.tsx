@@ -103,7 +103,7 @@ export const BackupScreen: React.FC = () => {
                 }
               } },
             ]);
-          }}>
+          }} accessibilityLabel={"Back up"} >
             <View style={styles.navItemIcon}><Icon name="save" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Back up</Text>
@@ -112,7 +112,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => { setBackupPassword(''); setBackupPasswordAction('export'); }}>
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => { setBackupPassword(''); setBackupPasswordAction('export'); }} accessibilityLabel={"Encrypted backup (chats + project files)"} >
             <View style={styles.navItemIcon}><Icon name="lock" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Encrypted backup (chats + project files)</Text>
@@ -121,7 +121,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => { setBackupPassword(''); setBackupPasswordAction('import'); }}>
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => { setBackupPassword(''); setBackupPasswordAction('import'); }} accessibilityLabel={"Restore encrypted backup"} >
             <View style={styles.navItemIcon}><Icon name="unlock" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Restore encrypted backup</Text>
@@ -133,7 +133,7 @@ export const BackupScreen: React.FC = () => {
           <TouchableOpacity style={styles.navItem} accessibilityRole="button" testID="backup-project-export" onPress={() => {
             if (!exportableProjects().length) { Alert.alert('No project to back up', 'Create a project first. PIN-protected projects are only in the full encrypted backup.'); return; }
             setPickingProject(true);
-          }}>
+          }} accessibilityLabel={"Back up one project"} >
             <View style={styles.navItemIcon}><Icon name="folder" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Back up one project</Text>
@@ -142,7 +142,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} accessibilityRole="button" testID="backup-project-import" onPress={() => { setBackupPassword(''); setBackupPasswordAction('importProject'); }}>
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" testID="backup-project-import" onPress={() => { setBackupPassword(''); setBackupPasswordAction('importProject'); }} accessibilityLabel={"Restore one project"} >
             <View style={styles.navItemIcon}><Icon name="folder-plus" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Restore one project</Text>
@@ -160,7 +160,7 @@ export const BackupScreen: React.FC = () => {
                 catch (e: any) { if (!/cancel/i.test(whatToTry(e))) Alert.alert('Could not check it', whatToTry(e)); }
               } },
             ]);
-          }}>
+          }} accessibilityLabel={"Check a backup file"} >
             <View style={styles.navItemIcon}><Icon name="check-circle" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Check a backup file</Text>
@@ -181,7 +181,7 @@ export const BackupScreen: React.FC = () => {
                 }
               } },
             ]);
-          }}>
+          }} accessibilityLabel={"Restore"} >
             <View style={styles.navItemIcon}><Icon name="upload" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Restore</Text>

@@ -32,4 +32,5 @@ it('keeps a drafted message until the person shares it, and sends nothing itself
   expect(share).toHaveBeenCalledWith(expect.objectContaining({ message: 'Thursday works for me.' }));
   expect(view.queryByText('Thursday works for me.')).toBeNull();
   expect(view.getByTestId('approvals-empty')).toBeTruthy();
+  expect(view.getAllByText('Open Chats').length).toBeGreaterThan(0);
 });

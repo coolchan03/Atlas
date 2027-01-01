@@ -135,7 +135,26 @@ export function describeLook(look: Look): string {
 export type ScreenSessionContext = { sessionId?: string; taskId?: string };
 
 const observations = new Map<string, string>();
+const latestWindows = new Map<string, import('../windowsAgent/agentMode').ObservedWindow>();
 const DEFAULT_SESSION = 'default';
+
+/** The window seen by the latest look for one task, so the live run session can recheck focus and layout. */
+export function lastObservedWindow(context?: ScreenSessionContext): import('../windowsAgent/agentMode').ObservedWindow | undefined {
+  return latestWindows.get(sessionOf(context).key);
+}
+
+function rememberWindow(key: string, look: Look): void {
+  if (!look || typeof look !== 'object') return;
+  const bounds = look.windowBounds;
+  latestWindows.set(key, {
+    application: String((look as { process?: string }).process || look.window || 'Windows'),
+    title: String(look.window || ''),
+    targetId: look.hwnd !== undefined && look.hwnd !== null ? `hwnd:${look.hwnd}` : `title:${look.window || ''}`,
+    focused: look.protected !== true,
+    ...(bounds ? { bounds: { x: bounds.x, y: bounds.y, width: bounds.w, height: bounds.h } } : {}),
+    protectedSurface: look.protected === true,
+  });
+}
 
 /** Stable key and explicit lease id for one tool caller. No context keeps the old single-session payloads. */
 function sessionOf(context?: ScreenSessionContext): { key: string; leaseId?: string } {
@@ -146,10 +165,12 @@ function sessionOf(context?: ScreenSessionContext): { key: string; leaseId?: str
 
 /** Tests use this between cases so a previous look does not leak into the next one. */
 export function resetScreenObservation(sessionId?: string): void {
-  if (sessionId === undefined) observations.clear();
+  if (sessionId === undefined) { observations.clear(); latestWindows.clear(); }
   else {
     observations.delete(sessionId);
     observations.delete(sessionOf({ sessionId }).key);
+    latestWindows.delete(sessionId);
+    latestWindows.delete(sessionOf({ sessionId }).key);
   }
 }
 
@@ -246,6 +267,7 @@ export async function runScreenToolOutput(name: string, args: Record<string, unk
     const id = typeof look?.observationId === 'string' && look.observationId ? look.observationId : undefined;
     if (id) observations.set(key, id);
     else observations.delete(key);
+    rememberWindow(key, look);
     return look;
   };
   const invalidates = !keepsObservation(name);

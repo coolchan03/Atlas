@@ -21,6 +21,6 @@ export const DraftTextInput: React.FC<DraftTextInputProps> = ({ value, onChange,
       value={draft ?? value}
       onChangeText={(typed) => { setDraft(typed); if (!accepts || accepts(typed)) onChange(typed); }}
       onBlur={(e) => { setDraft(null); onBlur?.(e); }}
-    />
+     accessibilityLabel={rest.accessibilityLabel ?? rest.placeholder ?? "Text field"} />
   );
 };

@@ -361,10 +361,10 @@ export const ToolsScreen: React.FC = () => {
         {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools.filter((tool) => enabledTools.includes(tool.id))} allowed={allowedHere} />}
         <IndividualToolDisclosure safeMode={safeMode} open={showIndividualTools} tools={shownTools} enabled={enabledTools} keyState={keyState} styles={styles} colors={colors}
           onToggleOpen={() => setShowIndividualTools((open) => !open)} onToggleTool={handleToggleTool} />
-        <TouchableOpacity onPress={() => navigation.navigate('McpServers')} style={[styles.hint, styles.linkHint]} testID="tools-mcp" accessibilityRole="button">
+        <TouchableOpacity onPress={() => navigation.navigate('McpServers')} style={[styles.hint, styles.linkHint]} testID="tools-mcp" accessibilityRole="button" accessibilityLabel="MCP tool servers: connect tools from other apps">
           <Text style={styles.scopeReset}>MCP tool servers: connect tools from other apps (each call asks first)</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={[styles.hint, styles.linkHint]} testID="tools-audit" accessibilityRole="button">
+        <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={[styles.hint, styles.linkHint]} testID="tools-audit" accessibilityRole="button" accessibilityLabel={"Tool audit: every tool call on this phone"} >
           <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
         </TouchableOpacity>
         <Text style={styles.hint}>

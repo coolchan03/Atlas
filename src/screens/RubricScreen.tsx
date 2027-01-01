@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
@@ -17,6 +18,7 @@ const st = StyleSheet.create({
 });
 
 export const RubricScreen: React.FC = () => {
+  const wide = useWideLayout();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const [rubric, setRubric] = useState('');
@@ -37,7 +39,7 @@ export const RubricScreen: React.FC = () => {
         <Text style={[st.title, { color: colors.text }]} accessibilityRole="header">Rubric check</Text>
         <ConnectButton />
       </View>
-      <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[st.content, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary }}>Paste the assignment rubric, one criterion per line, then your draft. The check looks for each criterion's key words in your draft. It finds criteria you may have skipped; it cannot judge how well you wrote them.</Text>
         <Text style={[st.semi, st.top14, { color: colors.text }]}>Rubric</Text>
         <TextInput testID="rubric-text" value={rubric} onChangeText={setRubric} multiline accessibilityLabel="Assignment rubric" style={box} placeholder="1. Explains the research design..." placeholderTextColor={colors.textMuted} />

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -22,6 +23,7 @@ const ICON = { pass: 'check-circle', fail: 'x-circle', skip: 'minus-circle' } as
 
 /** Tries each thing the app needs for studying on this phone and says what works, what does not and why. */
 export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const [results, setResults] = useState<CheckResult[]>([]);
   const [running, setRunning] = useState(false);
@@ -53,7 +55,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Self-check" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, wide.column]}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>Tries the pieces studying depends on, on this phone: the model, the search of your documents, reading scans, looking things up online, the voice, the lock-screen controls and free space. Nothing is changed or sent anywhere except one test search.</Text>
         <View style={[styles.provenance, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="selfcheck-build-provenance">
           <Text style={[styles.provenanceTitle, { color: colors.text }]}>Build provenance</Text>

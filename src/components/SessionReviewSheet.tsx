@@ -55,11 +55,11 @@ export const SessionReviewSheet: React.FC<Props> = ({ visible, proposal, canSave
           </ScrollView>
           <View style={styles.buttons}>
             <TouchableOpacity accessibilityRole="button" testID="review-keep" disabled={!chosen} style={[styles.button, !chosen && styles.disabled]}
-              onPress={() => onKeep({ lessons: [...lessons], answers: [...answers] })}>
+              onPress={() => onKeep({ lessons: [...lessons], answers: [...answers] })} accessibilityLabel={chosen ? `Keep ${chosen} selected` : "Keep selected"}>
               <Text style={styles.buttonText}>{chosen ? `Keep ${chosen} selected` : 'Keep selected'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" testID="review-discard" style={styles.button} onPress={onDiscard}><Text style={styles.buttonText}>Throw it all away</Text></TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" testID="review-close" style={styles.button} onPress={onClose}><Text style={styles.buttonText}>Not now</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" testID="review-discard" style={styles.button} onPress={onDiscard} accessibilityLabel="Throw all changes away"><Text style={styles.buttonText}>Throw it all away</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" testID="review-close" style={styles.button} onPress={onClose} accessibilityLabel="Not now"><Text style={styles.buttonText}>Not now</Text></TouchableOpacity>
           </View>
         </View>
       </View>

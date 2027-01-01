@@ -2,6 +2,7 @@ import { showError } from '../utils/showError';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
@@ -33,6 +34,7 @@ import { ICON_BUTTON } from '../constants/touch';
 const todayKey = () => localDay();
 
 export const PracticeScreen: React.FC = () => {
+  const wide = useWideLayout(1100);
   const navigation = useNavigation<any>();
   const { projectId, examCode, topic: startTopic } = (useRoute<any>().params ?? {}) as { projectId?: string; examCode?: string; topic?: string };
   const { colors } = useTheme();
@@ -135,7 +137,7 @@ export const PracticeScreen: React.FC = () => {
         <Text style={[st.title, { color: colors.text }]}>{(() => { const name = examCode ?? project?.name; return name ? `Practice: ${name}` : 'Practice'; })()}</Text>
         <ConnectButton />
       </View>
-      <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[st.content, wide.column]} keyboardShouldPersistTaps="handled">
         {exam && <ExamRunner exam={exam} questions={exam.ids.map((id) => exercises[id]).filter(Boolean)} answers={answers} onAnswer={(id, v) => setAnswers((a) => ({ ...a, [id]: v }))} onFinish={finishExam} onSpent={(id, s) => { timesRef.current[id] = (timesRef.current[id] ?? 0) + s; }} colors={colors} />}
         {result && (
           <View>
@@ -152,15 +154,15 @@ export const PracticeScreen: React.FC = () => {
         )}
         {home && (
           <View>
-            <TouchableOpacity onPress={() => setAdding((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: adding }} testID="practice-add"><Text style={{ color: colors.primary }}>{adding ? 'Hide' : 'Add your own questions or files'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setAdding((v) => !v)} accessibilityRole="button" accessibilityLabel="Add your own questions or files" accessibilityState={{ expanded: adding }} testID="practice-add"><Text style={{ color: colors.primary }}>{adding ? 'Hide' : 'Add your own questions or files'}</Text></TouchableOpacity>
             <StrictnessToggle />
-            <TouchableOpacity onPress={() => setImporting((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: importing }} testID="practice-import-set"><Text style={{ color: colors.primary }}>{importing ? 'Hide the importer' : 'Import a Quizlet set, quiz or exam'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setImporting((v) => !v)} accessibilityRole="button" accessibilityLabel="Import a quiz or exam" accessibilityState={{ expanded: importing }} testID="practice-import-set"><Text style={{ color: colors.primary }}>{importing ? 'Hide the importer' : 'Import a Quizlet set, quiz or exam'}</Text></TouchableOpacity>
             {importing && <ImportSetPanel scope={{ projectId, examCode }} topics={checklistTopics} />}
             <StudyCardsBar questions={all} onStudy={(list, reverse) => { setAnswerFirst(reverse); setCards(list); }} />
             {adding && (
               <View>
                 <QuestionImport topics={checklistTopics} onAdded={() => undefined} onConfirm={(items) => { const r = addToPractice(items, { projectId, examCode }, checklistTopics); return `${r.added} questions added${r.repeats ? ', '.concat(String(r.repeats), ' skipped because they were already there') : ''}.`; }} />
-                {!!projectId && (                <TouchableOpacity onPress={() => { pickAndAddFiles(projectId, setNote).then((r) => { if (r) setNote(summarize(r)); }).catch((e: any) => showError('Could not add those', e)); }} accessibilityRole="button" testID="practice-add-files">
+                {!!projectId && (                <TouchableOpacity onPress={() => { pickAndAddFiles(projectId, setNote).then((r) => { if (r) setNote(summarize(r)); }).catch((e: any) => showError('Could not add those', e)); }} accessibilityRole="button" accessibilityLabel="Add files to this project" testID="practice-add-files">
                   <Text style={{ color: colors.primary }}>Add files to this project (textbooks, notes)</Text>
                 </TouchableOpacity>)}
               </View>

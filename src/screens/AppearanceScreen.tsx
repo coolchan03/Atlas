@@ -45,7 +45,7 @@ function Chips<T extends string | boolean | undefined>({ options, value, onPick,
         const on = o.id === value;
         return (
           <TouchableOpacity key={String(o.id)} testID={testID ? `${testID}-${String(o.id)}` : undefined}
-            accessibilityRole="button" accessibilityState={{ selected: on }}
+            accessibilityRole="button" accessibilityLabel={o.name} accessibilityState={{ selected: on }}
             onPress={() => onPick(o.id)} style={[styles.chip, on && styles.chipOn]}>
             <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.name}</Text>
             {!!o.hint && <Text style={styles.chipHint}>{o.hint}</Text>}
@@ -84,7 +84,7 @@ function Fold({ id, title, open, onToggle, children }: { id: string; title: stri
   const { colors } = useTheme();
   return (
     <View style={styles.fold}>
-      <TouchableOpacity testID={`fold-${id}`} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => onToggle(id)} style={styles.foldHead}>
+      <TouchableOpacity testID={`fold-${id}`} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: open }} onPress={() => onToggle(id)} style={styles.foldHead}>
         <Text style={styles.foldTitle}>{title}</Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
       </TouchableOpacity>
@@ -220,7 +220,7 @@ export const AppearanceScreen: React.FC = () => {
             const on = (appearance.palette ?? DEFAULT_PALETTE) === p.id;
             const swatch = (isDark ? p.dark : p.light)?.surface ?? colors.surface;
             return (
-              <TouchableOpacity key={p.id} testID={`palette-${p.id}`} accessibilityRole="button" accessibilityState={{ selected: on }}
+              <TouchableOpacity key={p.id} testID={`palette-${p.id}`} accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{ selected: on }}
                 onPress={() => setLook({ palette: p.id })} style={[styles.chip, on && styles.chipOn]}>
                 <View style={[styles.dot, { backgroundColor: swatch }]} />
                 <Text style={[styles.chipText, on && styles.chipTextOn]}>{p.name}</Text>
@@ -251,16 +251,16 @@ export const AppearanceScreen: React.FC = () => {
         <Chips testID="text-size" value={appearance.textSize ?? 'normal'} onPick={textSize => setLook({ textSize })}
           options={TEXT_SIZES.map(t => ({ id: t.id, name: t.name }))} />
         <View style={styles.chips}>
-          <TouchableOpacity testID="reset-palette" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('palette')}>
+          <TouchableOpacity testID="reset-palette" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('palette')} accessibilityLabel={"Reset background"} >
             <Text style={styles.chipText}>Reset background</Text>
           </TouchableOpacity>
-          <TouchableOpacity testID="reset-accent" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('accent')}>
+          <TouchableOpacity testID="reset-accent" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('accent')} accessibilityLabel={"Reset accent"} >
             <Text style={styles.chipText}>Reset accent</Text>
           </TouchableOpacity>
-          <TouchableOpacity testID="reset-font" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('font')}>
+          <TouchableOpacity testID="reset-font" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('font')} accessibilityLabel={"Reset font"} >
             <Text style={styles.chipText}>Reset font</Text>
           </TouchableOpacity>
-          <TouchableOpacity testID="reset-text-size" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('textSize')}>
+          <TouchableOpacity testID="reset-text-size" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('textSize')} accessibilityLabel={"Reset text size"} >
             <Text style={styles.chipText}>Reset text size</Text>
           </TouchableOpacity>
         </View>
@@ -291,12 +291,12 @@ export const AppearanceScreen: React.FC = () => {
 
         <View style={styles.chips}>
           <TouchableOpacity testID="look-surprise" accessibilityRole="button" style={styles.chip}
-            onPress={() => setLook({ palette: pick(PALETTES).id, accent: pick(ACCENTS).id })}>
+            onPress={() => setLook({ palette: pick(PALETTES).id, accent: pick(ACCENTS).id })} accessibilityLabel={"Surprise me"} >
             <Icon name="shuffle" size={14} color={colors.text} />
             <Text style={styles.chipText}>Surprise me</Text>
           </TouchableOpacity>
           <TouchableOpacity testID="look-reset" accessibilityRole="button" style={styles.chip}
-            onPress={() => updateSettings({ appearance: { chatLayout: appearance.chatLayout } })}>
+            onPress={() => updateSettings({ appearance: { chatLayout: appearance.chatLayout } })} accessibilityLabel={"Reset the look"} >
             <Icon name="rotate-ccw" size={14} color={colors.text} />
             <Text style={styles.chipText}>Reset the look</Text>
           </TouchableOpacity>

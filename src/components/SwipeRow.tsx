@@ -33,12 +33,12 @@ export function SwipeRow({ actions, title, onPress, children, testID }: { action
           ))}
         </View>
       )}>
-        <Pressable onPress={onPress} onLongPress={() => setSheet(true)} delayLongPress={400} testID={testID} accessibilityRole={onPress ? 'button' : undefined} accessibilityHint="Swipe sideways or press and hold for more options">
+        <Pressable onPress={onPress} onLongPress={() => setSheet(true)} delayLongPress={400} testID={testID} accessibilityRole={onPress ? 'button' : undefined} accessibilityHint="Swipe sideways or press and hold for more options" accessibilityLabel={title ?? "List item"}>
           {children}
         </Pressable>
       </Swipeable>
       <Modal visible={sheet} transparent animationType="fade" onRequestClose={() => setSheet(false)}>
-        <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setSheet(false)} accessible={false} testID="row-sheet-backdrop">
+        <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setSheet(false)} accessible={false} testID="row-sheet-backdrop" accessibilityLabel="Close actions">
           <View testID="row-sheet" style={[styles.sheet, { backgroundColor: colors.surface }]} onStartShouldSetResponder={() => true} accessibilityViewIsModal>
             {!!title && <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{title}</Text>}
             {actions.map((a) => (

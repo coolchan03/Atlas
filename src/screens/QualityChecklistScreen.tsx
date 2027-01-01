@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Clipboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -33,6 +34,7 @@ const formatMs = (ms: number): string => (ms < 1000 ? `${ms} ms` : `${(ms / 1000
 
 /** Runs automated tests for the main features on this device and shows what passed, failed or was skipped. */
 export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: Check[] }> = ({ checks, reviewSuite }) => {
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [results, setResults] = useState<CheckResult[]>([]);
@@ -102,7 +104,7 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScreenHeader title="Feature tests" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, wide.column]}>
         <View style={styles.artWrap}>
           <ShellyArt size={96} variant={shellyVariant} testID="shelly-review-art" />
         </View>

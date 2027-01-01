@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Card } from '../components';
@@ -30,6 +31,7 @@ export const StorageSettingsScreen: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute<any>();
   const focusedOnConflicts = isSyncConflictsTarget(route?.params);
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [storageUsed, setStorageUsed] = useState(0);
@@ -136,7 +138,7 @@ export const StorageSettingsScreen: React.FC = () => {
         <ConnectButton />
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <Card style={styles.section}>
           <Text style={styles.sectionTitle}>Storage Usage</Text>
           <View style={styles.storageBar}>

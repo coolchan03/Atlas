@@ -28,9 +28,10 @@ it('exposes the selected slide layout and gives controls full touch targets', ()
   expect(StyleSheet.flatten(view.getByLabelText('PowerPoint (.pptx)').props.style).minHeight).toBeGreaterThanOrEqual(48);
 });
 
-it('hides export buttons outside Android and says where export works', () => {
+it('shows export buttons and a plain note on every platform', () => {
   Platform.OS = 'ios';
   const view = render(<PresentationScreen />);
-  expect(view.queryByLabelText('PowerPoint (.pptx)')).toBeNull();
-  expect(view.getByText('Export to PowerPoint or PDF is available in the Android app.')).toBeTruthy();
+  expect(view.getByLabelText('PowerPoint (.pptx)')).toBeTruthy();
+  expect(view.getByLabelText('PDF (.pdf)')).toBeTruthy();
+  expect(view.getByText(/saved to Downloads \/ Atlas on Android and the desktop app/)).toBeTruthy();
 });

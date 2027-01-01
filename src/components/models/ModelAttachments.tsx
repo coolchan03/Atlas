@@ -91,7 +91,7 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
     }[status];
     const action = (a: { label: string; id: string; onPress: () => void; danger?: boolean }) => (
       <TouchableOpacity key={a.id} accessibilityRole="button" disabled={busy} testID={`${kind}-${a.id}-${model.id}`}
-        style={[styles.button, a.danger && styles.buttonDanger]} onPress={a.onPress}>
+        style={[styles.button, a.danger && styles.buttonDanger]} onPress={a.onPress} accessibilityLabel={`${a.label} ${KIND_LABEL[kind]}`}>
         <Text style={[styles.buttonText, a.danger && styles.buttonTextDanger]}>{a.label}</Text>
       </TouchableOpacity>
     );
@@ -116,7 +116,7 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
   const mtpReport = report?.mtp;
   return (
     <View testID={`attachments-${model.id}`}>
-      <TouchableOpacity style={styles.button} disabled={busy || checking} onPress={() => check().catch(logIgnored('check()'))} testID={`compatibility-${model.id}`}><Text style={styles.buttonText}>{checking ? 'Checking files…' : 'Check model and attachment compatibility'}</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.button} disabled={busy || checking} onPress={() => check().catch(logIgnored('check()'))} testID={`compatibility-${model.id}`} accessibilityLabel={checking ? "Checking model and attachment compatibility" : "Check model and attachment compatibility"}><Text style={styles.buttonText}>{checking ? 'Checking files…' : 'Check model and attachment compatibility'}</Text></TouchableOpacity>
       {!!compatibility && <Text selectable style={styles.note}>{compatibility}</Text>}
       {row('vision')}
       {row('draft')}
@@ -130,7 +130,7 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
           </Text>
           <View style={styles.actions}>
             <TouchableOpacity accessibilityRole="button" disabled={busy} testID={`embedded-mtp-${model.id}`} style={styles.button}
-              onPress={() => run(() => modelManager.setEmbeddedMtp(model.id, !model.embeddedMtp))}>
+              onPress={() => run(() => modelManager.setEmbeddedMtp(model.id, !model.embeddedMtp))} accessibilityLabel={`${model.embeddedMtp ? "Turn off" : "Turn on"} built-in MTP`}>
               <Text style={styles.buttonText}>{model.embeddedMtp ? 'Turn off' : 'Turn on'}</Text>
             </TouchableOpacity>
           </View>

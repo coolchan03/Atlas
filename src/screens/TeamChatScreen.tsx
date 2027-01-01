@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -23,6 +24,7 @@ import { CopyButton } from '../components/CopyButton';
 /** A chat with a team. Each message goes to every member; what they say and make is kept in this chat. */
 export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; starter?: string }> = ({ conversationId, team, starter }) => {
   const navigation = useNavigation<any>();
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const messages = useChatStore((s) => s.conversations.find((c) => c.id === conversationId)?.messages);
@@ -71,9 +73,9 @@ export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; star
       <ScreenHeader title={team.name} />
       <TeamRunningBar team={team} run={run} />
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.content} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={[styles.content, wide.column]} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
           <Text style={styles.help}>{`${team.members.map((m) => m.name).join(', ')}. Ask for anything: they can search the web and make documents and slides.`}</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('TeamDetail', { teamId: team.id })} accessibilityRole="button" testID="team-chat-settings">
+          <TouchableOpacity onPress={() => navigation.navigate('TeamDetail', { teamId: team.id })} accessibilityRole="button" accessibilityLabel="Members and settings" testID="team-chat-settings">
             <Text style={styles.link}>Members and settings</Text>
           </TouchableOpacity>
           {shown.map((m) => (

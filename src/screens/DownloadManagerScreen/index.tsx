@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { Card } from '../../components';
 import { CustomAlert, hideAlert, showAlert } from '../../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../../theme';
+import { useWideLayout } from '../../hooks/useWideLayout';
 import { createStyles } from './styles';
 import { ActiveDownloadCard, CompletedDownloadCard, formatBytes, type DownloadItem } from './items';
 import { useDownloadManager } from './useDownloadManager';
@@ -37,6 +38,7 @@ export const DownloadManagerScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(1100);
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const {
     activeItems,
@@ -174,7 +176,7 @@ export const DownloadManagerScreen: React.FC = () => {
           </View>
         )}
         keyExtractor={item => item.key}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, wide.column]}
       />
 
       <CustomAlert

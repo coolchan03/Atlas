@@ -4,6 +4,7 @@ import { useLayoutClass } from '../hooks/useLayoutClass';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { useNavigation } from '@react-navigation/native';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
@@ -50,6 +51,7 @@ const STATUS_TEXT: Record<ActivityStatus, string> = { done: 'Done', declined: 'Y
 export const AgentActivityScreen: React.FC = () => {
   const { twoPane } = useLayoutClass();
   const { colors } = useTheme();
+  const navigation = useNavigation() as unknown as { navigate: (route: string, params?: object) => void };
   const entries = useSyncExternalStore(agentActivity.subscribe, agentActivity.snapshot);
 
   return (
@@ -83,7 +85,8 @@ export const AgentActivityScreen: React.FC = () => {
           </>
         )}
         {entries.length === 0 && (
-          <EmptyState icon="activity" title="Nothing yet" body="When the agent opens a page or runs code, it shows here." testID="activity-empty" />
+          <EmptyState icon="activity" title="Nothing yet" body="When the agent opens a page or runs code, it shows here."
+            action={{ label: 'Open Chats', onPress: () => navigation.navigate('Main', { screen: 'ChatsTab' }) }} testID="activity-empty" />
         )}
         {entries.map((e) => <ActivityRow key={e.id} entry={e} />)}
       </ScrollView>

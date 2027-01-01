@@ -37,7 +37,7 @@ const LabelView: React.FC<{ label: DrugLabel; onBack: () => void }> = ({ label, 
   const [other, setOther] = useState<DrugLabel | null>(null);
   return (
     <View style={styles.block} testID="drug-label">
-      <TouchableOpacity onPress={onBack} style={styles.back} accessibilityRole="button" testID="drug-back">
+      <TouchableOpacity onPress={onBack} style={styles.back} accessibilityRole="button" testID="drug-back" accessibilityLabel={"All results"} >
         <Icon name="arrow-left" size={18} color={colors.primary} />
         <Text style={{ color: colors.primary }}>All results</Text>
       </TouchableOpacity>
@@ -56,7 +56,7 @@ const LabelView: React.FC<{ label: DrugLabel; onBack: () => void }> = ({ label, 
           <Text style={[styles.meta, { color: colors.textSecondary }]}>Pick a saved label to see whether either label names the other.</Text>
           <View style={styles.row}>
             {others.map((x) => (
-              <TouchableOpacity key={x.id} onPress={() => setOther(other?.id === x.id ? null : x)} accessibilityRole="button" testID={`drug-compare-${x.id}`}
+              <TouchableOpacity key={x.id} onPress={() => setOther(other?.id === x.id ? null : x)} accessibilityRole="button" accessibilityLabel={`Compare with ${nameOf(x)}`} testID={`drug-compare-${x.id}`}
                 style={[styles.action, { borderColor: other?.id === x.id ? colors.primary : colors.border }]}>
                 <Text style={{ color: colors.text }}>{nameOf(x)}</Text>
               </TouchableOpacity>
@@ -119,7 +119,7 @@ export const DrugReferenceScreen: React.FC = () => {
             {!list.length && !results && <Text style={[styles.meta, { color: colors.textSecondary }]}>Nothing saved yet. Search for a medicine above.</Text>}
             {list.map((l) => (
               <View key={l.id} style={[styles.card, styles.listRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <TouchableOpacity style={styles.grow} onPress={() => setOpen(l)} accessibilityRole="button" testID={`drug-open-${l.id}`}>
+                <TouchableOpacity style={styles.grow} onPress={() => setOpen(l)} accessibilityRole="button" accessibilityLabel={`Open details for ${nameOf(l)}`} testID={`drug-open-${l.id}`}>
                   <Text style={[styles.sectionTitle, { color: colors.text }]}>{nameOf(l)}</Text>
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>{subtitle(l)}</Text>
                 </TouchableOpacity>

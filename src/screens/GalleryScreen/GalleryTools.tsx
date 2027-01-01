@@ -21,7 +21,7 @@ export const GalleryTools: React.FC<{ projects: string[] }> = ({ projects }) => 
     return found?.pinVerifier ? 'Locked project' : found?.name ?? 'Deleted project';
   };
   const chip = ({ id, label, on, press }: { id: string; label: string; on: boolean; press: () => void }) => (
-    <TouchableOpacity key={id} onPress={press} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]} testID={id}>
+    <TouchableOpacity key={id} onPress={press} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]} testID={id}>
       <Text style={on ? styles.chipTextOn : styles.chipText}>{label}</Text>
     </TouchableOpacity>
   );

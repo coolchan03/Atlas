@@ -77,7 +77,7 @@ export const ImageQualityBasicSliders: React.FC = () => {
             <TouchableOpacity key={option.label} testID={`image-aspect-${  option.label.toLowerCase()}`}
               accessibilityRole="button" accessibilityState={{ selected }}
               onPress={() => updateSettings({ imageWidth: option.width, imageHeight: option.height })}
-              style={[staticStyles.h2, { backgroundColor: selected ? colors.surfaceLight : colors.background, borderColor: selected ? colors.primary : colors.border }]}>
+              style={[staticStyles.h2, { backgroundColor: selected ? colors.surfaceLight : colors.background, borderColor: selected ? colors.primary : colors.border }]} accessibilityLabel={`${option.label} aspect ratio`}>
               <Text style={{ color: selected ? colors.primary : colors.textSecondary }}>{option.label}</Text>
             </TouchableOpacity>
           );

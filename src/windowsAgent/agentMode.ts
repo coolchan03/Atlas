@@ -13,6 +13,8 @@ export interface AgentScope {
   folders: string[];
   files?: string[];
   applications?: string[];
+  /** Live chats have no setup step: the usual tool approvals and host file layer still guard every action. */
+  openScope?: boolean;
   /** Explicit permissions for high-impact actions. All default to false. */
   allow?: Partial<Record<'delete' | 'overwrite' | 'send' | 'purchase' | 'publish', boolean>>;
 }
@@ -31,6 +33,8 @@ export interface AgentStepRequest {
   kind: AgentActionKind;
   application: string;
   target: string;
+  /** What kind of surface the action touches. Screen steps are not tied to a file folder. */
+  surface?: 'file' | 'screen' | 'other';
   /** New path for a move. Both the source and the destination must be inside the authorized scope. */
   destination?: string;
   description: string;
@@ -83,7 +87,7 @@ export function redactActivityText(value: string): string {
 }
 
 function normalizePath(value: string): string {
-  return value.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  return value.replace(/\\/g, '/').replace(/^\/+(?=[A-Za-z]:)/, '').replace(/\/+$/, '').toLowerCase();
 }
 
 function insideFolders(target: string, folders: readonly string[]): boolean {
@@ -103,7 +107,7 @@ export function resolveAgentOutcome(input: {
 }): { ok: boolean; outcome: string; reason?: string } {
   const request = input.request.trim();
   if (!request) return { ok: false, outcome: '', reason: 'Type what you want to do on this computer.' };
-  if (!input.scope.folders.length && !input.scope.files?.length && !input.scope.applications?.length) {
+  if (!input.scope.openScope && !input.scope.folders.length && !input.scope.files?.length && !input.scope.applications?.length) {
     return { ok: false, outcome: request, reason: 'Choose an authorized folder, file or app before the agent starts.' };
   }
   const wanted = input.scope.applications ?? [];
@@ -129,31 +133,46 @@ export function recheckWindow(previous: ObservedWindow | undefined, next: Observ
   return { ok: true };
 }
 
+function pathInScope(path: string, scope: AgentScope): boolean {
+  return !!scope.files?.some((file) => normalizePath(file) === normalizePath(path)) || insideFolders(path, scope.folders);
+}
+
+/** Folder and move checks for one action. Screen and other non-file surfaces have no folder rule. */
+function folderDecision(action: AgentStepRequest, scope: AgentScope): string | undefined {
+  const folderScoped = scope.folders.length > 0 || (scope.files?.length ?? 0) > 0;
+  const checksFolder = action.kind !== 'focus' && action.kind !== 'open'
+    && action.surface !== 'screen' && action.surface !== 'other'
+    && (folderScoped || !scope.openScope);
+  if (checksFolder && !pathInScope(action.target, scope)) {
+    return `The target ${action.target} is outside the authorized folders and files.`;
+  }
+  const destination = String(action.destination ?? '').trim();
+  if (action.kind !== 'move' && !destination) return undefined;
+  if (!destination) return 'A move needs a destination path inside the authorized folders.';
+  if (!((!folderScoped && scope.openScope) || pathInScope(destination, scope))) {
+    return `The destination ${destination} is outside the authorized folders and files.`;
+  }
+  const from = normalizePath(action.target), to = normalizePath(destination);
+  if (to === from) return 'The source and destination are the same path.';
+  if (action.kind === 'move' && to.startsWith(`${from}/`)) return 'A folder cannot be moved inside itself.';
+  return undefined;
+}
+
+function stepApproved(decision: ActionDecision, approvedByPerson = false): boolean {
+  return decision.allowed || (decision.requiresAuthorization && approvedByPerson);
+}
+
 /** Checks one action against the authorized folders, apps and high-impact boundaries. */
 export function authorizeAgentAction(action: AgentStepRequest, scope: AgentScope): ActionDecision {
   const apps = scope.applications ?? [];
   if (apps.length && !apps.some((app) => app.toLowerCase() === action.application.toLowerCase())) {
     return { allowed: false, requiresAuthorization: false, reason: `${action.application} is outside the authorized applications.` };
   }
-  if (HIGH_IMPACT.includes(action.kind)) {
-    if (!scope.allow?.[action.kind as 'delete' | 'overwrite' | 'send' | 'purchase' | 'publish']) {
-      return { allowed: false, requiresAuthorization: true, reason: `${action.kind} needs your explicit permission for this run.` };
-    }
+  if (HIGH_IMPACT.includes(action.kind) && !scope.allow?.[action.kind as 'delete' | 'overwrite' | 'send' | 'purchase' | 'publish']) {
+    return { allowed: false, requiresAuthorization: true, reason: `${action.kind} needs your explicit permission for this run.` };
   }
-  const needsFolder = action.kind !== 'focus' && action.kind !== 'open';
-  if (needsFolder && !scope.files?.some((file) => normalizePath(file) === normalizePath(action.target)) && !insideFolders(action.target, scope.folders)) {
-    return { allowed: false, requiresAuthorization: false, reason: `The target ${action.target} is outside the authorized folders and files.` };
-  }
-  if (action.kind === 'move') {
-    const destination = String(action.destination ?? '').trim();
-    if (!destination) return { allowed: false, requiresAuthorization: false, reason: 'A move needs a destination path inside the authorized folders.' };
-    const destinationAllowed = scope.files?.some((file) => normalizePath(file) === normalizePath(destination)) || insideFolders(destination, scope.folders);
-    if (!destinationAllowed) return { allowed: false, requiresAuthorization: false, reason: `The destination ${destination} is outside the authorized folders and files.` };
-    const from = normalizePath(action.target);
-    const to = normalizePath(destination);
-    if (to === from) return { allowed: false, requiresAuthorization: false, reason: 'The source and destination are the same path.' };
-    if (to.startsWith(`${from}/`)) return { allowed: false, requiresAuthorization: false, reason: 'A folder cannot be moved inside itself.' };
-  }
+  const folderReason = folderDecision(action, scope);
+  if (folderReason) return { allowed: false, requiresAuthorization: false, reason: folderReason };
   return { allowed: true, requiresAuthorization: HIGH_IMPACT.includes(action.kind), reason: '' };
 }
 
@@ -175,19 +194,28 @@ export class AgentRunSession {
     });
   }
 
-  /** Checks the active window before any step. A changed or ambiguous window pauses the run, and a finished run stays finished. */
-  observe(window: ObservedWindow): { ok: boolean; reason?: string } {
-    if (this.state.phase === 'completed' || this.state.phase === 'cancelled') {
-      return { ok: false, reason: `The run is ${this.state.phase} and cannot observe a new window.` };
+  /**
+   * Checks the active window before a step. A changed or ambiguous window pauses the run. Only a run that is already
+   * observing or running may look; paused, failed or awaiting-authorization runs need an explicit resume first so a
+   * stopped or failed run cannot restart itself with a screen look. `acceptChange` is used for the fresh look after an
+   * action that intentionally changed the active window.
+   */
+  observe(window: ObservedWindow, options: { acceptChange?: boolean } = {}): { ok: boolean; reason?: string } {
+    const phase = this.state.phase;
+    if (phase !== 'observing' && phase !== 'running') {
+      const reason = phase === 'paused' || phase === 'awaiting-authorization'
+        ? (this.state.reason || `The run is ${phase}. Resume it before looking again.`)
+        : `The run is ${phase} and cannot observe a new window.`;
+      return { ok: false, reason };
     }
-    const check = recheckWindow(this.state.window, window);
+    const check = options.acceptChange ? recheckWindow(undefined, window) : recheckWindow(this.state.window, window);
     this.state = { ...this.state, window, ...(check.ok ? { phase: 'running' as const, reason: undefined } : { phase: 'paused' as const, reason: check.reason }) };
     if (!check.ok) this.log({ step: 0, action: 'focus', target: `${window.application}: ${window.title}`, status: 'paused', detail: check.reason ?? '' });
     return check;
   }
 
   /** Runs exactly one bounded step, records its effect and saves a checkpoint. A completed effect is never repeated. */
-  async runStep(step: AgentStepRequest, perform: () => Promise<{ detail: string; artifact?: string; effectId?: string }>): Promise<{ ok: boolean; reason?: string }> {
+  async runStep(step: AgentStepRequest, perform: () => Promise<{ detail: string; artifact?: string; effectId?: string }>, options: { approvedByPerson?: boolean; allowRepeat?: boolean } = {}): Promise<{ ok: boolean; reason?: string }> {
     if (this.state.phase === 'paused' || this.state.phase === 'awaiting-authorization') {
       return { ok: false, reason: this.state.reason || 'The run is paused. Inspect the window first.' };
     }
@@ -201,13 +229,13 @@ export class AgentRunSession {
       return { ok: false, reason };
     }
     const effectId = step.effectId ?? `${step.kind}:${normalizePath(step.target)}`;
-    if (this.state.checkpoint.completedEffectIds.includes(effectId)) {
+    if (!options.allowRepeat && this.state.checkpoint.completedEffectIds.includes(effectId)) {
       const reason = 'This step already finished before the pause. It was not repeated.';
       this.log({ step: this.state.step + 1, action: step.kind, target: step.target, status: 'blocked', detail: reason });
       return { ok: false, reason };
     }
     const decision = authorizeAgentAction(step, this.state.scope);
-    if (!decision.allowed) {
+    if (!stepApproved(decision, options.approvedByPerson)) {
       const phase = decision.requiresAuthorization ? 'awaiting-authorization' : 'failed';
       this.state = { ...this.state, phase, reason: decision.reason };
       this.log({ step: this.state.step + 1, action: step.kind, target: step.target, status: 'blocked', detail: decision.reason });

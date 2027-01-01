@@ -83,7 +83,7 @@ type OptionColors = ReturnType<typeof useTheme>['colors'];
 function MoveProjectAction({ conversation, colors, onPress }: { conversation: Conversation; colors: OptionColors; onPress: () => void }) {
   if (conversation.isPrivate) return null;
   return (
-    <TouchableOpacity accessibilityRole="button" testID="chat-option-move-to-project" onPress={onPress} style={staticStyles.h1}>
+    <TouchableOpacity accessibilityRole="button" testID="chat-option-move-to-project" onPress={onPress} style={staticStyles.h1} accessibilityLabel="Move chat to a project">
       <Icon name="folder" size={20} color={colors.textSecondary} />
       <Text style={[staticStyles.h2, { color: colors.text }]}>Move to project</Text>
     </TouchableOpacity>
@@ -167,7 +167,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
   });
   const menuAction = (icon: string, label: string, action: () => void, destructive = false) => (
     <TouchableOpacity key={label} accessibilityRole="button" testID={`chat-option-${  label.toLowerCase().replace(/\s+/g, '-')}`}
-      onPress={action} style={staticStyles.h1}>
+      onPress={action} style={staticStyles.h1} accessibilityLabel={`${label}${destructive ? ", destructive" : ""}`}>
       <Icon name={icon} size={20} color={destructive ? colors.error : colors.textSecondary} />
       <Text style={[staticStyles.h2, { color: destructive ? colors.error : colors.text }]}>{label}</Text>
     </TouchableOpacity>

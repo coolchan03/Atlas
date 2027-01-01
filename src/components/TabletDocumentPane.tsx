@@ -57,6 +57,9 @@ function Reader({ projectId }: { projectId: string }) {
 /** The project documents reader, also shown in the tablet side panel next to a chat. */
 export const DocumentReader = Reader;
 
+/** Label for a button that opens or closes the document reader. */
+const readerToggleLabel = (shown: boolean): string => (shown ? 'Hide document reader' : 'Show document reader');
+
 /** Children remain mounted when the reader opens, closes or resizes. */
 export function TabletDocumentPane({ projectId, children }: { projectId?: string; children: React.ReactNode }) {
   // Inside the tablet panes the side panel already shows the project's documents next to the chat; no second reader.
@@ -77,7 +80,7 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
     return <View style={styles.wrapper}>
       {offer && <View style={styles.controls}>
         <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} testID="tablet-document-toggle-panes" accessibilityRole="button" accessibilityState={{ expanded: besideDocs }}
-          onPress={() => (besideDocs ? closeBeside(host) : useWorkspace.getState().setBeside(host, { screen: 'ProjectDocuments', params: { projectId }, title: 'Project documents' }))}>
+          onPress={() => (besideDocs ? closeBeside(host) : useWorkspace.getState().setBeside(host, { screen: 'ProjectDocuments', params: { projectId }, title: 'Project documents' }))} accessibilityLabel={readerToggleLabel(besideDocs)}>
           <Text style={{ color: colors.primary }}>{besideDocs ? 'Hide document reader' : 'Show document reader'}</Text>
         </TouchableOpacity>
       </View>}
@@ -87,7 +90,7 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
   const available = width >= TWO_PANE_MIN_WIDTH && !!projectId && !protectedProject;
   return <View style={styles.wrapper}>
     {available && <View style={styles.controls}>
-      <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} onPress={() => setOpen(v => !v)} testID="tablet-document-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }}>
+      <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} onPress={() => setOpen(v => !v)} testID="tablet-document-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={readerToggleLabel(open)}>
         <Text style={{ color: colors.primary }}>{open ? 'Hide document reader' : 'Show document reader'}</Text>
       </TouchableOpacity>
       {open && <>

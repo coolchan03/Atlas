@@ -1,6 +1,6 @@
 /** Memory hub screen: scope filters, search, add/edit/delete and redacted export. */
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { MemoryHubScreen } from '../../../src/components/memoryHub/MemoryHubScreen';
 import { createMemoryEntry } from '../../../src/memoryHub/memoryModel';
 
@@ -34,7 +34,12 @@ it('filters by scope, searches, adds, edits and deletes memories', async () => {
   await waitFor(() => expect(view.getByTestId('memory-item-a1m')).toBeTruthy());
 
   fireEvent.press(view.getByTestId('memory-add'));
+  expect(view.getByText('Memory text')).toBeTruthy();
+  expect(view.getByText('Tags')).toBeTruthy();
+  expect(view.getByText('Source')).toBeTruthy();
+  expect(view.getByText('Confidence')).toBeTruthy();
   fireEvent.press(view.getByTestId('memory-scope-project'));
+  expect(view.getByText('Scope ID')).toBeTruthy();
   fireEvent.changeText(view.getByTestId('memory-text-input'), 'Release checklist lives in Self-check');
   fireEvent.changeText(view.getByTestId('memory-tags-input'), 'release, process');
   fireEvent.press(view.getByTestId('memory-save'));
@@ -51,8 +56,11 @@ it('filters by scope, searches, adds, edits and deletes memories', async () => {
   await waitFor(() => expect(view.getByTestId('memory-status')).toHaveTextContent('Memory updated.'));
   expect(view.getByText('Prefers metric units and °C')).toBeTruthy();
 
-  fireEvent.press(view.getByTestId('memory-delete-a1m'));
-  await waitFor(() => expect(view.queryByTestId('memory-item-a1m')).toBeNull());
+  await waitFor(() => expect(view.getByTestId('memory-delete-a1m').props.accessibilityState?.disabled).toBe(false));
+  await act(async () => {
+    fireEvent.press(view.getByTestId('memory-delete-a1m'));
+  });
+  await waitFor(() => expect(view.queryByTestId('memory-item-a1m')).toBeNull(), { timeout: 5000 });
   expect(view.getByTestId('memory-status')).toHaveTextContent('Memory deleted.');
 });
 

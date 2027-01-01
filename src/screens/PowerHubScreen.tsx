@@ -5,6 +5,7 @@
  * were removed so no screen opens on an empty panel.
  */
 import React, { useEffect, useState } from 'react';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { ScrollView, Text } from 'react-native';
 import { HubScreen, type HubTab } from '../hub/HubScreen';
 import { useThemedStyles } from '../theme';
@@ -55,8 +56,9 @@ class PersistentSharedSpaceService extends SharedSpaceService {
 
 const TabScroll: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(1200);
   return (
-    <ScrollView style={styles.fill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.fill} contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   );

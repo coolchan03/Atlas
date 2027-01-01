@@ -38,10 +38,10 @@ export const ReportOutcome: React.FC<{ agentId: string; topic: string; report: L
         testID={`report-outcome-note-${report.id}`}
       />
       <View style={s.row}>
-        <TouchableOpacity disabled={saving} accessibilityState={{ disabled: saving, busy: saving }} onPress={say(true)} accessibilityRole="button" testID={`report-worked-${report.id}`} style={[s.button, { borderColor: colors.primary }]}>
+        <TouchableOpacity disabled={saving} accessibilityState={{ disabled: saving, busy: saving }} onPress={say(true)} accessibilityRole="button" accessibilityLabel="It worked" testID={`report-worked-${report.id}`} style={[s.button, { borderColor: colors.primary }]}>
           <Text style={{ color: colors.primary }}>It worked</Text>
         </TouchableOpacity>
-        <TouchableOpacity disabled={saving} accessibilityState={{ disabled: saving, busy: saving }} onPress={say(false)} accessibilityRole="button" testID={`report-failed-${report.id}`} style={[s.button, { borderColor: colors.primary }]}>
+        <TouchableOpacity disabled={saving} accessibilityState={{ disabled: saving, busy: saving }} onPress={say(false)} accessibilityRole="button" accessibilityLabel="It did not work" testID={`report-failed-${report.id}`} style={[s.button, { borderColor: colors.primary }]}>
           <Text style={{ color: colors.primary }}>It did not work</Text>
         </TouchableOpacity>
       </View>

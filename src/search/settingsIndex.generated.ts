@@ -137,6 +137,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Question bank", route: "Learning" },
   { label: "Setup", route: "Learning" },
   { label: "Task to become an expert at", route: "Learning" },
+  { label: "Throw all changes away", route: "Learning" },
   { label: "Pause on low battery or heat", route: "LongRun" },
   { label: "Private device-only run", route: "LongRun" },
   { label: "Miles and feet (off = km and meters)", route: "Maps" },

@@ -121,7 +121,7 @@ export const AboutScreen: React.FC = () => {
         <View style={styles.heroSection}>
           <View style={staticStyles.appIcon}><AtlantisMark size={72} variant="tile" /></View>
           <Text style={styles.appName}>Atlantis</Text>
-          <TouchableOpacity activeOpacity={1} onPress={onVersionTap} accessible={false} testID="about-version-tap">
+          <TouchableOpacity activeOpacity={1} onPress={onVersionTap} accessible={false} testID="about-version-tap" accessibilityLabel={"Version"} >
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>

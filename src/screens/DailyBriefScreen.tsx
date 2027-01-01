@@ -316,7 +316,7 @@ export const DailyBriefScreen: React.FC = () => {
           <Text style={styles.sectionLabel}>Length</Text>
           <View style={styles.chips}>
             {LENGTHS.map((m) => (
-              <TouchableOpacity key={m} accessibilityRole="button" accessibilityState={{ selected: prefs.minutes === m }} onPress={() => prefs.set({ minutes: m })} style={chip(prefs.minutes === m)}>
+              <TouchableOpacity key={m} accessibilityRole="button" accessibilityState={{ selected: prefs.minutes === m }} accessibilityLabel={`${m} minutes`} onPress={() => prefs.set({ minutes: m })} style={chip(prefs.minutes === m)}>
                 <Text style={chipText(prefs.minutes === m)}>{m} min</Text>
               </TouchableOpacity>
             ))}
@@ -326,7 +326,7 @@ export const DailyBriefScreen: React.FC = () => {
               <Text style={styles.sectionLabel}>Hosts</Text>
               <View style={styles.chips}>
                 {([1, 2] as const).map((h) => (
-                  <TouchableOpacity key={h} accessibilityRole="button" accessibilityState={{ selected: prefs.hosts === h }} onPress={() => prefs.set({ hosts: h })} style={chip(prefs.hosts === h)}>
+                  <TouchableOpacity key={h} accessibilityRole="button" accessibilityState={{ selected: prefs.hosts === h }} onPress={() => prefs.set({ hosts: h })} style={chip(prefs.hosts === h)} accessibilityLabel={"One narrator"} >
                     <Text style={chipText(prefs.hosts === h)}>{h === 1 ? 'One narrator' : 'Two hosts'}</Text>
                   </TouchableOpacity>
                 ))}
@@ -354,7 +354,7 @@ export const DailyBriefScreen: React.FC = () => {
               <Text style={styles.sectionLabel}>Tune volume</Text>
               <View style={styles.chips}>
                 {(['quiet', 'normal', 'loud'] as const).map((v) => (
-                  <TouchableOpacity key={v} accessibilityRole="button" accessibilityState={{ selected: (prefs.jingleVolume ?? 'normal') === v }} testID={`brief-tune-${v}`} onPress={() => prefs.set({ jingleVolume: v })} style={chip((prefs.jingleVolume ?? 'normal') === v)}>
+                  <TouchableOpacity key={v} accessibilityRole="button" accessibilityState={{ selected: (prefs.jingleVolume ?? 'normal') === v }} accessibilityLabel={`Jingle volume: ${v}`} testID={`brief-tune-${v}`} onPress={() => prefs.set({ jingleVolume: v })} style={chip((prefs.jingleVolume ?? 'normal') === v)}>
                     <Text style={chipText((prefs.jingleVolume ?? 'normal') === v)}>{v === 'quiet' ? 'Quiet' : v === 'normal' ? 'Normal' : 'Loud'}</Text>
                   </TouchableOpacity>
                 ))}
@@ -364,7 +364,7 @@ export const DailyBriefScreen: React.FC = () => {
           <Text style={styles.sectionLabel}>Playback speed</Text>
           <View style={styles.chips}>
             {([0.8, 1, 1.25] as const).map((v) => (
-              <TouchableOpacity key={v} accessibilityRole="button" accessibilityState={{ selected: (prefs.speed ?? 1) === v }} testID={`brief-speed-${v}`} onPress={() => prefs.set({ speed: v })} style={chip((prefs.speed ?? 1) === v)}>
+              <TouchableOpacity key={v} accessibilityRole="button" accessibilityState={{ selected: (prefs.speed ?? 1) === v }} accessibilityLabel={`Speech speed: ${v === 0.8 ? 'slower' : v === 1 ? 'normal' : 'faster'}`} testID={`brief-speed-${v}`} onPress={() => prefs.set({ speed: v })} style={chip((prefs.speed ?? 1) === v)}>
                 <Text style={chipText((prefs.speed ?? 1) === v)}>{v === 0.8 ? 'Slower' : v === 1 ? 'Normal' : 'Faster'}</Text>
               </TouchableOpacity>
             ))}

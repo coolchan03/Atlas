@@ -31,17 +31,17 @@ export const SharePromptSheet: React.FC<SharePromptSheetProps> = ({ visible, onC
           Off Grid AI is completely free, open-source, and private - your data never leaves your device. Help grow the movement for accessible, private AI by spreading the word.
         </Text>
 
-        <TouchableOpacity style={styles.button} onPress={() => handleEngage(GITHUB_URL)}>
+        <TouchableOpacity style={styles.button} onPress={() => handleEngage(GITHUB_URL)} accessibilityLabel="Star Atlantis on GitHub">
           <Icon name="star" size={18} color={styles.buttonText.color} />
           <Text style={styles.buttonText}>Star on GitHub</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.button} onPress={() => handleEngage(shareOnX)}>
+        <TouchableOpacity style={styles.button} onPress={() => handleEngage(shareOnX)} accessibilityLabel="Share Atlantis on X">
           <Icon name="share-2" size={18} color={styles.buttonText.color} />
           <Text style={styles.buttonText}>Share on X</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.dismissButton} onPress={onClose}>
+        <TouchableOpacity style={styles.dismissButton} onPress={onClose} accessibilityLabel="Maybe later">
           <Text style={styles.dismissText}>Maybe later</Text>
         </TouchableOpacity>
       </View>

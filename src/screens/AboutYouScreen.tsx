@@ -5,6 +5,7 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { MemoryManager } from '../components/MemoryManager';
 import { AboutImportCard } from '../components/AboutImportCard';
 import { AutofillFields } from './AutofillScreen';
@@ -22,6 +23,7 @@ import { forgetEverythingAboutMe, forgetSummary, whatWouldBeForgotten } from '..
 export const AboutYouScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(920);
   const about = useAboutMe(st => st.about);
   const setAbout = useAboutMe(st => st.setField);
   const settings = useAppStore(s => s.settings);
@@ -41,7 +43,7 @@ export const AboutYouScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="about-you-screen">
       <ScreenHeader title="About you" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, wide.column]}>
         <Text style={styles.note}>Every chat knows this, so you do not have to repeat it. Fill in only what you want; each box is optional.</Text>
         {ABOUT_FIELDS.map(f => (
           <View key={f.key}>

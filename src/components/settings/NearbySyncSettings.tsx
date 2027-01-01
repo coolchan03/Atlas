@@ -70,6 +70,7 @@ function RenameDialog({ peer, draft, disabled, onChange, onClose, onSave }: {
         <View accessibilityViewIsModal style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text accessibilityRole="header" style={[styles.subtitle, { color: colors.text }]}>Rename device</Text>
           <Text style={[styles.note, { color: colors.textSecondary }]}>Choose a name for {peer ? peerLabel(peer) : 'this device'}. Leave it empty to use the name the device sends.</Text>
+          <Text style={[styles.note, { color: colors.text }]}>Device name</Text>
           <TextInput testID="nearby-rename-input" autoFocus value={draft} onChangeText={onChange} maxLength={60}
             placeholder={peer?.name || 'Device name'} placeholderTextColor={colors.textMuted} accessibilityLabel="Device name"
             style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
@@ -277,6 +278,7 @@ export function NearbySyncSettings() {
         </Pressable>
         {invitation ? <InvitationCard invitation={invitation} onHide={() => setInvitation('')} /> : null}
         {qrScanAvailable && <ScanButton disabled={working} onPress={() => { void onScan(); }} />}
+        <Text style={[styles.note, { color: colors.text }]}>Pairing link</Text>
         <TextInput testID="nearby-pair-link" value={paste} onChangeText={setPaste}
           secureTextEntry autoCapitalize="none" autoCorrect={false} accessibilityLabel="Atlantis pairing link"
           placeholder="Or paste an Atlantis pairing link" placeholderTextColor={colors.textMuted}

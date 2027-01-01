@@ -54,6 +54,7 @@ import { currentBackgroundNote } from '../execution/background';
 import { hydrateOutputStash } from './tools/outputStash';
 import { budgetForTier, type ModelTier } from './tools/modelToolBudget';
 import { recordModelTaskOutcome } from './modelPerformance';
+import { beginWindowsLiveRun, endWindowsLiveRun, markWindowsLiveRunUnavailable, runWindowsLiveTool } from '../windowsAgent/liveRun';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -292,7 +293,7 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
     const limit = toolTimeoutFor(tc.name);
     // A long coding or shell call keeps going while its live steps and files keep changing; it stops when it stops moving.
     // The chat reply is paused and waits for this tool, so a tool that needs the model itself runs its call beside the waiting reply.
-    const raw = await asChatTool(() => runGatedTool(tc, chatId, () => withIdleTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), limit, {
+    const raw = await asChatTool(() => runGatedTool(tc, chatId, (gate) => withIdleTimeout(runWindowsLiveTool(tc, chatId, { perform: () => Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), approvedByPerson: gate.approvedByPerson }), limit, {
       what: `The "${tc.name}" tool`, onTimeout: () => controller.abort(), progress: () => live.progressMark(chatId), maxMs: limit * 3,
     })));
     const result = normalizeToolResult(tc, raw);
@@ -1063,12 +1064,29 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
     await hydrateOutputStash(jobId ? { jobId } : {}).catch(() => 0);
     const blocked = preflightBlockedOutcome(ctx, preflight);
     if (blocked) { outcome = blocked; return outcome; }
+    try {
+      await beginWindowsLiveRun({ chatId: ctx.conversationId, request: getLastUserQuery(ctx.messages), projectId: ctx.projectId });
+    } catch (error) {
+      const detail = (error as Error)?.message || String(error);
+      const reason = `The Windows agent run session could not start (${detail}), so PC tools are blocked for this turn.`;
+      markWindowsLiveRunUnavailable(ctx.conversationId, reason);
+      logger.warn(`[WindowsLiveRun] ${reason}`);
+      live.note(ctx.conversationId, reason);
+    }
     outcome = await runToolLoopSteps(ctx, preflight);
     return outcome;
   } catch (error) {
     failed = true;
     throw error;
   } finally {
+    try {
+      await endWindowsLiveRun(ctx.conversationId, {
+        interrupted: outcome.interrupted || ctx.isAborted(),
+        incomplete: !!outcome.budgetLimited || !!outcome.blockedReason || failed,
+      });
+    } catch (error) {
+      logger.warn(`[WindowsLiveRun] could not close the run: ${(error as Error)?.message || String(error)}`);
+    }
     await endScreenLease(ctx.conversationId, outcome.interrupted || ctx.isAborted());
     if (!flowJobId) await finishConversationExecution({ ctx, ...(jobId ? { fallbackJobId: jobId } : {}), outcome, failed });
     live.endRun(ctx.conversationId, { left: openPlanSteps(ctx.conversationId), ...(outcome.interrupted || ctx.isAborted() ? { stopped: 'You stopped it.' } : {}) });

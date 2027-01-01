@@ -127,6 +127,7 @@ export const BriefingPaperScreen: React.FC = () => {
                 <TouchableOpacity
                   accessibilityRole={hl.url ? 'button' : undefined}
                   accessibilityState={{ disabled: !hl.url }}
+                  accessibilityLabel={hl.title}
                   accessibilityHint={hl.url ? 'Opens the story in your browser' : undefined}
                   onPress={() => { if (hl.url) void Linking.openURL(hl.url).catch(() => undefined); }}
                   disabled={!hl.url}

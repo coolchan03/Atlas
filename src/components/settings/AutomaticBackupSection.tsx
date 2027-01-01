@@ -33,9 +33,10 @@ export function AutomaticBackupSection() {
     <View style={styles.chips}>
       {([1,3,7,30] as BackupInterval[]).map(d=><Button key={d} size="small" variant="outline" disabled={busy} title={`${days===d?'Selected: ':''}${d} days`} onPress={()=>setDays(d)}/>)}
     </View>
+    <Text style={{color:colors.text}}>Backup password</Text>
     <TextInput secureTextEntry value={password} onChangeText={setPassword} autoCapitalize="none" autoCorrect={false}
       placeholder="Backup password (12+ characters)" placeholderTextColor={colors.textMuted}
-      style={[styles.input,{color:colors.text,borderColor:colors.border}]}/>
+      style={[styles.input,{color:colors.text,borderColor:colors.border}]} accessibilityLabel="Automatic backup password" />
     <Button title={state.enabled?'Change folder or schedule':'Choose folder and enable'} disabled={busy || password.length<12}
       onPress={()=>{void perform(async()=>{await configureAutomaticBackup(password,days);setPassword('');});}}/>
     {state.enabled && <>

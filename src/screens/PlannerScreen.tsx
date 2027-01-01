@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
@@ -20,6 +21,7 @@ const st = StyleSheet.create({
 const toLine = (e: { name: string; date: string; topics: string[] }) => `${e.name} | ${e.date} | ${e.topics.join(', ')}`;
 
 export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const wide = useWideLayout();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const { exams, done, setExams, toggleDone } = usePlanStore();
@@ -63,7 +65,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
           <ConnectButton />
         </View>
       )}
-      <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[st.content, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={[st.semi, { color: colors.text }]}>Add an exam</Text>
         {(['name', 'date', 'topics'] as const).map((k) => (
           <TextInput key={k} testID={`plan-${k}`} value={form[k]} onChangeText={(v) => setForm((f) => ({ ...f, [k]: v }))} autoCapitalize="none" autoCorrect={false}
@@ -92,7 +94,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             ))}
             <Text style={[st.semi, st.top14, { color: colors.text }]}>Topics (tap when finished)</Text>
             {exams.flatMap((e) => e.topics.map((t) => ({ exam: e.name, t }))).map(({ exam, t }) => (
-              <TouchableOpacity key={`${exam}-${t}`} onPress={() => toggleDone(t)} style={st.row} accessibilityRole="checkbox" accessibilityState={{ checked: done.includes(t) }}>
+              <TouchableOpacity key={`${exam}-${t}`} onPress={() => toggleDone(t)} style={st.row} accessibilityRole="checkbox" accessibilityLabel={`${exam}: ${t}`} accessibilityState={{ checked: done.includes(t) }}>
                 <Icon name={done.includes(t) ? 'check-square' : 'square'} size={20} color={done.includes(t) ? colors.primary : colors.textMuted} />
                 <Text style={[st.gap, { color: colors.text }]}>{exam}: {t}</Text>
               </TouchableOpacity>

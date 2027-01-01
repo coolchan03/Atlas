@@ -171,7 +171,7 @@ export function JeopardyGame({ result, projectId, onOpenSource }: GameProps) {
       {board.length > 2 && (
         <View style={uiStyles.categoryTabs}>
           {board.map((b, c) => (
-            <TouchableOpacity key={b.name} onPress={() => setCol(c)} style={[uiStyles.categoryTab, { backgroundColor: col === c ? colors.primary : colors.surface }]}>
+            <TouchableOpacity key={b.name} onPress={() => setCol(c)} style={[uiStyles.categoryTab, { backgroundColor: col === c ? colors.primary : colors.surface }]} accessibilityLabel={`Show category ${b.name}`}>
               <Text style={[{ color: col === c ? COLOR_FFF : colors.text }, uiStyles.categoryTabText]}>{b.name}</Text>
             </TouchableOpacity>
           ))}
@@ -323,7 +323,8 @@ export function ExamGame({ result, projectId, onOpenSource }: GameProps) {
         {x.kind === 'cloze' && (
           <View>
             <Text style={[{ color: colors.text }, uiStyles.scoreText]}>{x.c.sentence}</Text>
-            <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" placeholder="Missing word" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.background }, uiStyles.clozeInput]} />
+            <Text style={{ color: colors.textSecondary }}>Missing word</Text>
+            <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" placeholder="Missing word" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.background }, uiStyles.clozeInput]}  accessibilityLabel="Missing word answer" />
             <GameButton label="Answer" disabled={!typed.trim()} onPress={() => answer(closeEnough(typed, x.c.answer), { prompt: x.c.sentence, answer: x.c.answer, src: x.c.src })} />
           </View>
         )}
@@ -434,7 +435,8 @@ export function DailyGame({ result, projectId, onOpenSource }: GameProps) {
         </View>
       ) : t.kind === 'cloze' ? (
         <View>
-          <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" placeholder="Missing word" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.challengeInput]} />
+          <Text style={{ color: colors.textSecondary }}>Missing word</Text>
+          <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" placeholder="Missing word" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.challengeInput]}  accessibilityLabel="Missing word answer" />
           <GameButton label="Answer" disabled={!typed.trim()} onPress={() => next(closeEnough(typed, t.answer))} />
         </View>
       ) : !shown ? <GameButton label="Show answer" onPress={() => setShown(true)} /> : (

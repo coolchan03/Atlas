@@ -49,7 +49,7 @@ export function AssistantAccessCard() {
           <Text style={[{ color: colors.primary }, accessStyles.onText]}>On</Text>
         </View>
       ) : (
-        <TouchableOpacity onPress={action} style={[accessStyles.outline, { borderColor: colors.primary }, accessStyles.allowButton]}>
+        <TouchableOpacity onPress={action} style={[accessStyles.outline, { borderColor: colors.primary }, accessStyles.allowButton]} accessibilityLabel="Allow access">
           <Text style={{ color: colors.primary }}>Allow</Text>
         </TouchableOpacity>
       )}

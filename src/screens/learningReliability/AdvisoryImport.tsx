@@ -24,10 +24,10 @@ export const AdvisoryImport: React.FC<{ agentId: string; topic: string; disabled
         Pick the earlier advisory app folder as it is, or a ZIP of it, or the knowledge ZIP from the app's dashboard. Nothing in the earlier advisory app changes. Its accepted findings and market facts arrive unverified for your review, its formulas, method and guides become lessons, and its approved questions join the bank. Picking the same files again adds nothing twice.
       </Text>
       <View style={s.row}>
-        <TouchableOpacity onPress={run(pickFolderAndImportAdvisory)} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy }} testID="advisory-import-folder" style={[s.button, { borderColor: off ? colors.border : colors.primary }]}>
+        <TouchableOpacity onPress={run(pickFolderAndImportAdvisory)} disabled={off} accessibilityRole="button" accessibilityLabel={busy ? 'Importing earlier advisory app folder' : 'Pick the earlier advisory app folder'} accessibilityState={{ disabled: off, busy }} testID="advisory-import-folder" style={[s.button, { borderColor: off ? colors.border : colors.primary }]}>
           <Text style={tone}>{busy ? 'Working…' : 'Pick the earlier advisory app folder'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={run(pickZipAndImportAdvisory)} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy }} testID="advisory-import-pick" style={[s.button, { borderColor: off ? colors.border : colors.primary }]}>
+        <TouchableOpacity onPress={run(pickZipAndImportAdvisory)} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy }} testID="advisory-import-pick" style={[s.button, { borderColor: off ? colors.border : colors.primary }]} accessibilityLabel={"Open a ZIP"} >
           <Text style={tone}>Open a ZIP</Text>
         </TouchableOpacity>
         {busy && <ActivityIndicator color={colors.primary} accessibilityLabel="Importing" />}

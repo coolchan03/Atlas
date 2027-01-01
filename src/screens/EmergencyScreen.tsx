@@ -200,7 +200,7 @@ export const EmergencyScreen: React.FC = () => {
       <AtlasGames visible={gamesOpen} onClose={() => setGamesOpen(false)} />
       <AtlasEmergencyTools visible={toolsOpen} onClose={() => setToolsOpen(false)} />
       <ScrollView contentContainerStyle={uiStyles.wideContent} keyboardShouldPersistTaps="handled">
-        <TouchableOpacity onPress={() => setToolsOpen(true)} accessibilityRole="button" style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]}>
+        <TouchableOpacity onPress={() => setToolsOpen(true)} accessibilityRole="button" style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]} accessibilityLabel={"Emergency tools"} >
           <Icon name="tool" size={23} color={colors.primary} />
           <View style={uiStyles.sectionHeaderText}><Text style={[{ color: colors.text }, uiStyles.cardHeading]}>Emergency tools</Text><Text style={{ color: colors.textSecondary }}>SOS signal · daylight left · kit checklists · survival drills</Text></View>
         </TouchableOpacity>
@@ -242,7 +242,7 @@ export const EmergencyScreen: React.FC = () => {
             );
           })}
         </View>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('SurvivalManual')} style={uiStyles.callout}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open the full Survival Manual" onPress={() => navigation.navigate('SurvivalManual')} style={uiStyles.callout}>
           <Icon name="book-open" size={22} color={HUE.lime800} />
           <Text style={[{ color: colors.text }, uiStyles.calloutTitle]}>Full Survival Manual (water, fire, shelter, food, plants, first aid...)</Text>
           <Icon name="chevron-right" size={20} color={colors.textMuted} />

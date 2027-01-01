@@ -30,7 +30,7 @@ export function KnowledgeGraphSection({ cards, onReview }: { cards: KnowledgeCar
     <Text style={[s.note, { color: colors.textSecondary }]}>Overdue knowledge is labelled for review and excluded from approved recall. Original claims and historical source dates are preserved.</Text>
     <View style={s.row}>
       {REVIEW_WINDOWS.map(d => <TouchableOpacity key={d} style={[s.chip, { borderColor: d === days ? colors.primary : colors.border }]}
-        onPress={() => useKnowledgeReviewPrefs.getState().setDays(d)} accessibilityRole="radio" accessibilityState={{ selected: d === days }} testID={`learning-review-days-${d}`}>
+        onPress={() => useKnowledgeReviewPrefs.getState().setDays(d)} accessibilityRole="radio" accessibilityLabel={d ? `${d} days` : 'No age limit'} accessibilityState={{ selected: d === days }} testID={`learning-review-days-${d}`}>
         <Text style={{ color: colors.text }}>{d ? `${d} days` : 'No age limit'}</Text>
       </TouchableOpacity>)}
     </View>
@@ -43,7 +43,7 @@ export function KnowledgeGraphSection({ cards, onReview }: { cards: KnowledgeCar
       <Text style={[s.note, { color: colors.textMuted }]}>Explore related stored claims and findings within one subject. Links show shared words, not verified causal or factual relationships.</Text>
       <View style={s.row}>
         {topics.slice(0, 80).map(t => <TouchableOpacity key={t} onPress={() => { setTopic(t); setSelected(''); }}
-          style={[s.chip, { borderColor: t === current ? colors.primary : colors.border }]} accessibilityRole="radio" accessibilityState={{ selected: t === current }}>
+          style={[s.chip, { borderColor: t === current ? colors.primary : colors.border }]} accessibilityRole="radio" accessibilityLabel={t} accessibilityState={{ selected: t === current }}>
           <Text style={{ color: colors.text }}>{t}</Text>
         </TouchableOpacity>)}
       </View>
@@ -52,20 +52,20 @@ export function KnowledgeGraphSection({ cards, onReview }: { cards: KnowledgeCar
         <Text style={[s.title, { color: colors.text }]}>{node.title}</Text>
         <Text selectable style={[s.note, { color: colors.text }]}>{node.text}</Text>
         <Text style={[s.small, { color: colors.textSecondary }]}>{node.status}{node.source ? ` - ${node.source}` : ''}{node.reviewDue ? ` - ${node.reviewDue}` : ''}</Text>
-        {node.origin === 'claim' && <TouchableOpacity style={styles.tap} accessibilityRole="button" onPress={() => onReview(node.deep.id)} testID="learning-graph-review">
+        {node.origin === 'claim' && <TouchableOpacity style={styles.tap} accessibilityRole="button" onPress={() => onReview(node.deep.id)} testID="learning-graph-review" accessibilityLabel={"Open evidence and review"} >
           <Text style={{ color: colors.primary }}>Open evidence and review</Text>
         </TouchableOpacity>}
         {node.origin === 'finding' && <FindingEvidencePanel key={node.deep.id} id={node.deep.id} />}
         {connected.map(e => {
           const id = e.from === node.id ? e.to : e.from;
           const other = graph.nodes.find(c => c.id === id);
-          return <TouchableOpacity key={id} style={styles.tap} accessibilityRole="button" onPress={() => setSelected(id)}>
+          return <TouchableOpacity key={id} style={styles.tap} accessibilityRole="button" accessibilityLabel={`Shared with ${other?.title ?? id}`} onPress={() => setSelected(id)}>
             <Text style={{ color: colors.primary }}>{other?.title ?? id}</Text>
             <Text style={[s.small, { color: colors.textMuted }]}>Shared: {e.terms.join(', ')}</Text>
           </TouchableOpacity>;
         })}
       </View>}
-      {graph.nodes.map(c => <TouchableOpacity key={c.id} onPress={() => setSelected(c.id)} accessibilityRole="button"
+      {graph.nodes.map(c => <TouchableOpacity key={c.id} onPress={() => setSelected(c.id)} accessibilityRole="button" accessibilityLabel={c.title}
         style={[s.button, { borderColor: selected === c.id ? colors.primary : colors.border }]} testID={`learning-graph-node-${c.id}`}>
         <Text style={{ color: colors.text }}>{c.title}</Text>
         <Text style={[s.small, { color: colors.textMuted }]}>{c.status}{c.reviewDue ? ' - review due' : ''}</Text>

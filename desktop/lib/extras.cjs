@@ -213,9 +213,9 @@ const MAIL_PASS_KEY = 'mail.password';
  * grants, so a disabled switch stops further actions immediately.
  */
 const HOST_APPROVAL_ACTIONS = {
-  'screen:look': 'screen:look', 'screen:click': 'screen:click', 'screen:type': 'screen:type', 'screen:key': 'screen:key',
+  'screen:click': 'screen:click', 'screen:type': 'screen:type', 'screen:key': 'screen:key',
   'screen:scroll': 'screen:scroll', 'screen:drag': 'screen:drag', 'screen:launch': 'screen:launch', 'screen:focus': 'screen:focus',
-  'screen:wait': 'screen:wait', 'screen:window': 'screen:window', 'screen:clipboard': 'screen:clipboard', 'screen:frame': 'screen:frame', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
+  'screen:window': 'screen:window', 'screen:clipboard': 'screen:clipboard', 'screen:frame': 'screen:frame', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
   'connected:save': 'connected:save', 'connected:remove': 'connected:remove', 'ocr:provision': 'ocr:provision',
   'paper:task:register': 'paper:task:register', 'paper:task:unregister': 'paper:task:unregister', 'paper:run:now': 'paper:run:now',
 };
@@ -225,6 +225,8 @@ const TRUSTED_ONLY_ACTIONS = new Set([
   'paper:status', 'paper:config:get', 'paper:config:save', 'paper:schedule:set', 'program:check',
 ]);
 const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait|window|clipboard)$/;
+/** Read-only screen actions: allowed for the trusted window while screen control is on, without a prompt each time. */
+const SCREEN_READ_ACTIONS = new Set(['screen:look', 'screen:wait']);
 const FRAME_SESSION_MS = 2 * 60 * 1000;
 
 function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender, settings, paperTestOptions } = {}) {
@@ -431,6 +433,10 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
             throw error;
           }
         }
+        if (SCREEN_READ_ACTIONS.has(name)) {
+          if (!screenEnabled()) throw new Error('Screen control is off. Turn it on under Coding rules first.');
+          return await fn(screenLib.hostRequest(req));
+        }
         if (name === 'screen:frame') {
           const senderId = e && e.sender ? e.sender.id : undefined;
           if (!frameSession || frameSession.senderId !== senderId || frameSession.until <= Date.now()) {
@@ -468,4 +474,4 @@ function stopAll() {
   try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen, screenFrame, listDisplays, explicitDisplay, ocrScreenText, readScreenText, displayPhysicalRect, chooseDisplay, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS, connectedProjects, ocrProvisioning };
+module.exports = { register, stopAll, captureScreen, screenFrame, listDisplays, explicitDisplay, ocrScreenText, readScreenText, displayPhysicalRect, chooseDisplay, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS, SCREEN_READ_ACTIONS, connectedProjects, ocrProvisioning };

@@ -17,7 +17,7 @@ const READ_TOOLS = new Set([
   'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'check_writing_style', 'review_skill', 'triage_log', 'invoice_total', 'check_docs_drift',
   'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'draft_coding_rule', 'step_plan', 'build_gate_plan',
   'delegate_task',
-  'list_checkpoints', 'checkpoint_diff', 'browse_resume',
+  'list_checkpoints', 'checkpoint_diff', 'browse_resume', 'screen_look', 'screen_wait',
 ]);
 
 /** Local code and page writes. They save files in the project work folder, so they run without a prompt. */

@@ -346,7 +346,7 @@ const SortPanel: React.FC<SortPanelProps> = ({ filterState, setSortOption, style
     <View style={styles.filterChipWrap}>
       {SORT_OPTIONS.map(option => (
         <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.sort === option.key && styles.filterChipActive]} onPress={() => setSortOption(option.key)}
-          accessibilityRole="button" accessibilityState={{ selected: filterState.sort === option.key }}>
+          accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: filterState.sort === option.key }}>
           <Icon name={option.icon} size={12} color={filterState.sort === option.key ? colors.primary : colors.textSecondary} />
           <Text style={[styles.filterChipText, filterState.sort === option.key && styles.filterChipTextActive]}>{option.label}</Text>
         </TouchableOpacity>

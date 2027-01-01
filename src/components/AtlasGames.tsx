@@ -111,7 +111,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
   const [answer, setAnswer] = useState(0);
   const [score, setScore] = useState(0);
   const start = (id: typeof game) => { setGame(id); setBoard(emptyBoard()); setTarget(Math.floor(Math.random()*100)+1); setGuess(50); setAttempts(0); setSubmittedGuess(null); setLastMathCorrect(null); setScore(0); setA(Math.ceil(Math.random()*12)); setB(Math.ceil(Math.random()*12)); setWord(WORDS[Math.floor(Math.random() * WORDS.length)]); setLetters([]); setTriviaIndex(0); setTriviaScore(0); setTriviaAnswered(false); setSnake(newSnake()); setMines(newMineGrid()); setPlacingFlags(false); setGrid2048(spawn2048(spawn2048(empty2048()))); setScore2048(0); setRpsScore({ wins: 0, losses: 0, draws: 0 }); setRpsResult('Choose rock, paper or scissors.'); setMemoryCards([1,2,3,4,1,2,3,4].sort(() => Math.random()-0.5)); setMemoryOpen([]); setMemoryMatched([]); };
-  const press = (label: string, fn: () => void) => <TouchableOpacity onPress={fn} style={[uiStyles.screenPad, { backgroundColor: colors.surface, borderColor: colors.border }, uiStyles.card]}><Text style={[{ color: colors.text }, uiStyles.sectionTitle]}>{label}</Text></TouchableOpacity>;
+  const press = (label: string, fn: () => void) => <TouchableOpacity onPress={fn} style={[uiStyles.screenPad, { backgroundColor: colors.surface, borderColor: colors.border }, uiStyles.card]} accessibilityLabel={label}><Text style={[{ color: colors.text }, uiStyles.sectionTitle]}>{label}</Text></TouchableOpacity>;
   const tic = (idx: number) => {
     if (winner(board) || board[idx]) return;
     const next = [...board]; next[idx] = 1;
@@ -156,7 +156,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
       {game === 'tic' && <>
         <Text style={[{ color: colors.text }, uiStyles.titleMb12]}>{winner(board) === 1 ? 'You win!' : winner(board) === 2 ? 'Atlas wins' : winner(board) === 3 ? 'Draw!' : 'Your turn - X'}</Text>
         {[0,1,2].map(row => <View key={row} style={uiStyles.centerRow}>
-          {[0,1,2].map(col => { const i = row*3+col; return <TouchableOpacity key={i} onPress={() => tic(i)} style={[uiStyles.memoryCard, { backgroundColor: colors.surface }, uiStyles.borderOne, { borderColor: colors.border }, uiStyles.centerBoth]}><Text style={[{ color: colors.text }, uiStyles.bigText]}>{board[i] === 1 ? 'X' : board[i] === 2 ? 'O' : ''}</Text></TouchableOpacity>; })}
+          {[0,1,2].map(col => { const i = row*3+col; return <TouchableOpacity key={i} onPress={() => tic(i)} style={[uiStyles.memoryCard, { backgroundColor: colors.surface }, uiStyles.borderOne, { borderColor: colors.border }, uiStyles.centerBoth]} accessibilityLabel={`Tic-tac-toe square ${i + 1}${board[i] ? `, ${board[i] === 1 ? "X" : "O"}` : ", empty"}`}><Text style={[{ color: colors.text }, uiStyles.bigText]}>{board[i] === 1 ? 'X' : board[i] === 2 ? 'O' : ''}</Text></TouchableOpacity>; })}
         </View>)}
         {press('New round', () => setBoard(emptyBoard))}
       </>}
@@ -164,7 +164,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
         <Text style={[{ color: colors.text }, uiStyles.titleMb12]}>Find the number between 1 and 100. Attempts: {attempts}</Text>
         <Text style={[{ color: colors.text }, uiStyles.bigCenter]}>{guess}</Text>
         <View style={uiStyles.spaceAroundRow}>
-          {[-10,-1,1,10].map(delta => <TouchableOpacity key={delta} onPress={() => setGuess(v => Math.max(1,Math.min(100,v+delta)))} style={[uiStyles.pad12, { backgroundColor: colors.surface }, uiStyles.round8]}><Text style={{ color: colors.text }}>{delta > 0 ? '+' : ''}{delta}</Text></TouchableOpacity>)}
+          {[-10,-1,1,10].map(delta => <TouchableOpacity key={delta} onPress={() => setGuess(v => Math.max(1,Math.min(100,v+delta)))} style={[uiStyles.pad12, { backgroundColor: colors.surface }, uiStyles.round8]} accessibilityLabel={`${delta > 0 ? "Increase" : "Decrease"} guess by ${Math.abs(delta)}`}><Text style={{ color: colors.text }}>{delta > 0 ? '+' : ''}{delta}</Text></TouchableOpacity>)}
         </View>
         {press('Submit guess', () => { if (submittedGuess !== target) { setSubmittedGuess(guess); setAttempts(v=>v+1); } })}
         {submittedGuess !== null && <Text style={[{ color: colors.text }, uiStyles.mb15]}>{submittedGuess === target ? 'Correct. Secret number found.' : submittedGuess < target ? 'Go higher' : 'Go lower'}</Text>}
@@ -173,7 +173,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
       {game === 'math' && <>
         <Text style={[{ color: colors.text }, uiStyles.titleText]}>Score: {score}</Text>
         <Text style={[uiStyles.bigText, { color: colors.text }, uiStyles.centeredMv25]}>{a} × {b} = ?</Text>
-        <View style={uiStyles.centerWrap}>{[0,1,2,3,4,5,6,7,8,9].map(n => <TouchableOpacity key={n} onPress={() => setAnswer(v => Number(String(v)+n) % 10000)} style={[uiStyles.pad18Margin5, { backgroundColor: colors.surface }, uiStyles.round9]}><Text style={[{ color: colors.text }, uiStyles.headingText]}>{n}</Text></TouchableOpacity>)}</View>
+        <View style={uiStyles.centerWrap}>{[0,1,2,3,4,5,6,7,8,9].map(n => <TouchableOpacity key={n} onPress={() => setAnswer(v => Number(String(v)+n) % 10000)} style={[uiStyles.pad18Margin5, { backgroundColor: colors.surface }, uiStyles.round9]} accessibilityLabel={`Number ${n}`}><Text style={[{ color: colors.text }, uiStyles.headingText]}>{n}</Text></TouchableOpacity>)}</View>
         <Text style={[uiStyles.bigCenterXl, { color: colors.text }, uiStyles.margin15]}>{answer}</Text>
         {press('Clear', () => setAnswer(0))}
         {lastMathCorrect !== null && <Text style={{ color: colors.text }}>{lastMathCorrect ? 'Correct.' : 'Not quite. Keep practicing.'}</Text>}
@@ -198,7 +198,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
             if (memoryOpen.length === 1 && memoryCards[memoryOpen[0]] === value) {
               setMemoryMatched(current => [...current, memoryOpen[0], i]); setMemoryOpen([]);
             } else setMemoryOpen(current => [...current, i]);
-          }} style={[uiStyles.chessCell, { borderColor: colors.border, backgroundColor: colors.surface }, uiStyles.centerContent]}><Text style={[{ color: colors.text }, uiStyles.bigXl]}>{memoryMatched.includes(i) || memoryOpen.includes(i) ? value : '?'}</Text></TouchableOpacity>)}
+          }} style={[uiStyles.chessCell, { borderColor: colors.border, backgroundColor: colors.surface }, uiStyles.centerContent]} accessibilityLabel={`Memory card ${i + 1}${memoryMatched.includes(i) || memoryOpen.includes(i) ? `, ${value}` : ", hidden"}`}><Text style={[{ color: colors.text }, uiStyles.bigXl]}>{memoryMatched.includes(i) || memoryOpen.includes(i) ? value : '?'}</Text></TouchableOpacity>)}
         </View>
         <Text style={[{ color: colors.textSecondary }, uiStyles.mb12]}>Choose two cards. If they differ, tap another card to hide them and try again.</Text>
         {press('New round', () => start('memory'))}
@@ -228,7 +228,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
             if (mineResult(mines) !== 'playing') return;
             if (placingFlags) { if (!cell.revealed) setMines(cells => cells.map((c, i) => i === index ? { ...c, flagged: !c.flagged } : c)); }
             else setMines(cells => revealMines(cells, index));
-          }} style={[uiStyles.sudokuCell, { borderColor: colors.border }, uiStyles.round5, { backgroundColor: colors.surface }, uiStyles.centerContent]}><Text style={[{ color: colors.text }, uiStyles.headingStrong]}>{cell.flagged ? '⚑' : cell.revealed ? (cell.mine ? '✕' : cell.nearby || '') : '?'}</Text></TouchableOpacity>)}
+          }} style={[uiStyles.sudokuCell, { borderColor: colors.border }, uiStyles.round5, { backgroundColor: colors.surface }, uiStyles.centerContent]} accessibilityLabel={`Minesweeper square ${index + 1}${cell.revealed ? ", revealed" : cell.flagged ? ", flagged" : ", hidden"}`}><Text style={[{ color: colors.text }, uiStyles.headingStrong]}>{cell.flagged ? '⚑' : cell.revealed ? (cell.mine ? '✕' : cell.nearby || '') : '?'}</Text></TouchableOpacity>)}
         </View>
         {press('New minefield', () => start('mines'))}
       </>}
@@ -253,7 +253,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
         <Text style={[{ color: colors.text }, uiStyles.wordDisplay]}>{word.split('').map(l => letters.includes(l) ? l : '_').join(' ')}</Text>
         {word.split('').every(l => letters.includes(l)) ? <Text style={{ color: colors.text }}>You solved it!</Text> : letters.filter(l => !word.includes(l)).length >= 6 ? <Text style={{ color: colors.text }}>Out of guesses! The word was {word}.</Text> :
           <View style={uiStyles.centerWrap}>
-            {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(letter => <TouchableOpacity key={letter} disabled={letters.includes(letter)} onPress={() => setLetters(v => [...v, letter])} style={[uiStyles.keyTile, { borderColor: colors.border }, uiStyles.round7, { backgroundColor: colors.surface, opacity: letters.includes(letter) ? OPACITY_0_3 : OPACITY_1 }]}><Text style={{ color: colors.text }}>{letter}</Text></TouchableOpacity>)}
+            {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(letter => <TouchableOpacity key={letter} disabled={letters.includes(letter)} onPress={() => setLetters(v => [...v, letter])} style={[uiStyles.keyTile, { borderColor: colors.border }, uiStyles.round7, { backgroundColor: colors.surface, opacity: letters.includes(letter) ? OPACITY_0_3 : OPACITY_1 }]} accessibilityLabel={`Letter ${letter}`}><Text style={{ color: colors.text }}>{letter}</Text></TouchableOpacity>)}
           </View>}
         {press('New word', () => start('word'))}
       </>}

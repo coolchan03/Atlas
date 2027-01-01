@@ -261,8 +261,8 @@ export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdropPress} onPress={onClose} testID="improve-sheet-backdrop">
-          <Pressable style={styles.sheet} onPress={keepPress} testID="improve-sheet">
+        <Pressable style={styles.backdropPress} onPress={onClose} testID="improve-sheet-backdrop" accessibilityLabel="Close improve prompt sheet">
+          <Pressable style={styles.sheet} onPress={keepPress} testID="improve-sheet" accessibilityLabel="Improve prompt panel">
             <View style={styles.header}>
               <Text style={styles.headerTitle}>{imageMode ? 'Improve image prompt' : 'Improve prompt'}</Text>
               <TouchableOpacity testID="improve-close" accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.headerButton}>

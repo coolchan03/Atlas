@@ -47,7 +47,7 @@ export const ContinueCard: React.FC<{ navigation: any }> = ({ navigation }) => {
     <View style={styles.wrap} testID="home-continue">
       {!!next && !hidden && row({ icon: 'book', title: `Continue ${next.language}: ${next.title}`, meta: 'Next square on your board. Press and hold, or swipe, to hide', onPress: () => navigation.navigate('Language'), testID: 'home-continue-learn', dismissible: true })}
       {!!next && hidden && (
-        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-learn-show" accessibilityRole="button">
+        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-learn-show" accessibilityRole="button" accessibilityLabel={"Show “Continue learning” again"} >
           <Text style={[styles.meta, { color: colors.textMuted }]}>Show “Continue learning” again</Text>
         </TouchableOpacity>
       )}

@@ -52,6 +52,6 @@ export const LearnHubScreen: React.FC = () => (
 );
 
 const styles = StyleSheet.create({
-  content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+  content: { width: '100%' as const, maxWidth: 1100, alignSelf: 'center' as const, padding: SPACING.lg, paddingBottom: SPACING.xxl },
   intro: { ...TYPOGRAPHY.bodySmall, marginBottom: SPACING.md },
 });

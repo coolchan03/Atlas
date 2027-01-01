@@ -21,6 +21,8 @@ export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = [
       'Browser agent can click by words, fill fields by label and wait for pages.',
       'The Windows app can move and copy files, make folders and open Start menu apps after your yes.',
       'The Studio hub shows only working local tools: Artifacts, Spaces and Memory.',
+      'Screens are easier to use on tablets and desktops, controls have screen-reader labels, and presentation export works on every platform.',
+      'Windows Agent mode checks scope and screen state before acting, and screen looks no longer ask for approval each time.',
     ],
   },
   {

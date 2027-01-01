@@ -1,12 +1,13 @@
 /* eslint-disable prefer-template, max-params */
 import { pick } from '../utils/pick';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { defaultPresentationSlides, PRESENTATION_TEMPLATES, SLIDE_LAYOUTS, slideHasBullets, cleanPresentationSlides,
   type PresentationSlide, type PresentationStyleId } from '../services/presentationTemplates';
 import { SlidePreview } from '../components/SlidePreview';
@@ -32,6 +33,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
   // Hydrated once from the params the screen opened with; later param changes must not replace what the person is editing.
   const [initialGiven] = useState(given);
   const { colors } = useTheme();
+  const wide = useWideLayout(1000);
   const [slides, setSlides] = useState<PresentationSlide[]>(defaultPresentationSlides);
   const [active, setActive] = useState(0);
   const [styleId, setStyleId] = useState<PresentationStyleId>('minimal');
@@ -104,7 +106,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
     try {
       const exported = await exportPresentation(slides, template, name, format);
       setLastExport(exported);
-      Alert.alert('Presentation saved', exported.name + ' is in Downloads / Atlas. You can also share it from this screen.',
+      Alert.alert('Presentation saved', exported.name + ' was saved. On Android and the desktop app it is in Downloads / Atlas. You can also share it from this screen.',
         [{ text: 'OK' }, { text: 'Share', onPress: () => sharePresentation(exported).catch(e => Alert.alert('Share failed', whatToTry(e))) }]);
     } catch (error: any) {
       Alert.alert('Export failed', whatToTry(error));
@@ -139,7 +141,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
           <ConnectButton />
         </View>
       )}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={staticStyles.h33}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[staticStyles.h33, wide.column]}>
         <View>{label('File name')}{field(name, text => setName(text.slice(0, 70)), 'Presentation name')}</View>
         <View>
           {label('Choose a PowerPoint template')}
@@ -201,20 +203,14 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
         </View>
         <View style={[staticStyles.h28, { borderColor: colors.border }]}>
           <Text style={[staticStyles.h29, { color: colors.text }]}>Export</Text>
-          {Platform.OS === 'android' ? (
-            <>
-              <Text style={{ color: colors.textSecondary }}>Files are saved to Downloads / Atlas. Text and shapes remain editable in PowerPoint.</Text>
-              <View style={staticStyles.h30}>
-                {action('PowerPoint (.pptx)', () => save('pptx'), 'monitor', !!busy)}
-                {action('PDF (.pdf)', () => save('pdf'), 'file-text', !!busy)}
-                {lastExport && action('Share last export', () =>
-                  sharePresentation(lastExport).catch(e => Alert.alert('Share failed', whatToTry(e))),
-                  'share-2', !!busy)}
-              </View>
-            </>
-          ) : (
-            <Text style={{ color: colors.textSecondary }}>Export to PowerPoint or PDF is available in the Android app.</Text>
-          )}
+          <Text style={{ color: colors.textSecondary }}>Files are saved to Downloads / Atlas on Android and the desktop app, or kept in Atlantis on other devices, where you can share them. Text and shapes remain editable in PowerPoint.</Text>
+          <View style={staticStyles.h30}>
+            {action('PowerPoint (.pptx)', () => save('pptx'), 'monitor', !!busy)}
+            {action('PDF (.pdf)', () => save('pdf'), 'file-text', !!busy)}
+            {lastExport && action('Share last export', () =>
+              sharePresentation(lastExport).catch(e => Alert.alert('Share failed', whatToTry(e))),
+              'share-2', !!busy)}
+          </View>
           {!!busy && <View style={staticStyles.h31}>
             <ActivityIndicator color={colors.primary} accessibilityLabel={`Exporting ${busy.toUpperCase()}`} />
             <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary }}>Exporting {busy.toUpperCase()}...</Text>

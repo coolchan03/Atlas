@@ -1,4 +1,5 @@
 import { useLatest } from '../hooks/useLatest';
+import { useWideLayout } from '../hooks/useWideLayout';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet, View,
@@ -86,6 +87,7 @@ export const ProjectEditScreen: React.FC = () => {
   const [protectPin2, setProtectPin2] = useState('');
   const [protectBusy, setProtectBusy] = useState(false);
   const { colors } = useTheme();
+  const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
 
   const { goTo } = useSpotlightTour();
@@ -216,7 +218,7 @@ export const ProjectEditScreen: React.FC = () => {
 
         <ScrollView
           style={styles.content}
-          contentContainerStyle={styles.contentContainer}
+          contentContainerStyle={[styles.contentContainer, wide.column]}
           keyboardShouldPersistTaps="handled"
         >
           {/* Name */}
@@ -225,7 +227,7 @@ export const ProjectEditScreen: React.FC = () => {
               <Text style={styles.label}>Type</Text>
               <View style={styles.typeRow}>
                 {PROJECT_TYPES.map((t) => (
-                  <TouchableOpacity key={t.id} testID={`project-type-${t.id}`} accessibilityRole="button" accessibilityState={{ selected: kind === t.id }}
+                  <TouchableOpacity key={t.id} testID={`project-type-${t.id}`} accessibilityRole="button" accessibilityLabel={t.name} accessibilityState={{ selected: kind === t.id }}
                     onPress={() => {
                       setKind(t.id);
                       // Starting instructions and agent follow the type, but never replace what the person wrote or chose.
@@ -323,6 +325,7 @@ export const ProjectEditScreen: React.FC = () => {
                 key={t.id}
                 testID={`project-preset-${t.id}`}
                 accessibilityRole="button"
+                accessibilityLabel={t.label}
                 accessibilityState={{ selected: formData.toolPreset === t.id }}
                 onPress={() => setFormData((f) => ({ ...f, toolPreset: t.id }))}
                 style={[styles.typeChip, formData.toolPreset === t.id && styles.typeChipOn]}

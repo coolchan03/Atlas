@@ -29,7 +29,7 @@ export const TeamMemberPicker: React.FC<{ members: TeamMember[]; onAdd: (member:
   };
   return (
     <View testID="team-add-member-box">
-      <TouchableOpacity testID="team-add-member" onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.toggle}>
+      <TouchableOpacity testID="team-add-member" onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={open ? 'Close the role list' : 'Add a member role'} accessibilityState={{ expanded: open }} style={styles.toggle}>
         <Icon name={open ? 'chevron-up' : 'plus'} size={16} color={colors.primary} />
         <Text style={styles.link}>{open ? 'Close the role list' : 'Add a member'}</Text>
       </TouchableOpacity>

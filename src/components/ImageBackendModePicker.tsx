@@ -37,7 +37,7 @@ export const ImageBackendModePicker: React.FC<{ backend?: string }> = ({ backend
               <TouchableOpacity key={option.id} testID={`image-engine-${option.id}`} accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 onPress={() => updateSettings({ imageBackendMode: option.id, imageUseOpenCL: option.id !== 'cpu' })}
-                style={[staticStyles.h5, { borderColor: on ? colors.primary : colors.border }]}>
+                style={[staticStyles.h5, { borderColor: on ? colors.primary : colors.border }]} accessibilityLabel={option.name}>
                 <Text style={{ color: on ? colors.primary : colors.text }}>{option.name}</Text>
               </TouchableOpacity>
             );

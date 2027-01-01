@@ -53,6 +53,21 @@ describe('writable root path checks', () => {
     expect(writablePathRefusal(makeCall('run_shell', { command: 'dir', folder: 'C:/Windows' }, 'proj-1'))).toMatch(/outside this project's writable roots/);
     expect(writablePathRefusal(makeCall('run_shell', { command: 'dir', folder: 'C:/Projects/Books' }, 'proj-1'))).toBeUndefined();
   });
+
+  it('covers the Windows move, copy and make-folder tools for both sides of a change', () => {
+    useWritableRoots.getState().addRoot(scopeForProject('proj-win'), 'C:/Projects/Books');
+    const inside = (name: string, args: Record<string, unknown>) => writablePathRefusal(makeCall(name, args, 'proj-win'));
+    expect(inside('move_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Projects/Books/b.txt' })).toBeUndefined();
+    expect(inside('move_file', { from: 'C:/Windows/a.txt', to: 'C:/Projects/Books/a.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('move_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Windows/a.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('copy_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Projects/Books/b.txt' })).toBeUndefined();
+    // A copy reads its source too, so a source outside the roots is refused even when the copy goes inside.
+    expect(inside('copy_file', { from: 'C:/Windows/a.txt', to: 'C:/Projects/Books/b.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('copy_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Users/Sam/Desktop/a.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('create_folder', { path: 'C:/Projects/Books/Invoices' })).toBeUndefined();
+    expect(inside('create_folder', { path: 'C:/Windows/Invoices' })).toMatch(/outside this project's writable roots/);
+    expect(inside('create_folder', {})).toMatch(/no target path/);
+  });
 });
 
 describe('dry-run preview and undo helpers', () => {

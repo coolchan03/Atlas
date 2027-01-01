@@ -25,7 +25,7 @@ export function AgentChip({ styles, colors, onSelect }: { styles: any; colors: a
   const pick = (id: string | null) => { setActive(id); onSelect?.(id); setOpen(false); };
   return (
     <>
-      <TouchableOpacity style={styles.headerProjectRow} onPress={() => setOpen(true)} testID="agent-selector">
+      <TouchableOpacity style={styles.headerProjectRow} onPress={() => setOpen(true)} testID="agent-selector" accessibilityLabel={`Choose agent. Current: ${active ? active.name : "No agent"}`}>
         {active
           ? <AgentPortrait agent={active} size={20} decorative testID="agent-selector-portrait" />
           : <Icon name="user" size={11} color={colors.textMuted} />}
@@ -34,14 +34,14 @@ export function AgentChip({ styles, colors, onSelect }: { styles: any; colors: a
         </Text>
       </TouchableOpacity>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <TouchableOpacity style={local.backdrop} activeOpacity={1} onPress={() => setOpen(false)}>
+        <TouchableOpacity style={local.backdrop} activeOpacity={1} onPress={() => setOpen(false)} accessibilityLabel="Close agent picker">
           <View style={[local.sheet, { backgroundColor: colors.surface }]}>
             <Text style={[local.title, { color: colors.text }]}>Choose agent</Text>
             <ScrollView style={local.list}>
               {rows.map((a) => {
                 const on = a.id === activeId;
                 return (
-                  <TouchableOpacity key={a.key} style={local.row} onPress={() => pick(a.id)}>
+                  <TouchableOpacity key={a.key} style={local.row} onPress={() => pick(a.id)} accessibilityLabel={`Choose agent ${a.name}`}>
                     <Icon name={on ? 'check-circle' : 'circle'} size={18} color={on ? colors.primary : colors.textMuted} />
                     {a.agent ? <View style={local.portraitWrap}><AgentPortrait agent={a.agent} size={28} decorative testID={`agent-picker-portrait-${a.key}`} /></View> : null}
                     <View style={local.rowText}>

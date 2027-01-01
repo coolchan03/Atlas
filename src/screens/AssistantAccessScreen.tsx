@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { AssistantAccessCard } from '../components/AssistantAccessCard';
 import { AppPermissionsCard } from '../components/AppPermissionsCard';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { SIZES } from '../design/tokens';
@@ -17,6 +18,7 @@ export const AssistantAccessScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(920);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="assistant-access-screen">
@@ -28,7 +30,7 @@ export const AssistantAccessScreen: React.FC = () => {
         <View style={styles.backButton} />
         <ConnectButton />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         <DefaultAssistantCard onOpenLookUp={() => (navigation as any).navigate('LookUp')} />
         <NudgesCard group="Reminders and tips" />
         <AssistantAccessCard />

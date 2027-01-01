@@ -515,10 +515,10 @@ export const StudyScreen: React.FC = () => {
               <MarkdownText>{v.text}</MarkdownText>
               <SourceChips nums={[...new Set([...v.text.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))]} sources={v.sources} onOpen={openSource} colors={colors} />
               <View style={uiStyles.rowSpaced}>
-                <TouchableOpacity accessibilityRole="button" onPress={() => { void shareText(v); }} style={uiStyles.mrLarge}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share" onPress={() => { void shareText(v); }} style={uiStyles.mrLarge}>
                   <Text style={[{ color: colors.primary }, uiStyles.body]}>Share</Text>
                 </TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" onPress={() => { void saveText(v); }} style={uiStyles.touchTarget}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save as file in Markdown" onPress={() => { void saveText(v); }} style={uiStyles.touchTarget}>
                   <Text style={[{ color: colors.primary }, uiStyles.body]}>Save as file (Markdown)</Text>
                 </TouchableOpacity>
               </View>
@@ -606,12 +606,12 @@ export const StudyScreen: React.FC = () => {
                 </TouchableOpacity>
               ))}
               <View style={uiStyles.chipRow}>
-                <TouchableOpacity accessibilityRole="button" testID="export-briefing" onPress={() => { void saveBriefing(v, 'transcript'); }} style={uiStyles.tab}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Export transcript" testID="export-briefing" onPress={() => { void saveBriefing(v, 'transcript'); }} style={uiStyles.tab}>
                   <Icon name="download" size={18} color={colors.primary} />
                   <Text style={[{ color: colors.primary }, uiStyles.tabLabel]}>Export transcript</Text>
                 </TouchableOpacity>
                 {!!v.headlines?.length && (
-                  <TouchableOpacity accessibilityRole="button" testID="export-briefing-summary" onPress={() => { void saveBriefing(v, 'summary'); }} style={uiStyles.tabPlain}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Export news summary" testID="export-briefing-summary" onPress={() => { void saveBriefing(v, 'summary'); }} style={uiStyles.tabPlain}>
                     <Icon name="file-text" size={18} color={colors.primary} />
                     <Text style={[{ color: colors.primary }, uiStyles.tabLabel]}>Export news summary</Text>
                   </TouchableOpacity>
@@ -638,7 +638,7 @@ export const StudyScreen: React.FC = () => {
                 );
               })()}
               <View style={[card, uiStyles.mtTiny]}>
-                <TouchableOpacity accessibilityRole="button" onPress={() => { void savePowerPoint(v); }} style={[uiStyles.rowCenter, uiStyles.touchTarget]}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save as PowerPoint" onPress={() => { void savePowerPoint(v); }} style={[uiStyles.rowCenter, uiStyles.touchTarget]}>
                   <Icon name="file-text" size={18} color={colors.primary} />
                   <Text style={[{ color: colors.primary }, uiStyles.tabLabel]}>Save as PowerPoint (.pptx)</Text>
                 </TouchableOpacity>
@@ -749,7 +749,7 @@ export const StudyScreen: React.FC = () => {
         </TouchableOpacity>}
         {busy && <Text style={[{ color: colors.textSecondary }, uiStyles.topSmall]}>{/\.\.\.$/.test(busy) ? busy : 'Working on it'} - this can take a few minutes on a phone.</Text>}
         {busy && /^(Planning|Writing part)/.test(busy) && (
-          <TouchableOpacity onPress={() => { stopEpisode.current = true; }} accessibilityRole="button" style={uiStyles.buttonLeft}>
+          <TouchableOpacity onPress={() => { stopEpisode.current = true; }} accessibilityRole="button" accessibilityLabel="Stop and keep what is written" style={uiStyles.buttonLeft}>
             <Text style={[{ color: colors.primary }, uiStyles.body]}>Stop and keep what is written</Text>
           </TouchableOpacity>
         )}

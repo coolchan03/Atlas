@@ -64,6 +64,7 @@ export const ExplainResults: React.FC<Props> = ({ title, results }) => {
   return (
     <View style={[styles.box, { borderColor: colors.border }]} testID="explain-results">
       <Text style={[styles.title, { color: colors.text }]}>Ask the model</Text>
+      <Text style={[styles.label, { color: colors.textSecondary }]}>Your question (optional)</Text>
       <TextInput value={question} onChangeText={setQuestion} placeholder="Your question about these results (optional)" placeholderTextColor={colors.textMuted}
         accessibilityLabel="Your question about these results" testID="explain-question"
         style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
@@ -85,6 +86,7 @@ export const ExplainResults: React.FC<Props> = ({ title, results }) => {
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h3 },
+  label: { ...TYPOGRAPHY.label },
   note: { ...TYPOGRAPHY.bodySmall },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

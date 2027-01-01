@@ -93,7 +93,7 @@ export const CompassScreen: React.FC = () => {
     <SafeAreaView style={styles.screen}>
       <ScreenBackground screenKey="Compass" />
       <ScreenHeader title="Compass" colors={headerColors} right={
-        <TouchableOpacity accessibilityRole="button" onPress={() => setLevelMode((v) => !v)} testID="compass-level-toggle" style={[styles.modeButton, { borderColor: INK_FAINT }]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={levelMode ? 'Switch to compass view' : 'Switch to level view'} onPress={() => setLevelMode((v) => !v)} testID="compass-level-toggle" style={[styles.modeButton, { borderColor: INK_FAINT }]}>
           <Text style={{ color: ink }}>{levelMode ? 'Compass' : 'Level'}</Text>
         </TouchableOpacity>
       } />

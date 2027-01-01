@@ -36,15 +36,12 @@ it('shows each template with its own font, and every slide layout changes the pr
   expect(rendered()).toBeTruthy();
 });
 
-it('labels each template and hides Android-only export controls on other platforms', () => {
-  const { Platform } = require('react-native');
+it('labels each template and offers export controls on every platform', () => {
   const view = render(<PresentationScreen />);
   expect(view.getByLabelText('Minimal template')).toBeTruthy();
-  if (Platform.OS !== 'android') {
-    expect(view.queryByLabelText('PowerPoint (.pptx)')).toBeNull();
-    expect(view.queryByLabelText('PDF (.pdf)')).toBeNull();
-    expect(view.getByText(/Export to PowerPoint or PDF is available in the Android app/)).toBeTruthy();
-  }
+  expect(view.getByLabelText('PowerPoint (.pptx)')).toBeTruthy();
+  expect(view.getByLabelText('PDF (.pdf)')).toBeTruthy();
+  expect(view.queryByText(/available in the Android app/)).toBeNull();
 });
 
 function StyleSheetFlatten(style: any): Record<string, any> {

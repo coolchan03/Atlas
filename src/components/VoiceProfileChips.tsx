@@ -9,7 +9,7 @@ import { currentTarget } from '../platform/featureSupport';
 
 const uiStyles = StyleSheet.create({
   scroller: { marginBottom: SPACING.xs },
-  chip: { paddingHorizontal: SPACING.md, paddingVertical: 7, borderRadius: 16, marginRight: SPACING.sm },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: 7, borderRadius: 16, marginRight: SPACING.sm, minHeight: 44, justifyContent: 'center' as const },
   chipLabel: { maxWidth: 220 },
 });
 
@@ -31,8 +31,7 @@ export function VoiceProfileChips({ value, onChange, colors }: {
           <TouchableOpacity
             key={p.id || 'app'}
             onPress={() => onChange(p.id)}
-            style={[uiStyles.chip, { backgroundColor: on ? colors.primary : colors.surface }, uiStyles.chipLabel]}
-          >
+            style={[uiStyles.chip, { backgroundColor: on ? colors.primary : colors.surface }, uiStyles.chipLabel]} accessibilityLabel={p.name}>
             <Text numberOfLines={1} style={[chipText, { color: on ? (colors.onPrimary ?? WHITE) : colors.text }]}>{p.name}</Text>
           </TouchableOpacity>
         );

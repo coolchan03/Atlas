@@ -33,7 +33,7 @@ function CompareBody({ projectId, docs }: { projectId: string; docs: RagDocument
   };
   const picker = (old: boolean) => <View style={styles.group}>
     <Text style={{ color: colors.textSecondary }}>{old ? 'Before / original' : 'After / revised'}</Text>
-    {docs.map(d => <TouchableOpacity key={d.id} disabled={busy} onPress={() => choose(d.id, old)} style={[styles.option, { borderColor: (old ? before : after) === d.id ? colors.primary : colors.border }]}>
+    {docs.map(d => <TouchableOpacity key={d.id} disabled={busy} onPress={() => choose(d.id, old)} style={[styles.option, { borderColor: (old ? before : after) === d.id ? colors.primary : colors.border }]} accessibilityLabel={`${old ? "Before" : "After"} document: ${d.name}`}>
       <Text style={{ color: colors.text }}>{d.name}</Text>
     </TouchableOpacity>)}
   </View>;

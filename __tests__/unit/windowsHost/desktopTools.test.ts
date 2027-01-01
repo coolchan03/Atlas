@@ -117,7 +117,7 @@ it('is a Windows tool that asks first, reached through the tool dispatcher', asy
   const ids = AVAILABLE_TOOLS.map((t) => t.id);
   for (const id of ['screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'screen_clipboard', 'open_in_vscode']) {
     expect(ids).toContain(id);
-    expect(classifyTool(id)).toBe('write');
+    expect(classifyTool(id)).toBe(id === 'screen_look' || id === 'screen_wait' ? 'read' : 'write');
   }
   replies['screen:scroll'] = { scrolled: 'down', times: 3 };
   expect(await runScreenTool('screen_scroll', { direction: 'down' })).toContain('Scrolled down 3 notches.');

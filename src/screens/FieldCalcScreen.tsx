@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { SOLAR_DERATE, fresnelRadiusM, requiredClearanceM, solarPanelWatts } from '../atlasTools/fieldCalc';
 import { headingDrift } from '../atlasTools/navDrift';
@@ -106,10 +107,11 @@ const DriftSection: React.FC<{ colors: Colors }> = ({ colors }) => {
 /** Offline calculators. Each shows its formula and limits next to the result. */
 export const FieldCalcScreen: React.FC = () => {
   const { colors } = useTheme();
+  const wide = useWideLayout(960);
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <ScreenHeader title="Field calculators" colors={colors} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
         <SolarSection colors={colors} />
         <RadioSection colors={colors} />
         <DriftSection colors={colors} />

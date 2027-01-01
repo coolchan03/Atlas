@@ -32,7 +32,7 @@ export const CitationChips: React.FC<{ cites: CheckedCitation[]; testID?: string
     <View testID={testID ?? 'citation-chips'}>
       <View style={st.row}>
         {cites.map((x, i) => (
-          <TouchableOpacity key={i} testID={`chip-${i}`} accessibilityRole="button" onPress={() => setOpen(open === i ? null : i)} style={[st.chip, { borderColor: x.verified ? colors.success : colors.border, backgroundColor: open === i ? colors.surfaceLight : NONE }]}>
+          <TouchableOpacity key={i} testID={`chip-${i}`} accessibilityRole="button" onPress={() => setOpen(open === i ? null : i)} style={[st.chip, { borderColor: x.verified ? colors.success : colors.border, backgroundColor: open === i ? colors.surfaceLight : NONE }]} accessibilityLabel={`Source ${label(x, i)}`}>
             <Text style={[st.small, { color: x.verified ? colors.success : colors.textSecondary }]}>{label(x, i)}</Text>
           </TouchableOpacity>
         ))}

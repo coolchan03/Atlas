@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useEmergencyColors } from '../atlasTools/offGrid';
@@ -42,6 +43,7 @@ const uiStyles = StyleSheet.create({
 });
 
 export const PedometerScreen: React.FC = () => {
+  const wide = useWideLayout();
   const units = useUnits();
   const { colors: base } = useTheme();
   const colors = useEmergencyColors(base);
@@ -114,7 +116,7 @@ export const PedometerScreen: React.FC = () => {
     <SafeAreaView style={[uiStyles.screen, { backgroundColor: colors.background }]}>
       <ScreenBackground screenKey="Pedometer" />
       <ScreenHeader title="Step Counter" colors={colors} />
-      <ScrollView contentContainerStyle={uiStyles.content}>
+      <ScrollView contentContainerStyle={[uiStyles.content, wide.column]}>
         <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, uiStyles.steps]}>
           {steps.toLocaleString()}
         </Text>

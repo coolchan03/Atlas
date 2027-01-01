@@ -83,7 +83,7 @@ export const ModelSettingsScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityState={{ expanded: promptOpen }}
               testID="system-prompt-accordion"
-            >
+             accessibilityLabel={"Default System Prompt"} >
               <Text style={styles.accordionTitle}>Default System Prompt</Text>
               <Icon
                 name={promptOpen ? 'chevron-up' : 'chevron-down'}
@@ -104,7 +104,7 @@ export const ModelSettingsScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ expanded: imageOpen }}
             testID="image-generation-accordion"
-          >
+           accessibilityLabel={"Image Generation"} >
             <Text style={styles.accordionTitle}>Image Generation</Text>
             <Icon
               name={imageOpen ? 'chevron-up' : 'chevron-down'}
@@ -125,7 +125,7 @@ export const ModelSettingsScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ expanded: textOpen }}
             testID="text-generation-accordion"
-          >
+           accessibilityLabel={"Text Generation"} >
             <Text style={styles.accordionTitle}>Text Generation</Text>
             <Icon
               name={textOpen ? 'chevron-up' : 'chevron-down'}
@@ -147,7 +147,7 @@ export const ModelSettingsScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ expanded: sttOpen }}
             testID="transcription-accordion"
-          >
+           accessibilityLabel={"Transcription (Speech to Text)"} >
             <Text style={styles.accordionTitle}>Transcription (Speech to Text)</Text>
             <Icon name={sttOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
           </TouchableOpacity>
@@ -187,7 +187,7 @@ export const ModelSettingsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: ttsOpen }}
                 testID="tts-accordion"
-              >
+               accessibilityLabel={"Text to Speech"} >
                 <Text style={styles.accordionTitle}>Text to Speech</Text>
                 <Icon name={ttsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
               </TouchableOpacity>

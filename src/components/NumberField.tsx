@@ -58,6 +58,6 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       onSubmitEditing={(event) => { finish(); onSubmitEditing?.(event); }}
       placeholder={draft === '' && replaceOnFocus ? text(value) : placeholder}
       keyboardType={keyboardType ?? (decimals ? 'decimal-pad' : 'number-pad')}
-    />
+     accessibilityLabel={rest.accessibilityLabel ?? placeholder ?? "Number value"} />
   );
 };

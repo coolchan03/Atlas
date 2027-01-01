@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { Button, Card } from '../components';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
@@ -39,6 +40,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const { colors } = useTheme();
+  const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
 
   const { setEnabled } = useAuthStore();
@@ -117,7 +119,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
           <View style={styles.headerSpacer} />
         </View>
 
-        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={[styles.contentContainer, wide.column]}>
           <View style={styles.iconContainer}>
             <View style={styles.iconBox}>
               <Icon name="lock" size={48} color={colors.primary} />

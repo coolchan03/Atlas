@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -37,7 +38,7 @@ function ModeTabs({ mode, onChange }: { mode: 'make' | 'radio'; onChange: (m: 'm
   return (
     <View style={styles.modes}>
       {([['make', 'Make music'], ['radio', 'AI radio']] as const).map(([id, label]) => (
-        <TouchableOpacity key={id} onPress={() => onChange(id)} accessibilityRole="radio" accessibilityState={{ selected: mode === id }} testID={`studio-mode-${id}`}
+        <TouchableOpacity key={id} onPress={() => onChange(id)} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ selected: mode === id }} testID={`studio-mode-${id}`}
           style={[styles.option, { borderColor: mode === id ? colors.primary : colors.border }]}>
           <Text style={{ color: mode === id ? colors.primary : colors.textSecondary }}>{label}</Text>
         </TouchableOpacity>
@@ -48,6 +49,7 @@ function ModeTabs({ mode, onChange }: { mode: 'make' | 'radio'; onChange: (m: 'm
 
 /** Makes original instrumental music in a chosen style, played by a small band, entirely on the phone. */
 function MakeMusic() {
+  const wide = useWideLayout(1100);
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const [prompt, setPrompt] = useState('');
@@ -224,7 +226,7 @@ function MakeMusic() {
   };
   const makeIt = () => (maker === 'ai' ? askComposer() : maker === 'quick' ? make() : makeAmbientTrack(noise));
   return (
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, wide.column]}>
         <MakePanel choices={choices} onChange={change} soundfontName={soundfont?.name} busy={busy} onMake={makeIt} onSurprise={surprise} onImport={() => { void importMidi(); }} onOwn={(id) => { const start = buildPreset(id); if (start) navigation.navigate('ScoreEditor', { score: start }); }} />
         {!!status && <View style={styles.statusRow} testID="music-status"><ActivityIndicator color={colors.primary} /><Text style={[styles.statusText, { color: colors.text }]}>{status}</Text></View>}
         {!!playback.error && <Text style={{ color: colors.error }} testID="music-playback-error">{playback.error}</Text>}
@@ -255,7 +257,7 @@ function MakeMusic() {
           onPlay={(t) => { setSelected(t.id); void play(t); }} onShare={(t) => { void shareItem({ title: t.title, file: t.path }); }}
           onEdit={(t) => navigation.navigate('ScoreEditor', { scorePath: t.scorePath })} onVariation={(t) => { void makeVariation(t); }} onContinue={(t) => { void extendTune(t); }} onMakeLoop={(t) => { void makeLoop(t); }} onDelete={remove} />
 
-        <TouchableOpacity onPress={() => setSettingsOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: settingsOpen }} testID="music-settings-toggle" style={styles.settingsToggle}>
+        <TouchableOpacity onPress={() => setSettingsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={settingsOpen ? 'Hide sound and playback settings' : 'Show sound and playback settings'} accessibilityState={{ expanded: settingsOpen }} testID="music-settings-toggle" style={styles.settingsToggle}>
           <Text style={[styles.title, { color: colors.text }]}>Sound and playback</Text>
           <Icon name={settingsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
         </TouchableOpacity>
@@ -283,6 +285,7 @@ function MakeMusic() {
 
 /** Music Studio: make original instrumental music in a chosen style, or switch to the AI radio, an endless station. */
 export function MusicStudioScreen({ startOn }: { startOn?: 'radio' } = {}) {
+  const wide = useWideLayout(1100);
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const [mode, setMode] = useState<'make' | 'radio'>(startOn ?? 'make');
@@ -292,10 +295,10 @@ export function MusicStudioScreen({ startOn }: { startOn?: 'radio' } = {}) {
       <ModeTabs mode={mode} onChange={setMode} />
       <View style={styles.miniApps} testID="music-mini-app-links">
         <Text style={[styles.small, { color: colors.textSecondary }]}>More mini apps:</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Statistics')} testID="music-open-statistics" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Statistics</Text></TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Formula')} testID="music-open-formula" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Formula helper</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Statistics" onPress={() => navigation.navigate('Statistics')} testID="music-open-statistics" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Statistics</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Formula helper" onPress={() => navigation.navigate('Formula')} testID="music-open-formula" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Formula helper</Text></TouchableOpacity>
       </View>
-      {mode === 'radio' ? <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"><RadioPanel /></ScrollView> : <MakeMusic />}
+      {mode === 'radio' ? <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled"><RadioPanel /></ScrollView> : <MakeMusic />}
     </SafeAreaView>
   );
 }

@@ -2,6 +2,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import RNFS from 'react-native-fs';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ErrorState } from '../components/ErrorState';
@@ -26,6 +27,7 @@ const UNDO_DEPTH = 30;
 const BLANK_TUNE: MusicScore = { title: 'New tune', bpm: 100, notes: [] };
 
 export function ScoreEditorScreen({ route }: { route: { params?: { scorePath?: string; score?: MusicScore } } }) {
+  const wide = useWideLayout(1000);
   const { colors } = useTheme();
   const [score, setScore] = useState<MusicScore | null>(route.params?.score ?? (route.params?.scorePath ? null : BLANK_TUNE));
   const [loadError, setLoadError] = useState('');
@@ -58,7 +60,7 @@ export function ScoreEditorScreen({ route }: { route: { params?: { scorePath?: s
   const change = (next: MusicScore) => { setUndo((u) => [...u.slice(-(UNDO_DEPTH - 1)), score]); setScore(next); };
   const part = tab === 'drums' ? null : tab;
   const chip = (label: string, on: boolean, onPress: () => void, testID?: string, disabled = false) => ( // eslint-disable-line max-params
-    <TouchableOpacity key={label} onPress={onPress} disabled={disabled} testID={testID} accessibilityRole="button" accessibilityState={{ selected: on, disabled }}
+    <TouchableOpacity key={label} onPress={onPress} disabled={disabled} testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled }}
       style={[styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.surface : undefined }, disabled && styles.dim]}>
       <Text style={{ color: disabled ? colors.textMuted : on ? colors.primary : colors.textSecondary }}>{label}</Text>
     </TouchableOpacity>
@@ -78,7 +80,7 @@ export function ScoreEditorScreen({ route }: { route: { params?: { scorePath?: s
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Edit notes" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, wide.column]}>
         <Text style={[styles.title, { color: colors.text }]}>{score.title}</Text>
         <View style={styles.wrap}>
           {TABS.map((t) => chip(t.label, tab === t.id, () => setTab(t.id), `tab-${t.id}`))}

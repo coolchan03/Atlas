@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { AudioRecorder } from 'react-native-audio-api';
 import { useTheme } from '../theme';
@@ -56,6 +57,7 @@ const uiStyles = StyleSheet.create({
 });
 
 export const NoiseMeterScreen: React.FC = () => {
+  const wide = useWideLayout();
   const { colors: base } = useTheme();
   const colors = useEmergencyColors(base);
   const night = useOffGrid((s) => s.nightRed);
@@ -148,7 +150,7 @@ export const NoiseMeterScreen: React.FC = () => {
     <SafeAreaView style={[uiStyles.screen, { backgroundColor: colors.background }]}>
       <ScreenBackground screenKey="NoiseMeter" />
       <ScreenHeader title="Noise Meter" colors={colors} />
-      <ScrollView contentContainerStyle={uiStyles.content}>
+      <ScrollView contentContainerStyle={[uiStyles.content, wide.column]}>
         <View style={[uiStyles.barBox, uiStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityRole="progressbar" accessibilityLabel="Noise level" accessibilityValue={{ min: DB_MIN, max: DB_MAX, now: db ?? 0 }}>
           <Animated.View style={[uiStyles.barFill, { height: barHeight, backgroundColor: barColor }]} />
         </View>

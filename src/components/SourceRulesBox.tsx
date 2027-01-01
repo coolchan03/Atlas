@@ -43,6 +43,7 @@ export const SourceRulesFields: React.FC<{ value: SourceSetup; onChange: (patch:
       {choice === 'custom' && (
         <>
           <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.meta }}>One line per kind of source, highest first: Name | words that show a document is this kind | edition (a newer one replaces an older) or dated 30 (true as of its date, stale after 30 days). Then sites: and rules: lines.</Text>
+          <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>Custom source profile</Text>
           <TextInput value={custom} editable={!disabled} onChangeText={(v) => { setCustom(v.slice(0, 4000)); update({ customProfile: v.slice(0, 4000) }); }} multiline testID="profile-custom-text" placeholder={EXAMPLE} placeholderTextColor={colors.textMuted} accessibilityLabel="Custom source profile"
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
           {problems.map((p) => <Text key={p} style={{ color: colors.error, ...TYPOGRAPHY.meta }} testID="profile-problem">{p}</Text>)}

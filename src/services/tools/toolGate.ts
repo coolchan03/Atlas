@@ -29,6 +29,7 @@ import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../c
 import { approveCodingWrites, clearCodingWriteApprovals } from '../../coding/codingWriteApproval';
 import { CODING_ONLY_TOOLS, canUseCodingTools } from '../../coding/codingChat';
 import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
+import { windowsLiveNeedsPersonApproval, windowsLiveToolRefusal } from '../../windowsAgent/liveRun';
 
 /** Tool classes that change files, saved data, messages, code or money. */
 const CHANGING_RISKS = new Set<ToolRiskClass>(['edit', 'write', 'send', 'execute']);
@@ -61,6 +62,7 @@ const WRITE_INTENT = /\b(write|save|create|edit|update|change|modify|delete|remo
 const BROWSER_INTENT = /\b(browse|browser|website|web\s?page|\bsite\b|\blink\b|\burl\b|https?:\/\/|\bform\b|log\s?in|sign\s?in|checkout|click|press|type|fill|submit|go\s+to|visit|navigate|book|buy|order)\b/i;
 const SEND_INTENT = /\b(send|post|publish|upload|share|submit|approve|grant|pay|transfer|book|buy|order|apply)\b/i;
 const EXECUTE_INTENT = /\b(run|execute|test|build|lint|check|shell|command|install|debug)\b/i;
+const SCREEN_INTENT = /\b(click|tap|press|type|enter|scroll|drag|focus|launch|open|minimi[sz]e|maximi[sz]e|restore|resize|close|copy|paste|cut|clipboard|volume|mute|play|pause|shortcut|key|keys|hotkey)\b/i;
 
 /** True when the person's own message asked for this changing action; page and file text never count. */
 function hasExplicitUserIntent(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): boolean {
@@ -69,6 +71,7 @@ function hasExplicitUserIntent(call: ToolCall, risk: ToolRiskClass, chatId: stri
   if (!message) return false;
   if (isSlashRequestedTool(message, call.name, chatId)) return true;
   if (isImplicitlyRequested(call.name, message)) return true;
+  if (call.name.startsWith('screen_')) return SCREEN_INTENT.test(message);
   if (call.name.startsWith('browse_') || call.name === 'check_page') return BROWSER_INTENT.test(message);
   if (risk === 'execute') return EXECUTE_INTENT.test(message);
   if (risk === 'send') return SEND_INTENT.test(message);
@@ -107,6 +110,9 @@ function refusalFor(call: ToolCall, risk: ToolRiskClass, chatId: string | undefi
   // Per-project writable roots, elevation and outbound secret checks apply before any other scope rule (audit AG-013, AG-021).
   const rootRefusal = writablePathRefusal(call);
   if (rootRefusal) return rootRefusal;
+  // A live Windows Agent Mode run also checks its scope, observation and completed effects before any prompt.
+  const liveRefusal = windowsLiveToolRefusal(call, chatId);
+  if (liveRefusal) return liveRefusal;
   if (name === 'run_shell' && typeof call.arguments?.command === 'string' && isElevatedShellCommand(call.arguments.command)) {
     return 'The "run_shell" tool was not run: elevated commands that ask for Windows administrator rights or another account are not allowed.';
   }
@@ -179,6 +185,10 @@ export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): 
   const allowAlways = risk !== 'send' && !mcpToolUsesToken(call.name);
   const allowRun = isCodingChatId(chatId) && runGrantCoversTool(call.name);
   if (refusalFor(call, risk, chatId)) return { risk, prompt: false, allowAlways, allowRun: false };
+  // A high-impact Windows Agent step needs the person's real yes for this run; chat allow-lists cannot skip it.
+  if (call.approvalGrant !== 'deny' && windowsLiveNeedsPersonApproval(call, chatId)) {
+    return { risk, prompt: true, allowAlways: false, allowRun: false };
+  }
   const tokenProtected = mcpToolUsesToken(call.name);
   const userMessage = call.context?.userMessage;
   // One shared permission decision for every path (audit H24/H30). A saved yes, the person's own request or an
@@ -195,11 +205,19 @@ export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): 
   return { risk, prompt: true, allowAlways, allowRun };
 }
 
+export interface ToolGateApproval {
+  /** True when this call showed its own approval prompt. */
+  prompted: boolean;
+  /** True only when the person answered that prompt with a yes. */
+  approvedByPerson: boolean;
+}
+
 /**
  * Runs `run` only if the kill switch is off and the person allows the call: once, or for this chat. A tool that needs a yes
- * waits for the person's answer in the approval prompt. Every outcome is audited.
+ * waits for the person's answer in the approval prompt. Every outcome is audited. `run` receives the real approval
+ * outcome so features like the Windows run session can tell a person's yes from a pre-approved tool.
  */
-export async function runGatedTool(call: ToolCall, chatId: string | undefined, run: () => Promise<ToolResult>): Promise<ToolResult> {
+export async function runGatedTool(call: ToolCall, chatId: string | undefined, run: (approval: ToolGateApproval) => Promise<ToolResult>): Promise<ToolResult> {
   const start = Date.now();
   const risk = classifyTool(call.name, call.arguments);
   refreshSuspiciousText(chatId);
@@ -230,7 +248,7 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
   const marksWrites = call.name === 'coding_task' || call.name === 'debug_code';
   if (marksWrites) approveCodingWrites();
   try {
-    const result = normalizeToolResult(call, await run());
+    const result = normalizeToolResult(call, await run({ prompted: info.prompt, approvedByPerson: info.prompt }));
     // One shared outcome classifies ok, empty, error and refused the same way on every path (audit H30).
     const outcome = sharedOutcomeFromResult(call.name, result);
     if (chatId && result.status !== 'error' && retrievesUntrustedText(call, risk)) {

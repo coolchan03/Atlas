@@ -54,8 +54,8 @@ export const ExamRunner: React.FC<{ exam: Exam; questions: Exercise[]; answers: 
       <Text testID="exam-prompt" style={[st.prompt, { color: colors.text }]}>{q.kind === 'testlet' ? 'Answer all parts' : q.prompt}</Text>
       <Answer ex={q} value={answers[q.id]} onChange={(v) => onAnswer(q.id, v)} colors={colors} />
       <View style={st.wrap}>
-        <TouchableOpacity onPress={flag} accessibilityRole="checkbox" accessibilityState={{ checked: flagged.has(q.id) }} style={uiStyles.target} testID="exam-flag"><Text style={[st.top10, { color: colors.primary }]}>{flagged.has(q.id) ? 'Flagged to come back to' : 'Flag to come back to'}</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setListing((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: listing }} style={uiStyles.target} testID="exam-list"><Text style={[st.gap, st.top10, { color: colors.primary }]}>{listing ? 'Hide question list' : 'All questions'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={flag} accessibilityRole="checkbox" accessibilityLabel={flagged.has(q.id) ? 'Remove flag from this question' : 'Flag this question to come back to'} accessibilityState={{ checked: flagged.has(q.id) }} style={uiStyles.target} testID="exam-flag"><Text style={[st.top10, { color: colors.primary }]}>{flagged.has(q.id) ? 'Flagged to come back to' : 'Flag to come back to'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setListing((v) => !v)} accessibilityRole="button" accessibilityLabel={listing ? 'Hide question list' : 'Show question list'} accessibilityState={{ expanded: listing }} style={uiStyles.target} testID="exam-list"><Text style={[st.gap, st.top10, { color: colors.primary }]}>{listing ? 'Hide question list' : 'All questions'}</Text></TouchableOpacity>
       </View>
       {listing ? (
         <View style={st.wrap}>

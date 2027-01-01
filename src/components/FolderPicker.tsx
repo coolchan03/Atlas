@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useProjectStore } from '../stores/projectStore';
 import { descendantsOf } from '../stores/projectTree';
 
@@ -13,7 +14,7 @@ export const FolderPicker: React.FC<{ projectId?: string; value?: string; onChan
   const options = projects.filter((p) => !blocked.has(p.id) && p.course !== 'language' && !p.pinVerifier);
   const chip = ({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID: string }) => (
     <TouchableOpacity key={testID} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} testID={testID}
-      style={[styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]}>
+      style={[styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]} accessibilityLabel={label}>
       <Text style={{ color: on ? colors.background : colors.text }} numberOfLines={1}>{label}</Text>
     </TouchableOpacity>
   );
@@ -27,5 +28,5 @@ export const FolderPicker: React.FC<{ projectId?: string; value?: string; onChan
 
 const styles = StyleSheet.create({
   row: { gap: SPACING.sm, paddingVertical: SPACING.xs },
-  chip: { ...TYPOGRAPHY.bodySmall, borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, maxWidth: 220 },
+  chip: { ...TYPOGRAPHY.bodySmall, borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, maxWidth: 220, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
 });

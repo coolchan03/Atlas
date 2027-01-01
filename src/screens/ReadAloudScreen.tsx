@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
@@ -75,6 +76,7 @@ const Player: React.FC<{ canPlay: boolean; onPlay: () => void }> = ({ canPlay, o
 
 /** Paste text or open a document, and Atlas reads it aloud in the chosen voice. */
 export const ReadAloudScreen: React.FC = () => {
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const rate = useAtlasVoiceStore((s) => s.rate);
   const setRate = useAtlasVoiceStore((s) => s.setRate);
@@ -85,7 +87,7 @@ export const ReadAloudScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Read aloud" />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Paste text or open a document and Atlantis reads it to you. The voice runs on this phone; nothing is sent anywhere.
         </Text>
@@ -107,7 +109,7 @@ export const ReadAloudScreen: React.FC = () => {
         )}
 
         <View style={styles.row}>
-          <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={source.openDocument} disabled={source.opening} testID="read-aloud-open" accessibilityRole="button" accessibilityState={{ disabled: source.opening, busy: source.opening }}>
+          <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={source.openDocument} disabled={source.opening} testID="read-aloud-open" accessibilityRole="button" accessibilityLabel="Open a document" accessibilityState={{ disabled: source.opening, busy: source.opening }}>
             {source.opening ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Open a document</Text>}
           </TouchableOpacity>
           {(!!document || !!source.typed) && (

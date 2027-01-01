@@ -88,7 +88,7 @@ export const NoModelScreen: React.FC<{
               : 'Download a text or image model from the Models tab to get started.'}
           </Text>
           {hasAvailableModels ? (
-            <TouchableOpacity accessibilityRole="button" style={styles.selectModelButton} onPress={() => setShowModelSelector(true)} testID="no-model-select">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Select model" style={styles.selectModelButton} onPress={() => setShowModelSelector(true)} testID="no-model-select">
               <Text style={styles.selectModelButtonText}>Select Model</Text>
             </TouchableOpacity>
           ) : (
@@ -389,7 +389,7 @@ export const EmptyChat: React.FC<{
     )}
     {agentIntro ? agentIntro : (
       <AnimatedEntry index={3} staggerMs={60}>
-        <TouchableOpacity accessibilityRole="button" style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Choose project, now ${activeProject?.name || 'Default'}`} style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
           <View style={styles.projectHintIcon}>
             <Icon name={activeProject ? projectType(activeProject.kind).icon : 'folder'} size={15} color={colors.primary} testID="empty-chat-project-icon" />
           </View>

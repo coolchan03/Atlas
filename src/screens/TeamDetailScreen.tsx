@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { DraftTextInput } from '../components/DraftTextInput';
 import { Alert, View, Text, ScrollView, Switch, TextInput, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
@@ -33,6 +34,7 @@ function reviewerMemberId(members: TeamMember[]): string | undefined {
 
 /** Edit one team: its name, project, round limit, members, and checks. Changes save as you type. */
 export const TeamDetailScreen: React.FC = () => {
+  const wide = useWideLayout();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { colors } = useTheme();
@@ -108,7 +110,7 @@ export const TeamDetailScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="team-detail-screen">
       <ScreenHeader title={team.name || 'Team'} />
       <TeamRunningBar team={team} run={run} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>Name</Text>
         <TextInput accessibilityLabel="Team name" testID="team-name" style={styles.input} value={team.name} onChangeText={(name) => update({ name })} placeholderTextColor={colors.textMuted} />
 
@@ -117,20 +119,12 @@ export const TeamDetailScreen: React.FC = () => {
 
         <Text style={styles.section}>How the team works</Text>
         <View style={styles.chips}>
-          <TouchableOpacity
-            testID="team-mode-review"
-            accessibilityRole="button"
-            accessibilityState={{ selected: mode === 'review' }}
-            onPress={() => update({ mode: 'review' })}
+          <TouchableOpacity testID="team-mode-review" accessibilityRole="button" accessibilityLabel="Take turns" accessibilityState={{ selected: mode === 'review' }} onPress={() => update({ mode: 'review' })}
             style={[styles.chip, mode === 'review' && styles.chipOn]}
           >
             <Text style={[styles.chipText, mode === 'review' && styles.chipTextOn]}>Take turns</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            testID="team-mode-parallel"
-            accessibilityRole="button"
-            accessibilityState={{ selected: mode === 'parallel' }}
-            onPress={() => update({ mode: 'parallel' })}
+          <TouchableOpacity testID="team-mode-parallel" accessibilityRole="button" accessibilityLabel="Split the work" accessibilityState={{ selected: mode === 'parallel' }} onPress={() => update({ mode: 'parallel' })}
             style={[styles.chip, mode === 'parallel' && styles.chipOn]}
           >
             <Text style={[styles.chipText, mode === 'parallel' && styles.chipTextOn]}>Split the work</Text>

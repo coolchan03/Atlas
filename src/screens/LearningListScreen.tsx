@@ -8,6 +8,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { Card } from '../components';
 import { NO_AGENT } from '../learning/agents';
 import { defaultLearnConfig, useLearningStore } from '../learning/store';
@@ -18,6 +19,7 @@ import { ShellyArt } from '../assistant/ShellyArt';
 export const LearningListScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
+  const wide = useWideLayout(920);
   const experts = useLearningStore((s) => s.experts);
   const state = useLearningStore((s) => s.state);
   const config = useLearningStore((s) => s.config);
@@ -50,7 +52,7 @@ export const LearningListScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
           <Icon name="check-square" size={20} color={colors.text} />
         </TouchableOpacity>
       } />}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, wide.column]}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Each subject learns on its own, so one never blurs into another. Open a subject to set its task and sources, run it and read what it learned. A chat uses the lessons of the subject it is about.
         </Text>
@@ -88,7 +90,7 @@ export const LearningListScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
         <View style={styles.row}>
           <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} value={name} onChangeText={setName}
             placeholder="New subject, e.g. Taxes, Law, Psychology" placeholderTextColor={colors.textMuted} testID="new-expert-input" onSubmitEditing={add} accessibilityLabel="New subject name" returnKeyType="done" />
-          <TouchableOpacity onPress={add} disabled={!name.trim()} accessibilityRole="button" accessibilityState={{ disabled: !name.trim() }} style={[styles.add, { borderColor: colors.primary }, !name.trim() && styles.dim]} testID="new-expert-add">
+          <TouchableOpacity onPress={add} disabled={!name.trim()} accessibilityRole="button" accessibilityState={{ disabled: !name.trim() }} style={[styles.add, { borderColor: colors.primary }, !name.trim() && styles.dim]} testID="new-expert-add" accessibilityLabel={"Add subject"} >
             <Text style={{ color: colors.primary }}>Add subject</Text>
           </TouchableOpacity>
         </View>

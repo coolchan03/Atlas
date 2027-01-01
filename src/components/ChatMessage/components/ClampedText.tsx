@@ -21,7 +21,7 @@ export function ClampedText({ text, streaming, children }: Readonly<{ text: stri
   return (
     <>
       {children(text.slice(0, cut))}
-      <TouchableOpacity onPress={() => setLimit(cut + CLAMP_CHARS)} accessibilityRole="button" testID="show-more-text" style={styles.more}>
+      <TouchableOpacity onPress={() => setLimit(cut + CLAMP_CHARS)} accessibilityRole="button" testID="show-more-text" style={styles.more} accessibilityLabel={`Show more, ${left} more characters`}>
         <Text style={{ color: colors.primary }}>Show more ({left.toLocaleString()} more characters)</Text>
       </TouchableOpacity>
     </>

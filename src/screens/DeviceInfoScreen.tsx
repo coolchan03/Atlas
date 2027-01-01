@@ -14,6 +14,7 @@ import { ElsewhereFeaturesCard } from '../components/ElsewhereFeaturesCard';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { SIZES } from '../design/tokens';
 import { useAppStore } from '../stores';
 import { hardwareService } from '../services';
@@ -24,6 +25,7 @@ export const DeviceInfoScreen: React.FC = () => {
   const { deviceInfo } = useAppStore();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(920);
 
   const totalRamGB = hardwareService.getTotalMemoryGB();
   const deviceTier = hardwareService.getDeviceTier();
@@ -55,7 +57,7 @@ export const DeviceInfoScreen: React.FC = () => {
         <ConnectButton />
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <Card style={styles.section}>
           <Text style={styles.sectionTitle}>Hardware</Text>
           <View style={styles.infoRow}>
