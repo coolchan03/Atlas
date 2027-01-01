@@ -100,21 +100,29 @@ Top 3 systemic risks:
 
 Files reviewed in the final pass with no code change needed: `AgentsScreen`/`Agents` wrapper, `ArtifactsScreen`, `AtlasHubScreen` wrapper, Chat modal/widgets/message renderer/work details helpers, `ChatsSplitPane`, `ChatsTopBar`, `HomeGuidedWorkflows`, `HomeLaunchpadSections`, `HomeStartersSeeAll`, `ModelsScreen/FileSourcePanels` (rendered test added), `StatisticsScreen`, `TeamRunningBar`, `ToolAuditScreen`, `codeSandbox/SandboxPanels`, Compass `LevelView`/`PressureCard`/`SensorCards`/`swipe`, and most remaining logic/style helpers listed under `src/screens`.
 
+## 2027-01-01 follow-up stability pass
+
+- Nearby sync now reports background polling/sync failures in `lastError` and Offline device sync settings shows the issue with a **Try again** action. Retry restarts the local service when needed and clears the old error. `syncAll` errors are no longer swallowed.
+- Settings → Diagnostics has a **Share diagnostic summary** action that sends the redacted build/device/settings summary through the share sheet. Copy details is still available.
+- First steps on Home now has a **Try a skill** step, so the guided setup covers model, project, skill, pairing and backup.
+- Decisions recorded: moving a chat out of a protected project keeps its own PIN protection (test added); Windows keeps Setup exe + portable exe + zip; the public release runbook is in `docs/PUBLIC_RELEASE_RUNBOOK.md`.
+- No device evidence was added. The stable release gate remains closed.
+- Local checks after this follow-up: `npx tsc --noEmit` passed; ESLint on all changed TS/TSX files passed (0 errors, 0 warnings); focused Jest suites for first-run, diagnostics, nearby sync, chat move and release gate passed (13 suites, 43 tests; plus the nearby sync UI retry test rerun after extraction). Full Jest baseline before this follow-up was 2,606 suites / 17,764 tests passed at `391f63944`; the full suite was not rerun for these follow-up edits.
+
 ## Residual findings and next steps
 
 Residual findings outside this pass's edit scope:
-- `src/services/nearbySync/index.ts` swallows some polling/sync errors with `.catch(() => undefined)`, so a sync failure can be invisible in the UI. Needs a user-visible error state.
-- `chatStore.setConversationProject` guards moving into a locked project and private chats, but moving a chat out of a protected project keeps the chat's own seal/PIN. Treat this as a product decision; confirm that keeping protection after moving out is intended.
+- `chatStore.setConversationProject` keeps a chat's own seal/PIN when it moves out of a protected project. Decision: keep protection; remove the chat PIN separately when the person wants it gone. Test: `__tests__/integration/chat/chatOptionsMoveAndMenu.test.tsx`.
 - `useChatOptions` mounts its dialog tree once per consumer (six screens). This works and is tested, but a single shared host would remove duplicate hidden modals in a later cleanup.
 - Some shared components not in the named deep-pass files still have pressables without an explicit role or label. The deep pass fixed the heaviest files; a full scanner cleanup can continue file by file.
 - `src/screens/HomeScreen/styles.ts` and older files still contain raw spacing values under the 1,652 ratchet.
 
-Next steps before a stable claim:
+Next steps before a stable claim (detailed steps in `docs/PUBLIC_RELEASE_RUNBOOK.md`):
 1. Run a device/browser smoke pass on 0.613 (phone, tablet, Windows, web). Record real results in `docs/release-evidence/{android,windows,web}.json` and update rollback notes (DS-14).
 2. Look at the new UI on a real screen: Skills search/filters and Needs setup, global offline strip and queued note, chat More/right-click/Move to project, Appearance live preview, Quick Home edit controls and the new Model Settings messages.
 3. Burn down the remaining raw spacing values screen by screen with before/after screenshot checks, lowering `LEGACY_RAW_SPACING_BASELINE` as files migrate (DS-11).
 4. Run `npm test` (including native Android/iOS checks) where toolchains are available, and record the results.
-5. Address the residual nearby-sync error visibility and decide the protected-project move behaviour.
+5. Address the remaining device-only gaps listed in `docs/PUBLIC_RELEASE_RUNBOOK.md` (real crash inputs, Android app control decision, Windows OCR fallback package, multi-pane planner).
 
 ## Release status for 0.613
 

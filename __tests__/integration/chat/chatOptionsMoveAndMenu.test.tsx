@@ -67,6 +67,23 @@ it('shows the five right-click actions and moves a chat into and out of a projec
   view.unmount();
 });
 
+it('keeps a protected chat PIN when moving it out of a project', () => {
+  installNativeBoundary({ fs: true });
+  const { useChatStore } = require('../../../src/stores/chatStore');
+  const { useProjectStore } = require('../../../src/stores/projectStore');
+  useProjectStore.setState({ projects: [{ id: 'p1', name: 'Field notes' }] as any });
+  useChatStore.setState({
+    conversations: [{
+      id: 'protected-chat', title: 'Sealed notes', projectId: 'p1', pinVerifier: 'chat-hash',
+      messages: [], createdAt: '', updatedAt: '', modelId: 'm',
+    }] as any,
+  });
+  useChatStore.getState().setConversationProject('protected-chat', null);
+  const moved = useChatStore.getState().conversations.find((c: any) => c.id === 'protected-chat');
+  expect(moved?.projectId).toBeUndefined();
+  expect(moved?.pinVerifier).toBe('chat-hash');
+});
+
 it('keeps the closed Move to project dialog safe when no project list is available', () => {
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();

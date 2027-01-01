@@ -118,7 +118,7 @@ class NearbySyncService {
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = setTimeout(() => {
       this.pushTimer = null;
-      this.syncAll().catch(() => undefined);
+      this.syncAll().catch((error) => this.reportSyncFailure(error));
     }, delay);
   }
   private watchStores() {
@@ -412,8 +412,8 @@ class NearbySyncService {
     this.publish({ deviceId: info.deviceId, deviceName: this.deviceName }); syncLog(info.deviceId, '', `runtime-start port=${info.port} address=${info.address ? 'yes' : 'none'}`);
     this.listener = nearbyEventListener((event) => this.incoming(event));
     await this.refreshPeers();
-    this.polling = setInterval(() => { this.syncAll().catch(() => undefined); }, pollInterval());
-    this.syncAll().catch(() => undefined);
+    this.polling = setInterval(() => { this.syncAll().catch((error) => this.reportSyncFailure(error)); }, pollInterval());
+    this.syncAll().catch((error) => this.reportSyncFailure(error));
   }
   private async stopRuntime() {
     if (this.polling) { clearInterval(this.polling); this.polling = null; }
@@ -421,6 +421,25 @@ class NearbySyncService {
     this.listener?.remove(); this.listener = null;
     this.running = false; syncLog(this.deviceId, '', 'runtime-stop'); await clearStagedDocuments();
     if (nearbyAvailable) await native().stop();
+  }
+  /** Shows a background sync failure instead of hiding it, so the sync settings can explain and retry it. */
+  private reportSyncFailure(error: unknown) {
+    const reason = error instanceof Error ? error.message : String(error ?? '');
+    this.publish({ lastError: reason || 'Sync failed.' });
+  }
+  /** Clears an old issue after the person asks to try again; the next failure reports a fresh one. */
+  clearLastError() { if (this.status.lastError) this.publish({ lastError: undefined }); }
+  /** Manual retry from the sync settings: restarts the local service if needed, then syncs every paired device. */
+  async retrySync(): Promise<void> {
+    this.clearLastError();
+    try {
+      if (!this.enabled) await this.setEnabled(true);
+      if (!this.running && this.active) await this.run();
+      await this.syncAll();
+    } catch (error) {
+      this.reportSyncFailure(error);
+      throw error;
+    }
   }
   async setShareSecrets(enabled: boolean): Promise<void> {
     await AsyncStorage.setItem(SHARE_SECRETS_PREF, enabled ? 'true' : 'false');
@@ -596,12 +615,19 @@ class NearbySyncService {
   }
   async syncAll() {
     if (!this.running || this.busy || !this.active || this.isLocked()) return;
-    const peers = await this.refreshPeers();
+    let peers: SyncPeer[];
+    try {
+      peers = await this.refreshPeers();
+    } catch (error) {
+      this.reportSyncFailure(error);
+      throw error;
+    }
     for (const peer of peers) {
       try { await this.syncPeer(peer.id); } catch (skippedError) {
         // Both devices synced each other at the same moment and each refused the other: try again a few seconds apart.
         if (isBusyRefusal(skippedError)) this.schedulePush(collisionRetryDelay());
-        /* Otherwise retry when both devices reconnect. */ logIgnored('index.ts line 418')(skippedError);
+        // syncPeer already published a plain message for the sync settings; a quiet log line helps development only.
+        else logIgnored('index.ts line 418')(skippedError);
       }
     }
   }

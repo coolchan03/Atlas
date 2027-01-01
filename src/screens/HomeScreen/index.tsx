@@ -119,6 +119,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const handleFirstRunStep = React.useCallback((id: FirstRunStepId) => {
     if (id === 'pickModel') navigation.navigate('ModelsTab', { initialTab: 'text' });
     else if (id === 'addProject') navigation.navigate('ProjectsTab');
+    else if (id === 'trySkill') navigation.navigate('Skills');
     else navigation.navigate('SettingsTab');
   }, [navigation]);
 

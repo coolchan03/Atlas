@@ -145,6 +145,20 @@ function PeerRow({ peer, colors, working, onRename, onSync, onForget }: {
   );
 }
 
+function SyncIssueRow({ error, working, syncing, onRetry, colors }: { error?: string; working: boolean; syncing: boolean; onRetry: () => void; colors: Colors }) {
+  if (!error) return null;
+  const disabled = working || syncing;
+  return (
+    <View style={styles.errorRow} testID="nearby-last-error-row">
+      <Text testID="nearby-last-error" accessibilityRole="alert" style={[styles.note, styles.errorText, { color: colors.error }]}>Last issue: {error}</Text>
+      <Pressable testID="nearby-sync-retry" accessibilityRole="button" accessibilityLabel="Try sync again"
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onRetry} style={styles.linkButton}>
+        <Text style={{ color: colors.primary }}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function NearbySyncSettings() {
   const { colors } = useTheme();
   const [status, setStatus] = useState<NearbyStatus>(nearbySync.getStatus());
@@ -218,6 +232,12 @@ export function NearbySyncSettings() {
     catch (e) { Alert.alert('Could not sync', whatToTry(e)); }
     finally { setWorking(false); }
   };
+  const retrySync = async () => {
+    setWorking(true);
+    try { await nearbySync.retrySync(); }
+    catch (e) { Alert.alert('Could not sync', whatToTry(e)); }
+    finally { setWorking(false); }
+  };
   const forget = (peer: string) => Alert.alert('Unpair device?', 'This revokes access to future sync. Existing files remain on both devices.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Unpair', style: 'destructive', onPress: () =>
@@ -279,7 +299,7 @@ export function NearbySyncSettings() {
           </View>
         )}
         {status.syncing && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>Synchronizing…</Text>}
-        {status.lastError && <Text accessibilityRole="alert" style={[styles.note, { color: colors.textSecondary }]}>Last issue: {status.lastError}</Text>}
+        <SyncIssueRow error={status.lastError} working={working} syncing={status.syncing} onRetry={() => { void retrySync(); }} colors={colors} />
       </>}
       <RenameDialog peer={renamePeer} draft={renameDraft} disabled={working} onChange={setRenameDraft}
         onClose={() => setRenamePeer(null)} onSave={() => { void saveRename(); }} />
@@ -299,6 +319,8 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 8, padding: 10 },
   qrWrapper: { alignItems: 'center', gap: 8, padding: 10 },
   peerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, paddingVertical: 5 },
+  errorRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.sm },
+  errorText: { flex: 1, minWidth: 160 },
   peerInfo: { flex: 1, minWidth: 120 },
   nameBox: { gap: 6 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

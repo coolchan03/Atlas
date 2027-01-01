@@ -51,6 +51,10 @@
   - All visible screens got a second pass for screen readers, 48 dp touch targets, busy guards and clear error messages.
   - Moving a chat to and from a project is available from the chat menu.
   - Model Settings, Home tools, Field Calc, Field Guides, Compass, Statistics, Sync Conflict and the core hubs have clearer states and recovery actions.
+  - Offline device sync shows the last issue with a Try again button.
+  - Settings → Diagnostics can share a redacted diagnostic summary.
+  - First steps on Home includes Try a skill.
+  - Moving a protected chat out of a project keeps its own PIN protection.
 
 - 0.612: Fixes and additions after trying 0.611.
 
