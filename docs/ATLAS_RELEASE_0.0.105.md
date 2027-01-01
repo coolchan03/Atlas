@@ -51,8 +51,12 @@
   - All visible screens got a second pass for screen readers, 48 dp touch targets, busy guards and clear error messages.
   - Moving a chat to and from a project is available from the chat menu.
   - Model Settings, Home tools, Field Calc, Field Guides, Compass, Statistics, Sync Conflict and the core hubs have clearer states and recovery actions.
-  - Offline device sync shows the last issue with a Try again button.
+  - Offline device sync shows the last issue with a Try again button, and the last successful sync time beside each paired device.
   - Settings → Diagnostics can share a redacted diagnostic summary.
+  - Errors with Share details now include the redacted logs, and the crash screen has Share details.
+  - Backup & sync has a Backup status card with last backup, restore test, next automatic backup and Back up now.
+  - Home shows a short What's new card once after an update.
+  - Self-check has a Release check checklist for Android, Windows and Web that copies to a report without changing release evidence.
   - First steps on Home includes Try a skill.
   - Moving a protected chat out of a project keeps its own PIN protection.
 

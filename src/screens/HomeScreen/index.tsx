@@ -14,6 +14,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { HomeShortcutsCard } from './HomeShortcutsCard';
 import { OnboardingSheet } from '../../components/onboarding/OnboardingSheet';
 import { FirstRunChecklist } from '../../components/firstRun/FirstRunChecklist';
+import { WhatsNewCard } from '../../components/WhatsNewCard';
 import type { FirstRunStepId } from '../../services/firstRun/firstRunSteps';
 import { PulsatingIcon } from '../../components/onboarding/PulsatingIcon';
 import { useOnboardingSheet } from '../../components/onboarding/useOnboardingSheet';
@@ -276,6 +277,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
           {/* One column on a phone; a two column grid of boxes on tablets and desktops. */}
           <TileGrid wide={wide.isWide}>
+          <WhatsNewCard />
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
 
           {!shellyIntroDismissed && (

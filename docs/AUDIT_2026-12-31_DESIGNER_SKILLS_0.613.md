@@ -109,6 +109,16 @@ Files reviewed in the final pass with no code change needed: `AgentsScreen`/`Age
 - No device evidence was added. The stable release gate remains closed.
 - Local checks after this follow-up: `npx tsc --noEmit` passed; ESLint on all changed TS/TSX files passed (0 errors, 0 warnings); focused Jest suites for first-run, diagnostics, nearby sync, chat move and release gate passed (13 suites, 43 tests; plus the nearby sync UI retry test rerun after extraction). Full Jest baseline before this follow-up was 2,606 suites / 17,764 tests passed at `391f63944`; the full suite was not rerun for these follow-up edits.
 
+## 2027-01-01 five-feature pass
+
+- Offline device sync stores and shows a last successful sync time for each paired device, with plain wording and cleanup when a device is unpaired.
+- "Share details" on errors now shares the plain explanation, redacted detail and redacted support logs. The same action is available on the crash screen. This is an upgrade to the existing `showError` button.
+- Backup & sync has a **Backup status** card with last backup, last restore test, next automatic backup or due state, errors and a **Back up now** action.
+- Home shows a short **What's new** card once after the installed build changes, with a link to the releases and a Dismiss action.
+- Self-check has a **Release check** checklist for Android, Windows and Web. Ticks stay on the device and can be copied into a report; the report does not edit release evidence or open the stable gate.
+- Product gap analysis and the swarm/integration plan are in `docs/PRODUCT_GAP_ANALYSIS_2027-01-01.md`.
+- Local checks after this pass: `npx tsc --noEmit` passed; ESLint on all changed TS/TSX files passed (0 errors, 0 warnings); focused Jest suites passed (33 suites, 101 tests). Full Jest was not rerun for this follow-up; the baseline was 2,606 suites / 17,764 tests passed at `391f63944`.
+
 ## Residual findings and next steps
 
 Residual findings outside this pass's edit scope:

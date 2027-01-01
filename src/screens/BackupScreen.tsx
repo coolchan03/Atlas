@@ -11,6 +11,7 @@ import { NearbySyncSettings } from '../components/settings/NearbySyncSettings';
 import { ExchangeFileSection } from '../components/settings/ExchangeFileSection';
 import {ScopedBackupSection} from '../components/settings/ScopedBackupSection';
 import { AutomaticBackupSection } from '../components/settings/AutomaticBackupSection';
+import { BackupStatusCard } from '../components/BackupStatusCard';
 import { HistoryImportSection } from '../components/settings/HistoryImportSection';
 import { ToolImportSection } from '../components/settings/ToolImportSection';
 import { ChatFileImportSection } from '../components/settings/ChatFileImportSection';
@@ -88,6 +89,7 @@ export const BackupScreen: React.FC = () => {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <BackupStatusCard onManualBackup={() => { setBackupPassword(''); setBackupPasswordAction('export'); }} />
         <View style={styles.navSection}>
           <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => {
             Alert.alert('Unencrypted backup', 'This is a readable JSON file of projects and settings only. Project documents and chats are not included; use Encrypted backup to preserve project documents and ordinary chats. Never store plain backups in a shared location.', [

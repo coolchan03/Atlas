@@ -1,7 +1,11 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
+
+jest.mock('../../../src/atlasTools/supportReport', () => ({ shareErrorReport: jest.fn(async () => true) }));
+
 import { ErrorBoundary } from '../../../src/components/ErrorBoundary';
+import { shareErrorReport } from '../../../src/atlasTools/supportReport';
 
 // A child that throws on render until told otherwise.
 const Boom = ({ throwNow }: { throwNow: () => boolean }) => {
@@ -30,6 +34,8 @@ describe('ErrorBoundary', () => {
     expect(getByTestId('error-boundary-fallback')).toBeTruthy();
     expect(getByText('Something went wrong')).toBeTruthy();
     expect(getByTestId('error-boundary-retry')).toBeTruthy();
+    fireEvent.press(getByTestId('error-boundary-share'));
+    expect(shareErrorReport).toHaveBeenCalledWith('Atlantis screen error', expect.objectContaining({ message: 'boom' }));
     spy.mockRestore();
   });
 

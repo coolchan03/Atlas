@@ -25,3 +25,19 @@ export function peerLabel(peer: Pick<SyncPeer, 'id' | 'name' | 'alias'>): string
   if (name) return name;
   return `Device ${peer.id.slice(0, 8)}`;
 }
+
+/** Short text for the last successful sync with one paired device. */
+export function peerSyncLabel(lastSync: string | undefined, now = Date.now()): string {
+  if (!lastSync) return 'Not synced yet';
+  const at = Date.parse(lastSync);
+  if (!Number.isFinite(at)) return 'Not synced yet';
+  const minutes = Math.floor(Math.max(0, now - at) / 60000);
+  if (minutes < 1) return 'Synced just now';
+  if (minutes < 60) return `Synced ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Synced ${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Synced yesterday';
+  if (days < 30) return `Synced ${days} days ago`;
+  return `Synced ${new Date(at).toLocaleDateString()}`;
+}

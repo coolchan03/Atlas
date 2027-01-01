@@ -63,7 +63,7 @@ If only one platform has real device results, publish only that platform and kee
 
 ## Smoke checks that must be observed
 
-Use `docs/RELEASE_SMOKE_TEST.md` for the full matrix. At minimum record:
+Use `docs/RELEASE_SMOKE_TEST.md` for the full matrix. Self-check has a **Release check** list for Android, Windows and Web. Mark Pass or Fail only for what you saw, then copy the report into your notes. It stays on the device and never edits the evidence files or opens the stable gate. At minimum record:
 
 - Android: clean install and upgrade, encrypted backup and restore, two-device sync conflict, one coding task, network interruption, team artifact files.
 - Windows: Setup exe, portable exe and zip start, update check, shell sandbox and trusted folder, backup/restore and coding, Windows OCR and screen control on a real desktop.

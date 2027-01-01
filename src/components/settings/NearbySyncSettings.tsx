@@ -3,7 +3,7 @@ import { extractPairingLink, pairingCodeFor } from '../../services/nearbySync/pa
 import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
-import { nearbyAvailable, nearbySync, peerLabel, qrScanAvailable, scanPairingCode } from '../../services/nearbySync';
+import { nearbyAvailable, nearbySync, peerLabel, peerSyncLabel, qrScanAvailable, scanPairingCode } from '../../services/nearbySync';
 import type { NearbyStatus, Peer } from '../../services/nearbySync';
 import { useTheme } from '../../theme';
 import { whatToTry } from '../../utils/whatToTry';
@@ -122,8 +122,8 @@ function InvitationCard({ invitation, onHide }: { invitation: string; onHide: ()
   );
 }
 
-function PeerRow({ peer, colors, working, onRename, onSync, onForget }: {
-  peer: Peer; colors: Colors; working: boolean; onRename: (peer: Peer) => void; onSync: (id: string) => void; onForget: (id: string) => void;
+function PeerRow({ peer, lastSync, colors, working, onRename, onSync, onForget }: {
+  peer: Peer; lastSync?: string; colors: Colors; working: boolean; onRename: (peer: Peer) => void; onSync: (id: string) => void; onForget: (id: string) => void;
 }) {
   const label = peerLabel(peer);
   return (
@@ -131,6 +131,7 @@ function PeerRow({ peer, colors, working, onRename, onSync, onForget }: {
       <View style={styles.peerInfo}>
         <Text style={{ color: colors.text }} testID={`peer-name-${peer.id}`}>{label}</Text>
         <Text style={[styles.note, { color: colors.textMuted }]}>{peer.address}</Text>
+        <Text testID={`peer-last-sync-${peer.id}`} style={[styles.note, { color: colors.textMuted }]}>{peerSyncLabel(lastSync)}</Text>
       </View>
       <Pressable testID={`rename-${peer.id}`} disabled={working} onPress={() => onRename(peer)} accessibilityRole="button" accessibilityLabel={`Rename ${label}`} accessibilityState={{ disabled: working }} style={styles.linkButton}>
         <Text style={{ color: colors.primary }}>Rename</Text>
@@ -286,7 +287,7 @@ export function NearbySyncSettings() {
         </Pressable>
         <Text accessibilityRole="header" style={[styles.subtitle, { color: colors.text }]}>Trusted devices</Text>
         {status.peers.length === 0 && <EmptyState icon="smartphone" title="No devices paired yet" body="Tap Show pairing QR code above, then scan or paste the link on the other device to sync chats and settings." />}
-        {status.peers.map(peer => <PeerRow key={peer.id} peer={peer} colors={colors} working={working}
+        {status.peers.map(peer => <PeerRow key={peer.id} peer={peer} lastSync={status.peerLastSync[peer.id]} colors={colors} working={working}
           onRename={openRename} onSync={(id) => { void manualSync(id); }} onForget={forget} />)}
         {status.lastSync && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>Last sync: {new Date(status.lastSync).toLocaleString()}</Text>}
         {status.lastRemoved && <Text testID="sync-removed" accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>{status.lastRemoved}</Text>}

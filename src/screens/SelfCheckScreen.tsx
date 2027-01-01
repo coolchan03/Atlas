@@ -14,6 +14,7 @@ import { defaultChecks, runChecks, summarize, type Check, type CheckResult } fro
 import { HealthPanel } from '../health/HealthScreen';
 import { WeeklySessionCard } from '../therapy/WeeklySessionCard';
 import { DiagnosticsPanel } from '../diagnostics/DiagnosticsPanel';
+import { ReleaseCheckSection } from '../components/ReleaseCheckSection';
 import { formatBuildStampLines, getBuildStamp } from '../utils/buildStamp';
 import { CopyButton } from '../components/CopyButton';
 
@@ -63,6 +64,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
         <Button title={running ? 'Checking…' : 'Run the checks'} onPress={run} disabled={running} testID="selfcheck-run" />
         <Button title="Open feature tests" variant="outline" onPress={() => navigation.navigate('QualityChecklist')} testID="selfcheck-feature-tests" />
         <DiagnosticsPanel />
+        <ReleaseCheckSection />
         {running && <ActivityIndicator color={colors.primary} accessibilityLabel="Running checks" testID="selfcheck-progress" />}
         {!!runError && <Text accessibilityRole="alert" style={[styles.note, { color: colors.error }]} testID="selfcheck-error">{runError}</Text>}
         {done && <Text style={[styles.summary, { color: colors.text }]} testID="selfcheck-summary" accessibilityLiveRegion="polite">{summarize(results)}</Text>}
