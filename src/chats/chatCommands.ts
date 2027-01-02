@@ -14,6 +14,7 @@ import { saveMarkdown, safeFileName } from '../study/exportFiles';
 import { branchChatFromMessage } from '../services/chatBranches';
 import type { Conversation } from '../types';
 import { spoken, withChat, type Command, type CommandResult } from './commandKit';
+import { agentCommands } from './agentCommands';
 import { lookupCommands, openChats, savedPromptCommands } from './lookupCommands';
 import { localDay } from '../utils/localDay';
 
@@ -103,9 +104,10 @@ export const CHAT_COMMANDS: Command[] = [
   })),
 ];
 
-/** Built-in commands, then your own. A saved prompt never replaces a built-in one. */
+/** Built-in commands, then agents, then your own. A later one never replaces an earlier one. */
 function allCommands(): Command[] {
-  return [...CHAT_COMMANDS, ...savedPromptCommands().filter((own) => !CHAT_COMMANDS.some((c) => c.name === own.name))];
+  const builtIn = [...CHAT_COMMANDS, ...agentCommands(CHAT_COMMANDS.map((c) => c.name))];
+  return [...builtIn, ...savedPromptCommands().filter((own) => !builtIn.some((c) => c.name === own.name))];
 }
 
 /** The commands that fit a "/prefix" being typed. */
