@@ -101,6 +101,16 @@ export const CHAT_COMMANDS: Command[] = [
   { name: 'pin', hint: 'Pin or unpin this chat', run: (_a, chat) => withChat(chat, (c) => { useChatStore.getState().setConversationPinned(c.id, !c.isPinned); return { note: c.isPinned ? 'Unpinned.' : 'Pinned.' }; }) },
   { name: 'archive', hint: 'Archive this chat', run: (_a, chat) => withChat(chat, (c) => { useChatStore.getState().setConversationArchived(c.id, !c.isArchived); return { note: c.isArchived ? 'Taken out of the archive.' : 'Archived. Find it under Chats.' }; }) },
   ...RUN_COMMANDS,
+  ...(['draft', 'read'] as const).map((preset): Command => {
+    const label = preset === 'draft' ? 'Draft only' : 'Read only';
+    const name = `${preset}-only`;
+    return { name, hint: `${label} for this chat`, run: (arg, chat) => withChat(chat, (c) => {
+      const off = arg.toLowerCase() === 'off';
+      useChatStore.getState().setConversationToolPreset(c.id, off ? undefined : preset);
+      if (off) return { note: 'The limit on this chat is off.' };
+      return arg ? { send: arg } : { note: `${label} is on: nothing gets sent from this chat. Type /${name} off to remove it.` };
+    }) };
+  }),
   ...lookupCommands(() => CHAT_COMMANDS.map((c) => c.name)),
   ...ASKS.map(([name, hint, message, needs]): Command => ({
     name, hint, run: (arg) => (needs && !arg ? { note: `Type ${needs} after /${name}.` } : { send: message.replace('%', arg).trim() }),

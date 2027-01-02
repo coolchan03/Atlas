@@ -305,6 +305,8 @@ export interface Conversation {
   branchOrigin?: { conversationId: string; messageId: string; copiedMessageId: string; role: 'user' | 'assistant' };
   /** Atlas private chat: never written to storage, gone when the app closes. */
   isPrivate?: boolean;
+  /** A limit set on this chat alone ("/draft-only"); it can only narrow the project's tool preset. */
+  toolPreset?: import('../projects/toolPreset').ToolPreset;
   internal?: boolean; // saved channel or Telegram history chat (not started by the person): session hooks stay off
   isArchived?: boolean; isPinned?: boolean;
   agentId?: string | null;

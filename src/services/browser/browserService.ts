@@ -406,6 +406,10 @@ export class BrowserService {
     this.failIfNotDone(reply, `the ${chosen} key`);
     return `Pressed ${chosen}. Call browse_read to see the page now.`;
   }
+  /** The person takes the page over: Atlantis stops clicking and typing until they hand it back. */
+  takeOver(): void {
+    useBrowserHandoff.getState().request({ kind: 'takeover', blocking: true, message: 'You are in control of this page. Atlantis will not click or type until you hand it back.' });
+  }
   /** The person finished a handoff step (password, code, CAPTCHA, upload or payment). Continue on the same page. */
   resumeHandoff(): string {
     const state = useBrowserHandoff.getState();

@@ -10,6 +10,7 @@ import { useGitHubRepos } from '../services/github/githubRepos';
 import { loadGitHubToken } from '../services/github/githubToken';
 import * as api from '../services/github/githubApi';
 import { parseRepo } from '../services/github/githubPolicy';
+import { calendarEvents } from '../atlasTools/deviceTools';
 import { blockersText, type DigestInput } from './blockers';
 
 const endOfToday = (now: number): number => { const d = new Date(now); d.setHours(23, 59, 59, 999); return d.getTime(); };
@@ -47,12 +48,25 @@ export async function githubBlockers(repos: string[], skipped: string[]): Promis
   return { pullRequests, failedRuns };
 }
 
+/** The next day of calendar events. A calendar that cannot be read is named in "not checked". */
+async function calendarLines(skipped: string[]): Promise<string[]> {
+  try {
+    const text = await calendarEvents(1);
+    if (text.startsWith('- ')) return text.split('\n').map((l) => l.replace(/^- /, '').replace(/ \[ref: [^\]]*\]$/, ''));
+    if (!text.startsWith('No events')) skipped.push('Calendar (no permission)');
+  } catch {
+    skipped.push('Calendar (not available here)');
+  }
+  return [];
+}
+
 /** The digest for right now, as plain text. */
 export async function morningDigestText(now = Date.now()): Promise<string> {
   const skipped: string[] = [];
   const repos = useGitHubRepos.getState().repos;
   const github = await githubBlockers(repos, skipped);
   return blockersText({
+    events: await calendarLines(skipped),
     approvals: useApprovalQueue.getState().items.length,
     reminders: remindersToday(now),
     ...github,

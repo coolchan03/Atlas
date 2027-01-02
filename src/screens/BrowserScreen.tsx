@@ -255,12 +255,17 @@ export const BrowserScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
       {note ? <Text style={[styles.description, { color: colors.error }]} testID="browser-note" accessibilityRole="alert">{note}</Text> : null}
+      {!handoff.active && (
+        <TouchableOpacity onPress={() => browserService.takeOver()} accessibilityRole="button" accessibilityLabel="Take over this page" style={styles.resume} testID="browser-take-over">
+          <Text style={[styles.action, { color: colors.primary }]}>Take over</Text>
+        </TouchableOpacity>
+      )}
       {handoff.active && (
         <View style={[styles.handoff, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="browser-handoff">
           <Text style={[styles.description, { color: colors.text }]}>{handoff.message}</Text>
-          {!handoff.blocking && (
+          {(!handoff.blocking || handoff.kind === 'takeover') && (
             <TouchableOpacity onPress={() => browserService.resumeHandoff()} accessibilityRole="button" accessibilityLabel="Resume browser work" style={styles.resume} testID="browser-handoff-resume">
-              <Text style={[styles.action, { color: colors.primary }]}>I finished this step</Text>
+              <Text style={[styles.action, { color: colors.primary }]}>{handoff.kind === 'takeover' ? 'Hand back to Atlantis' : 'I finished this step'}</Text>
             </TouchableOpacity>
           )}
         </View>

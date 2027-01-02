@@ -129,6 +129,7 @@ interface ChatState {
   setConversationTone: (conversationId: string, tone: import('../services/chatTone').ChatTonePreset) => void;
   /** Tools for this chat only; null = back to the agent's or app's defaults. */
   setConversationTools: (conversationId: string, tools: string[] | null) => void;
+  setConversationToolPreset: (conversationId: string, preset: 'read' | 'draft' | undefined) => void;
   setConversationAgentMode: (conversationId: string, on: boolean) => void; // agent mode: the assistant may work this computer like a person
   /** Unfile every conversation filed under a project (used when the project is deleted,
    *  so no chat is left pointing at a project that no longer exists). */
@@ -234,6 +235,7 @@ export const useChatStore = create<ChatState>()(
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
           (conv) => ({ ...conv, enabledTools: tools ?? undefined, updatedAt: nextUpdatedAt(conv.updatedAt) })) }));
       },
+      setConversationToolPreset: (conversationId, preset) => set((state) => ({ conversations: mapConversation(state.conversations, conversationId, (conv) => ({ ...conv, toolPreset: preset, updatedAt: nextUpdatedAt(conv.updatedAt) })) })),
       setConversationAgentMode: (conversationId, on) => set((state) => ({ conversations: mapConversation(state.conversations, conversationId, (conv) => ({ ...conv, agentMode: on || undefined, updatedAt: nextUpdatedAt(conv.updatedAt) })) })),
 
       setConversationPinVerifier: () => {

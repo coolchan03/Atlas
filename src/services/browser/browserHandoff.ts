@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 
-export type HandoffKind = 'password' | 'mfa' | 'captcha' | 'upload' | 'payment';
+export type HandoffKind = 'password' | 'mfa' | 'captcha' | 'upload' | 'payment' | 'takeover';
 
 export interface HandoffRequest {
   kind: HandoffKind;

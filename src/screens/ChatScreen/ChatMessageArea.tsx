@@ -13,6 +13,7 @@ import { ChatInput, ModelFailureCard, ImageGenAdviceCard } from '../../component
 import { ReplyEta } from '../../components/ReplyEta';
 import { useLiveProgress } from '../../services/progress/liveProgress';
 import { useAppStore } from '../../stores/appStore';
+import { GoalStrip } from '../../goals/GoalStrip';
 import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgressPanel';
 import { ChatStatusStrip } from './StatusStrip';
 import { StoppedReplyBar } from './StoppedReplyBar';
@@ -472,6 +473,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         onResume={(text) => { if (chat.activeConversationId) chat.handleSend(text, undefined, undefined); }}
       />
       {/* One compact status line (CHAT-02): glyph and real stage. Details open on request. */}
+      <GoalStrip chatId={chat.activeConversationId} />
       <ChatStatusStrip
         chatId={activeChatId}
         compacting={chat.isCompacting}
