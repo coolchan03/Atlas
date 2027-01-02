@@ -25,9 +25,9 @@ const { lastJson, encode } = require('../lib/runps.cjs');
 
   // Click targets: need a fresh look, an element from it or a point on its screen.
   const look = { at: 1000, screen: { x: 0, y: 0, w: 1920, h: 1080 }, elements: [{ name: 'Save', type: 'Button', x: 100, y: 200, w: 80, h: 30, enabled: true }, { name: 'Off', type: 'Button', x: 500, y: 500, w: 10, h: 10, enabled: false }, { name: 'Toolbar', type: 'Button', x: 0, y: 0, w: 20, h: 20, enabled: true }] };
-  assert.strictEqual(screen.LOOK_MAX_AGE_MS, 10000);
+  assert.strictEqual(screen.LOOK_MAX_AGE_MS, 3 * 60 * 1000);
   assert.throws(() => screen.clickTarget(null, { element: 1 }), /Look at the screen first/);
-  assert.throws(() => screen.clickTarget(look, { element: 1 }, 1000 + screen.LOOK_MAX_AGE_MS + 1), /10 seconds old/);
+  assert.throws(() => screen.clickTarget(look, { element: 1 }, 1000 + screen.LOOK_MAX_AGE_MS + 1), /3 minutes old/);
   assert.deepStrictEqual(screen.clickTarget(look, { element: 1 }, 2000), { x: 140, y: 215, button: 'left', times: 1, label: 'Button "Save"' });
   assert.throws(() => screen.clickTarget(look, { element: 9 }, 2000), /no element 9/);
   assert.throws(() => screen.clickTarget(look, { element: 2 }, 2000), /greyed out/);
@@ -346,7 +346,7 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   const overlapLook = { at: 1000, display: geometry.describeCapture({ displayId: 1, displayPhysical: { x: 0, y: 0, w: 100, h: 100 }, origin: { x: 0, y: 0 } }), screen: { x: 0, y: 0, w: 150, h: 100 } };
   assert.throws(() => geometry.resolveScreenPoint({ look: overlapLook, x: 75, y: 50, now: 1100, displays: overlapDisplays }), /more than one display/);
   assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, displayId: 1, now: 1100 }), /different display/);
-  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, now: 1000 + 11 * 1000 }), /10 seconds old/);
+  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, now: 1000 + 4 * 60 * 1000 }), /3 minutes old/);
   assert.deepStrictEqual(geometry.imagePointToScreen({ width: 960, height: 648, origin: { x: -1920, y: -120 }, displayId: 2, displayPhysical: { x: -1920, y: -120, w: 1920, h: 1296 } }, { x: 480, y: 324 }), { x: -960, y: 528, displayId: 2 });
   assert.throws(() => geometry.imagePointToScreen({ width: 960, height: 648, displayPhysical: { x: -1920, y: -120, w: 1920, h: 1296 } }, { x: 961, y: 10 }), /outside the screenshot/);
   assert.strictEqual(geometry.chooseDisplayForWindow([

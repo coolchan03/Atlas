@@ -168,12 +168,26 @@ function clipDetail(text) {
   return text.length > MAX_DETAIL_CHARS ? `${text.slice(0, MAX_DETAIL_CHARS)}\n\n[more details left out]` : text;
 }
 
+// Screen actions one "Allow for this task" answer can cover. Reading or changing the clipboard, sharing frames, sending
+// mail, running commands and opening a program with arguments keep their own prompt every time.
+const TASK_ACTIONS = new Set(['screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag', 'screen:focus', 'screen:window', 'screen:launch']);
+const TASK_TTL_MS = 15 * 60 * 1000;
+
+/** The key of a task approval, or '' when this request must always be asked about. */
+function taskKey(action, params, senderId) {
+  const lease = typeof params?.leaseId === 'string' ? params.leaseId : '';
+  if (!lease || !TASK_ACTIONS.has(action)) return '';
+  if (action === 'screen:launch' && params.args !== undefined && params.args !== null && params.args.length) return '';
+  return `${senderId}|${lease}`;
+}
+
 /**
  * Makes the grant store. `confirm({ action, title, detail })` must show a native prompt and resolve true only when the
  * person chose to allow it. `now` lets tests control the clock.
  */
 function createGrants({ confirm, now = Date.now, ttlMs = DEFAULT_TTL_MS } = {}) {
   const grants = new Map();
+  const taskApprovals = new Map();
   let promptQueue = Promise.resolve();
 
   function prune() {
@@ -202,8 +216,10 @@ function createGrants({ confirm, now = Date.now, ttlMs = DEFAULT_TTL_MS } = {}) 
   function ask(description) {
     if (typeof confirm !== 'function') return Promise.resolve(false);
     const run = async () => {
-      try { return (await confirm({ action: description.action, title: description.title, detail: clipDetail(description.detail) })) === true; }
-      catch { return false; }
+      try {
+        const answer = await confirm({ action: description.action, title: description.title, detail: clipDetail(description.detail), ...(description.allowTask ? { allowTask: true } : {}) });
+        return answer === true || (description.allowTask && answer === 'task') ? answer : false;
+      } catch { return false; }
     };
     const next = promptQueue.then(run, run);
     promptQueue = next.then(() => undefined, () => undefined);
@@ -239,6 +255,8 @@ function createGrants({ confirm, now = Date.now, ttlMs = DEFAULT_TTL_MS } = {}) 
     prune();
     checkAction(action);
     checkSender(senderId);
+    const task = taskKey(action, params, senderId);
+    if (task && (taskApprovals.get(task) || 0) > now()) return { action, scope: 'task', expiresAt: taskApprovals.get(task) };
     if (grantId !== undefined && grantId !== null && grantId !== '') {
       const grant = typeof grantId === 'string' ? grants.get(grantId) : undefined;
       if (!grant || grant.used || grant.expiresAt <= now() || grant.senderId !== senderId
@@ -249,18 +267,22 @@ function createGrants({ confirm, now = Date.now, ttlMs = DEFAULT_TTL_MS } = {}) 
       grants.delete(grant.id);
       return { grantId: grant.id, action, expiresAt: grant.expiresAt };
     }
-    const description = { ...describeAction(action, params), action };
-    if (!(await ask(description))) throw grantError('The person did not allow this action.', 'APPROVAL_DENIED');
+    const description = { ...describeAction(action, params), action, ...(task ? { allowTask: true } : {}) };
+    const answer = await ask(description);
+    if (!answer) throw grantError('The person did not allow this action.', 'APPROVAL_DENIED');
+    if (answer === 'task') taskApprovals.set(task, now() + TASK_TTL_MS);
     const grant = addGrantsMap(action, params, senderId, now());
     grant.used = true;
     grants.delete(grant.id);
     return { grantId: grant.id, action, expiresAt: grant.expiresAt };
   }
 
-  function revokeAll() { grants.clear(); }
+  function revokeAll() { grants.clear(); taskApprovals.clear(); }
+  /** Ends one task's standing yes (its screen lease was released or cancelled). */
+  function endTask(senderId, leaseId) { taskApprovals.delete(`${senderId}|${leaseId}`); }
   function pendingCount() { prune(); return grants.size; }
 
-  return { issue, authorize, revokeAll, pendingCount };
+  return { issue, authorize, revokeAll, endTask, pendingCount };
 }
 
 module.exports = { createGrants, describeAction, fingerprint, canonical, clean, ACTIONS, DEFAULT_TTL_MS, IGNORED_KEYS };

@@ -83,13 +83,13 @@ function makeCtl({ freshFor = () => null, enabled = () => true } = {}) {
   assert.throws(() => screen.elementAtPoint({ elements: overlapping }, 10, 10), /more than one control/);
   assert.throws(() => screen.elementAtPoint({ elements: baseElements }, 900, 900), /not on a named control/);
 
-  // A look older than 10 seconds is refused by the controller.
+  // A look older than 3 minutes is refused by the controller.
   const stale = makeCtl();
   await stale.ctl.look(screen.hostRequest({}));
   const oldAt = Date.now() - screen.LOOK_MAX_AGE_MS - 1;
   // clickTarget enforces the short TTL directly (used by the controller after checkObservation).
-  assert.throws(() => screen.clickTarget({ ...baseLook(), at: oldAt }, { element: 1 }), /10 seconds old/);
-  assert.strictEqual(screen.LOOK_MAX_AGE_MS, 10000);
+  assert.throws(() => screen.clickTarget({ ...baseLook(), at: oldAt }, { element: 1 }), /3 minutes old/);
+  assert.strictEqual(screen.LOOK_MAX_AGE_MS, 3 * 60 * 1000);
 
   // Moved button: bounds differ in the fresh read -> refused, no click sent.
   const moved = makeCtl({ freshFor: () => ({ ...baseLook(), elements: baseElements.map((el, i) => (i === 0 ? { ...el, y: 260 } : el)) }) });

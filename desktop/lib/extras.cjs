@@ -275,7 +275,7 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
   const receipts = screenReceiptsLib.createScreenReceipts({ file: userData ? path.join(userData, 'screen-receipts.jsonl') : '' });
   const screen = screenLib.create({
     capture: (current) => captureScreen(electron, diskfs, current), isEnabled: screenEnabled,
-    receipts, getDisplays: () => listDisplays(electron),
+    receipts, getDisplays: () => listDisplays(electron), ownProcessId: process.pid,
   });
   const lookWithText = async (req) => readScreenText(await screen.look(req), ocrLib, (p) => diskfs.real(p));
   const paperHost = paperTestHostLib.create({
@@ -313,11 +313,13 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     'screen:cancel': (req, e) => {
       if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can cancel screen control.');
       if (req && typeof req === 'object' && hasTrustFields(req)) throw Object.assign(new Error('Screen requests may not include approved or enabled flags.'), { code: 'SCREEN_TRUST_FIELDS_FORBIDDEN' });
+      grants?.endTask?.(e?.sender?.id, req?.leaseId);
       return screen.cancel(screenLib.hostRequest(req));
     },
     'screen:release': (req, e) => {
       if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can release screen control.');
       if (req && typeof req === 'object' && hasTrustFields(req)) throw Object.assign(new Error('Screen requests may not include approved or enabled flags.'), { code: 'SCREEN_TRUST_FIELDS_FORBIDDEN' });
+      grants?.endTask?.(e?.sender?.id, req?.leaseId);
       return screen.release(screenLib.hostRequest(req));
     },
     'screen:lease:status': (_req, e) => {

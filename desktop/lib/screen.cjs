@@ -9,7 +9,7 @@
  * Rules kept here, whatever the renderer sends (audit AG-006, AG-007):
  * - the trusted host owns enablement and approval. A request must carry the private host symbol, added only by
  *   extras.cjs after it checks trusted settings, sender and a single-use grant. Renderer flags are refused;
- * - a look is valid for 10 seconds only (LOOK_MAX_AGE_MS), and the point must lie inside the display it measured;
+ * - a look is valid for 3 minutes (LOOK_MAX_AGE_MS), and the point must lie inside the display it measured;
  * - immediately before any action the host reads UI Automation again and requires the same window, process,
  *   geometry, focus and element identity (name, type, automationId and bounds). A blind or ambiguous point click,
  *   a moved control, a new overlay, a changed title or a hung window is refused;
@@ -24,9 +24,12 @@ const screenLease = require('./screenLease.cjs');
 const CANCELLED_ERROR = 'The screen action was cancelled.';
 const cancelledError = () => screenLease.screenError('SCREEN_CANCELLED', CANCELLED_ERROR);
 
-const LOOK_MAX_AGE_MS = 10 * 1000;
+// A look has to outlast the model thinking and the person answering a prompt. Safety does not rest on its age: the host
+// reads UI Automation again immediately before every action and refuses any change.
+const LOOK_MAX_AGE_MS = 3 * 60 * 1000;
 const MAX_TYPE = 2000;
-const MAX_ELEMENTS = 150;
+const MAX_ELEMENTS = 250;
+const MAX_DOCUMENT_TEXT = 8000;
 const MAX_CLIPBOARD = 20000;
 const MAX_LAUNCH_ARGS = 20;
 const MAX_ARG_LENGTH = 500;
@@ -36,7 +39,7 @@ const MIN_WINDOW_HEIGHT = 120;
 const MAX_WINDOW_DIMENSION = 10000;
 const WINDOW_ACTIONS = new Set(['minimize', 'maximize', 'restore', 'close', 'move', 'resize', 'set-bounds']);
 const HOST_APPROVAL = Symbol('atlas.screen.hostApproval');
-const STALE_LOOK_ERROR = 'The last look is more than 10 seconds old. Look at the screen again first.';
+const STALE_LOOK_ERROR = 'The last look is more than 3 minutes old. Look at the screen again first.';
 const INTERACTIVE_TYPES = new Set(['Button', 'MenuItem', 'ListItem', 'Tab', 'TabItem', 'Hyperlink', 'Edit', 'ComboBox', 'CheckBox', 'RadioButton', 'Slider', 'SplitButton', 'TreeItem', 'DataItem']);
 
 /** Windows' own secure surfaces (UAC, sign-in, security prompts). Atlantis never sends input to them. */
@@ -144,9 +147,20 @@ foreach ($e in $all) {
   if (-not $c.Name -and $t -notin @('Edit','Button','ComboBox','CheckBox')) { continue }
   [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; automationId = [string]$c.AutomationId; className = [string]$c.ClassName; password = [bool]$c.IsPassword; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
 }
+$docText = ''
+try {
+  $docCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
+  foreach ($d in $root.FindAll([System.Windows.Automation.TreeScope]::Subtree, $docCond)) {
+    if ($d.Current.IsOffscreen -or $d.Current.IsPassword) { continue }
+    $tp = $null
+    if (-not $d.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$tp)) { continue }
+    $t = [string]$tp.DocumentRange.GetText(${MAX_DOCUMENT_TEXT})
+    if ($t.Trim().Length -gt $docText.Length) { $docText = $t.Trim() }
+  }
+} catch { $docText = '' }
 $wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle; hwnd = [int64]$_.MainWindowHandle } }
 $mons = [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ deviceName = [string]$_.DeviceName; primary = [bool]$_.Primary; x = [int]$_.Bounds.X; y = [int]$_.Bounds.Y; w = [int]$_.Bounds.Width; h = [int]$_.Bounds.Height } }
-[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; processId = [int64]$procId; process = $pname; hung = [bool][AtlasM]::IsHungAppWindow($h); windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); focused = $focused; windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
+[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; processId = [int64]$procId; process = $pname; hung = [bool][AtlasM]::IsHungAppWindow($h); windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); focused = $focused; documentText = $docText; windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
 
 /** Moves the mouse to the point and presses the button (once or twice). */
 const CLICK_SCRIPT = `${DPI}
@@ -251,6 +265,7 @@ const FOCUS_SCRIPT = `${DPI}
 $a = $env:ATLAS_ARG | ConvertFrom-Json
 $h = [IntPtr]([int64]$a.hwnd)
 if ([AtlasM]::IsIconic($h)) { [AtlasM]::ShowWindowAsync($h, 9) | Out-Null } else { [AtlasM]::ShowWindowAsync($h, 5) | Out-Null }
+[AtlasM]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [AtlasM]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
 Start-Sleep -Milliseconds 120
 if (-not [AtlasM]::SetForegroundWindow($h)) { throw 'Windows did not let Atlas bring that window to the front. Click it yourself, then look again.' }
 '{"ok":true}'`;
@@ -648,13 +663,13 @@ function verifyFreshObservation(current, fresh, target, point, liveDisplays) {
   }
 }
 
-function create({ run = runPs, capture, isEnabled = () => false, receipts = null, getDisplays = null, now = Date.now, leaseTtlMs } = {}) {
+function create({ run = runPs, capture, isEnabled = () => false, receipts = null, getDisplays = null, now = Date.now, leaseTtlMs, ownProcessId = null } = {}) {
   let look = null;
   let obsCount = 0;
   let queue = Promise.resolve();
   let currentToken = null;
   const pending = new Set();
-  const leaseStore = screenLease.createLeaseStore({ now, ttlMs: leaseTtlMs });
+  const leaseStore = screenLease.createLeaseStore({ now, ttlMs: leaseTtlMs || LOOK_MAX_AGE_MS + 20 * 1000 });
   const guardHost = (req) => {
     if (!req || req[HOST_APPROVAL] !== true) throw new Error('The host has not approved this screen action.');
     if (req.approved === true || req.enabled === true) throw new Error('Screen requests must not carry renderer approval or enable flags.');
@@ -732,8 +747,16 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
     if (typeof getDisplays !== 'function') return undefined;
     try { return await Promise.resolve(getDisplays()); } catch { return undefined; }
   };
-  const requireFresh = async (current, target, point) => {
+  // Answering an approval prompt brings Atlantis itself to the front. When that happens, and the look was of another
+  // window, the looked-at window is put back in front before it is read again. A window the person switched to is left alone.
+  const readTarget = async (current) => {
     const fresh = await readFresh();
+    if (!ownProcessId || !current || Number(fresh?.processId) !== Number(ownProcessId) || Number(current.processId) === Number(ownProcessId)) return fresh;
+    lastJson(await exec(FOCUS_SCRIPT, { hwnd: current.hwnd }, { timeoutMs: 15000 }));
+    return readFresh();
+  };
+  const requireFresh = async (current, target, point) => {
+    const fresh = await readTarget(current);
     verifyFreshObservation(current, fresh, target, point, await nowDisplays());
     return fresh;
   };
@@ -966,7 +989,7 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         const current = look;
         if (!current) throw new Error('Look at the screen first (screen_look), then type.');
         if (current.focused?.password === true) throw new Error('That field is a password field. Atlantis never types a password; ask the person to type it themselves.');
-        const fresh = await readFresh();
+        const fresh = await readTarget(current);
         if (fresh?.focused?.password === true) throw new Error('That field is a password field. Atlantis never types a password; ask the person to type it themselves.');
         verifyFreshObservation(current, fresh, null, null, await nowDisplays());
         lastJson(await exec(KEYS_SCRIPT, { keys: literalKeys(text) }));
