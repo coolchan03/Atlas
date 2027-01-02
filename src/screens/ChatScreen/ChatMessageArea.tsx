@@ -17,6 +17,8 @@ import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgress
 import { ChatStatusStrip } from './StatusStrip';
 import { StoppedReplyBar } from './StoppedReplyBar';
 import { AgentChatIntro } from './AgentChatIntro';
+import { SendFixesBar } from '../../coding/SendFixesBar';
+import { useReviewHandoff } from '../../coding/codeReviewHandoff';
 import { ApprovalAlertBar } from './ApprovalAlertBar';
 import { messageGroupFlags } from '../../chats/messageGroups';
 import { lastUserMessageText } from '../../assistant/LongTasksPanel';
@@ -255,6 +257,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const [tryAsk, setTryAsk] = useState<{ text: string; for: string | null; nonce: number } | null>(null);
   const hasMessages = chat.displayMessages.length > 0;
   const tryAskText = tryAskFor(tryAsk, chat.activeConversationId);
+  const draft = useReviewHandoff((s) => (chat.activeConversationId ? s.drafts[chat.activeConversationId] : undefined));
   useEffect(() => { setTryAsk(null); }, [chat.activeConversationId, hasMessages]);
   useScrollResetOnChatSwitch(chat.activeConversationId, flatListRef, hasScrolledRef);
   const isStreaming = chat.isStreaming || chat.isThinking;
@@ -493,12 +496,13 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         <ToolsStoppedBanner />
         {!codingPanel && <LiveShellCard />}
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
+        <SendFixesBar conversationId={activeChatId} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>
           <ChatInput
             key={composerKey}
-            starterText={pickStarter(scope.starter, tryAskText)}
-            starterNonce={tryAsk?.nonce}
+            starterText={pickStarter(draft?.text, pickStarter(scope.starter, tryAskText))}
+            starterNonce={draft?.nonce ?? tryAsk?.nonce}
             onSend={composerSend}
             onStop={chat.handleStop}
             disabled={!chat.hasActiveModel}

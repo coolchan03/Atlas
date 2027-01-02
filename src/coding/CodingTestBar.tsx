@@ -4,6 +4,9 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import { Button } from '../components/Button';
 import { useChatStore } from '../stores/chatStore';
+import { Alert } from 'react-native';
+import { navigationRef } from '../utils/navigationRef';
+import { startTeamReview } from './codeReviewHandoff';
 import { logIgnored } from '../utils/logIgnored';
 import { useCodingRunMeasure } from './codingRunMeasure';
 import { testWrittenFiles } from './sandboxTestRun';
@@ -40,9 +43,15 @@ export const CodingTestBar: React.FC<{ conversationId: string | null | undefined
       .catch(logIgnored('posting the sandbox test result'))
       .finally(() => setBusy(false));
   };
+  const review = () => {
+    const opened = startTeamReview(conversationId, files);
+    if ('reason' in opened) Alert.alert('No team review here', opened.reason);
+    else if (navigationRef.isReady()) navigationRef.navigate('Chat', { conversationId: opened.chatId });
+  };
   return (
     <View style={styles.row} testID="coding-test-bar">
       <Button title={busy ? 'Testing...' : 'Test in sandbox'} variant="outline" size="small" disabled={busy} onPress={press} testID="coding-test-sandbox" />
+      {files.length > 0 && <Button title="Review with team" variant="outline" size="small" disabled={busy} onPress={review} testID="coding-review-team" />}
       <Text style={[styles.hint, { color: colors.textMuted }]}>
         {files.length ? `Tests the ${files.length} file${files.length === 1 ? '' : 's'} written last.` : 'Ask for some code, then test it here.'}
       </Text>
