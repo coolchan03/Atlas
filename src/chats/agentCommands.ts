@@ -11,10 +11,10 @@ const slug = (name: string): string => name.trim().toLowerCase().replace(/[^a-z0
 
 const agents = () => useAgentStore.getState().agents.filter((a) => slug(a.name));
 
-function load(chat: Conversation | undefined, agentId: string, name: string, message: string): CommandResult {
+function load(chat: Conversation | undefined, { id, name }: { id: string; name: string }, message: string): CommandResult {
   return withChat(chat, (c) => {
     const store = useChatStore.getState();
-    store.setConversationAgent(c.id, agentId);
+    store.setConversationAgent(c.id, id);
     store.setConversationTools(c.id, null);
     return message ? { send: message } : { note: `${name} is now the agent for this chat, with its own tools. Type /agent off to remove it.` };
   });
@@ -27,13 +27,13 @@ function pick(arg: string, chat: Conversation | undefined): CommandResult {
   }
   const found = agents().find((a) => slug(a.name) === slug(word));
   if (!found) return { note: `Type one of these after /agent, or "off":\n${agents().map((a) => `/${slug(a.name)}: ${a.name}`).join('\n')}` };
-  return load(chat, found.id, found.name, rest.join(' ').trim());
+  return load(chat, found, rest.join(' ').trim());
 }
 
 /** One command per agent, by its name, plus /agent for a name that a tool or skill already uses. */
 export function agentCommands(taken: string[]): Command[] {
   const own = agents()
     .filter((a) => !taken.includes(slug(a.name)) && slug(a.name) !== 'agent')
-    .map((a): Command => ({ name: slug(a.name), hint: `Load the ${a.name} agent`, run: (arg, chat) => load(chat, a.id, a.name, arg) }));
+    .map((a): Command => ({ name: slug(a.name), hint: `Load the ${a.name} agent`, run: (arg, chat) => load(chat, a, arg) }));
   return [{ name: 'agent', hint: 'Load an agent, or turn it off', run: pick }, ...own];
 }

@@ -15,6 +15,8 @@ import { branchChatFromMessage } from '../services/chatBranches';
 import type { Conversation } from '../types';
 import { spoken, withChat, type Command, type CommandResult } from './commandKit';
 import { agentCommands } from './agentCommands';
+import { RUN_COMMANDS, runPlainRequest } from './runCommands';
+import { screenCommands } from './screenCommands';
 import { lookupCommands, openChats, savedPromptCommands } from './lookupCommands';
 import { localDay } from '../utils/localDay';
 
@@ -98,29 +100,36 @@ export const CHAT_COMMANDS: Command[] = [
   { name: 'title', hint: 'Rename this chat', run: (arg, chat) => withChat(chat, (c) => { if (!arg) return { note: 'Type the new name after /title.' }; useChatStore.getState().renameConversation(c.id, arg); return { note: `Renamed to "${arg.slice(0, 100)}".` }; }) },
   { name: 'pin', hint: 'Pin or unpin this chat', run: (_a, chat) => withChat(chat, (c) => { useChatStore.getState().setConversationPinned(c.id, !c.isPinned); return { note: c.isPinned ? 'Unpinned.' : 'Pinned.' }; }) },
   { name: 'archive', hint: 'Archive this chat', run: (_a, chat) => withChat(chat, (c) => { useChatStore.getState().setConversationArchived(c.id, !c.isArchived); return { note: c.isArchived ? 'Taken out of the archive.' : 'Archived. Find it under Chats.' }; }) },
+  ...RUN_COMMANDS,
   ...lookupCommands(() => CHAT_COMMANDS.map((c) => c.name)),
   ...ASKS.map(([name, hint, message, needs]): Command => ({
     name, hint, run: (arg) => (needs && !arg ? { note: `Type ${needs} after /${name}.` } : { send: message.replace('%', arg).trim() }),
   })),
 ];
 
-/** Built-in commands, then agents, then your own. A later one never replaces an earlier one. */
+/** Built-in commands and agents, then your own, then one per screen. A later one never replaces an earlier one. */
 function allCommands(): Command[] {
   const builtIn = [...CHAT_COMMANDS, ...agentCommands(CHAT_COMMANDS.map((c) => c.name))];
-  return [...builtIn, ...savedPromptCommands().filter((own) => !builtIn.some((c) => c.name === own.name))];
+  const own = savedPromptCommands().filter((p) => !builtIn.some((c) => c.name === p.name));
+  return [...builtIn, ...own, ...screenCommands([...builtIn, ...own].map((c) => c.name))];
 }
 
 /** The commands that fit a "/prefix" being typed. */
 export function commandSuggestions(message: string): Command[] {
   const m = /^\/([a-z0-9-]*)$/i.exec(message);
-  return m ? allCommands().filter((c) => c.name.startsWith(m[1].toLowerCase())) : [];
+  if (!m) return [];
+  const prefix = m[1].toLowerCase();
+  // A hundred screens would bury the rest, so they join the list from the second letter.
+  const screens = prefix.length < 2 ? new Set(screenCommands([]).map((c) => c.name)) : new Set<string>();
+  return allCommands().filter((c) => c.name.startsWith(prefix) && !screens.has(c.name));
 }
 
 /** Runs the command the message is, or returns null when it is an ordinary message. */
 export function runChatCommand(message: string, conversationId?: string | null): CommandResult | null {
   const m = /^\s*\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/i.exec(message);
   const command = m && allCommands().find((c) => c.name === m[1].toLowerCase());
-  if (!m || !command) return null;
+  if (!m) return runPlainRequest(message, useChatStore.getState().conversations.find((c) => c.id === conversationId));
+  if (!command) return null;
   const chat = useChatStore.getState().conversations.find((c) => c.id === conversationId);
   if (calledSlashTool(message) || calledSkill(message, chatSkills(chat))) return null;
   return command.run((m[2] ?? '').trim(), chat);

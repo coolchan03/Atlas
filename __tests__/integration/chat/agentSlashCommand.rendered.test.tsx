@@ -35,6 +35,10 @@ describe('Loading an agent with a slash command', () => {
     expect(chat().agentId).toBe('coder');
     expect(chat().enabledTools).toBeUndefined();
 
+    // A screen's command runs its job here, through that screen's tool.
+    await type('/maps pharmacies near me');
+    await h.rtl.waitFor(() => { expect(chat().messages.some((m: { role: string; content: string }) => m.role === 'user' && m.content === '/map_places pharmacies near me')).toBe(true); });
+
     await type('/agent off');
     await h.rtl.waitFor(() => { expect(chat().agentId).toBeUndefined(); });
   });
