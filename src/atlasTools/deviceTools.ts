@@ -35,6 +35,7 @@ export async function workspaceDir(): Promise<string> {
 }
 
 interface HostBridge {
+  downloadsDir?: string;
   platform?: string;
   pickFolder?: () => Promise<string | null>;
   grantFolder?: (dir: string) => Promise<{ ok?: boolean } | undefined>;
@@ -63,6 +64,15 @@ async function grantWindowsDrivePath(path: string): Promise<boolean> {
   return false;
 }
 
+/** "Downloads/note.txt" (also ~\Downloads or %USERPROFILE%\Downloads) in the Windows app means the person's real Downloads folder. */
+function windowsDownloadsPath(path: string): string {
+  const host = hostBridge();
+  const dir = host?.platform === 'win32' ? host.downloadsDir : undefined;
+  const match = dir ? /^(?:(?:~|%USERPROFILE%)[\\/])?Downloads(?:[\\/](.*))?$/i.exec(path) : null;
+  if (!match) return path;
+  return match[1] ? `${dir}\\${match[1]}` : String(dir);
+}
+
 // eslint-disable-next-line complexity -- one containment path handles workspace, relative, absolute, URI and app-private checks.
 export async function resolvePath(p?: string): Promise<string> {
   const ws = await workspaceDir();
@@ -71,6 +81,7 @@ export async function resolvePath(p?: string): Promise<string> {
   // Encoded or alternative separators and dot segments are refused before any check, so they cannot slip past the containment test.
   try { if (/%/.test(path)) path = decodeURIComponent(path); } catch { throw new Error('Invalid path.'); }
   const windowsApp = hostBridge()?.platform === 'win32';
+  path = windowsDownloadsPath(path);
   const rawDrive = /^([A-Za-z]):[\\/](.*)$/.exec(path);
   if (rawDrive) {
     // Windows agent mode: a plain drive path such as C:\\Users\\You\\Downloads\\note.txt becomes the virtual form the file layer takes.

@@ -4,7 +4,7 @@ import { pathForChat } from '../coding/workFolder';
 
 export const MANAGE_DOCUMENT_TOOL: ToolDefinition = {
   id: 'manage_document', name: 'manage_document', displayName: 'Work with documents', icon: 'file-text',
-  description: `One tool for the user's files and documents: read or open a file, save text, edit Word/Excel/PowerPoint/PDF files, or create a new Word/Excel/PowerPoint/PDF. Choose action and format. Read before editing; edits keep the original where that format supports a copy. Every change still needs approval. This tool does not grant access to other tools.`,
+  description: `One tool for the user's files and documents: read or open a file, save text, edit Word/Excel/PowerPoint/PDF files, or create a new Word/Excel/PowerPoint/PDF. Choose action and format. Read before editing; edits keep the original where that format supports a copy. Every change still needs approval. This tool does not grant access to other tools. In the Windows app, a path such as Downloads/note.txt saves to the real Downloads folder of this person.`,
   parameters: {
     action: { type: 'string', description: 'read, read_attachment, open, save, edit or create', enum: ['read', 'read_attachment', 'open', 'save', 'edit', 'create'], required: true },
     format: { type: 'string', description: 'For edit/create: text, word, spreadsheet, presentation or pdf', enum: ['text', 'word', 'spreadsheet', 'presentation', 'pdf'] },
