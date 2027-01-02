@@ -116,7 +116,7 @@ export const SavedSuites: React.FC<{ names: string[]; busy: boolean; onRun: (nam
 
 const createStyles = (colors: ThemeColors) => ({
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.sm, gap: SPACING.xs },
-  note: { ...TYPOGRAPHY.meta, marginTop: 2 },
+  note: { ...TYPOGRAPHY.meta, marginTop: SPACING.xxs },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 10, padding: SPACING.xs },
   chip: { minHeight: 48, minWidth: 48, justifyContent: 'center' as const, alignItems: 'center' as const, borderWidth: 1, borderRadius: 24, paddingHorizontal: SPACING.md },
   chipSelected: { backgroundColor: colors.surfaceLight },

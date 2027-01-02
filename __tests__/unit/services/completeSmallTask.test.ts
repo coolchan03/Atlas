@@ -7,6 +7,7 @@ import { llmService } from '../../../src/services/llm';
 import { liteRTService } from '../../../src/services/litert';
 import { useAppStore } from '../../../src/stores/appStore';
 import { useRemoteServerStore } from '../../../src/stores/remoteServerStore';
+import { FALLBACK_SYSTEM_PROMPT } from '../../../src/services/promptComposer';
 
 let prepare: jest.SpyInstance;
 let raw: jest.SpyInstance;
@@ -36,7 +37,7 @@ afterEach(() => {
 it('runs a small task on the active LiteRT model instead of the unloaded llama engine', async () => {
   const reply = await completeSmallTask([{ id: '1', role: 'user', content: 'Reply with JSON', timestamp: 0 }], 'busy');
   expect(reply).toBe('the answer');
-  expect(prepare).toHaveBeenCalledWith('__standalone__', '', expect.objectContaining({ history: [] }));
+  expect(prepare).toHaveBeenCalledWith('__standalone__', FALLBACK_SYSTEM_PROMPT, expect.objectContaining({ history: [] }));
   expect(raw).toHaveBeenCalledWith('Reply with JSON', undefined, expect.any(Object));
   expect(invalidate).toHaveBeenCalled();
   expect(liteGenerating).toHaveBeenCalled();

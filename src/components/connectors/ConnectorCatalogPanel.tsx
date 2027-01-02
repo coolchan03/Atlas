@@ -151,8 +151,8 @@ const styles = StyleSheet.create({
   list: { maxHeight: 360 },
   row: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.sm, gap: SPACING.xs, minHeight: SIZES.touchTarget },
   rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  rowTitle: { ...TYPOGRAPHY.body, fontWeight: '600', flex: 1 },
-  status: { ...TYPOGRAPHY.bodySmall, fontWeight: '600' },
+  rowTitle: { ...TYPOGRAPHY.body, flex: 1 },
+  status: { ...TYPOGRAPHY.bodySmall },
   description: { ...TYPOGRAPHY.bodySmall },
   meta: { ...TYPOGRAPHY.bodySmall },
 });

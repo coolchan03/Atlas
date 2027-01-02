@@ -81,7 +81,7 @@ jobs:
           node test/llama-progress-test.cjs
           node test/page-reset-test.cjs
       # The JavaScript playground, Python (Pyodide) and the TypeScript compiler run in hidden pages inside the app window.
-      # This runs each one through the app's own runner and checks that Python cannot reach a site other than its engine CDN.
+      # This runs each one through the app's own runner and checks that Python code can call the network.
       - name: Code runners in the desktop shell (JavaScript, Python, TypeScript, network block)
         working-directory: desktop
         run: |

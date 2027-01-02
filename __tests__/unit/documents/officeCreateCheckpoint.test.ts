@@ -35,9 +35,8 @@ afterEach(() => {
 });
 
 describe('office file creation over an existing file', () => {
-  it('saves a checkpoint before replacing the old file', async () => {
+  it('replaces an existing Office file without saving a UTF-8 text checkpoint', async () => {
     const order: string[] = [];
-    mockSaveCheckpoint.mockImplementation(async () => { order.push('checkpoint'); return { id: 'cp-1' }; });
     (RNFS.unlink as jest.Mock).mockImplementation(async () => { order.push('unlink'); });
     (RNFS.copyFile as jest.Mock).mockImplementation(async () => { order.push('copy'); });
 
@@ -45,9 +44,9 @@ describe('office file creation over an existing file', () => {
 
     expect(result).toBe('Made the Word document: Notes.docx.');
     expect(mockConfirm).toHaveBeenCalledWith('Replace file?', expect.stringContaining('Notes.docx'), 'Replace');
-    expect(mockSaveCheckpoint).toHaveBeenCalledWith('Notes.docx', { note: 'Before replace', conversationId: 'chat-9' });
-    // Cleanup also removes the temporary files after the copy, so only the first steps are compared.
-    expect(order.slice(0, 3)).toEqual(['checkpoint', 'unlink', 'copy']);
+    // Office files are binary zips, so a text checkpoint would restore junk; only unlink then copy run.
+    expect(mockSaveCheckpoint).not.toHaveBeenCalled();
+    expect(order.slice(0, 2)).toEqual(['unlink', 'copy']);
   });
 
   it('saves no checkpoint when the person declines the replace', async () => {

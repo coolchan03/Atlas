@@ -4,7 +4,7 @@ import { Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 import { Chip, Panel } from './EditorTools';
 import { DRAW_COLOURS, DRAW_EMOJIS, DRAW_SIZES, DRAW_TOOLS, type DrawTool } from './drawing';
 
@@ -233,7 +233,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   swatch: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
   emojis: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs },
   emojiButton: { width: 44, height: 44, borderRadius: 8, borderWidth: 1, alignItems: 'center' as const, justifyContent: 'center' as const },
-  emoji: { fontSize: 22 },
+  emoji: { fontSize: FONT_SIZE.display },
   layerRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, minHeight: 44, paddingHorizontal: SPACING.sm, borderRadius: 8, borderWidth: 1 },
   layerName: { ...TYPOGRAPHY.bodySmall, flex: 1 },
   activeTag: { ...TYPOGRAPHY.meta },
