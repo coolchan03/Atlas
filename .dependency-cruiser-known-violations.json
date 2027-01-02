@@ -7872,5 +7872,14 @@
       "severity": "error",
       "name": "utils-stay-pure"
     }
+  },
+  {
+    "type": "module",
+    "from": "src/integrations/hub/openapi.ts",
+    "to": "src/integrations/hub/openapi.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-orphans"
+    }
   }
 ]
