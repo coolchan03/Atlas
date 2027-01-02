@@ -358,6 +358,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
               setShowProjectSelector={chat.setShowProjectSelector}
               isRemote={chat.activeModelInfo.isRemote}
               isAgent={isAgentChat}
+              isCoding={isCodingChat}
               agentIntro={agentIntro}
               onTryAsk={(ask) => setTryAsk({ text: ask, for: chat.activeConversationId, nonce: Date.now() })}
               variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
