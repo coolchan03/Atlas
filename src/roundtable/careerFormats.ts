@@ -16,6 +16,8 @@ const NOT_ADVICE = 'Nothing said here is legal, tax or financial advice. Where a
 /** What each business seat is asked each round, and in how many sentences. */
 const BUSINESS_ASKS: Record<string, [string, number]> = {
   cfo: ['Give the money view, with sums from the notes.', 5],
+  coo: ['Give the operations view, with who does each step and what limits capacity.', 4],
+  cto: ['Give the technology and data view.', 4],
   hr: ['Give the people and staffing view. Identify who owns each people-related next step.', 4],
   mkt: ['Give the client and message view.', 4],
   comp: ['Give the rules and risk view.', 4],
@@ -26,6 +28,8 @@ const BUSINESS_ASKS: Record<string, [string, number]> = {
 const businessRoles = (): Role[] => [
   { id: 'ceo', name: 'CEO', persona: 'You chair the meeting, keep it on the decision and make the call at the end.' },
   { id: 'cfo', name: 'CFO', persona: 'You check money: price, cost, cash flow and break-even, with the sums shown.' },
+  { id: 'coo', name: 'COO', persona: 'You turn the plan into operations: who does what, by when, with which process, tools and capacity.' },
+  { id: 'cto', name: 'CTO', persona: 'You check the technology: what to buy or build, how data is kept safe, and what breaks as the business grows.' },
   { id: 'hr', name: 'HR lead', persona: 'You check staffing needs, role clarity, hiring and people practices. Flag employment rules as location-specific and name where to verify them.' },
   { id: 'mkt', name: 'Marketing lead', persona: 'You ask who the client is, where they look, and what message makes them call.' },
   { id: 'comp', name: 'Compliance lead', persona: 'You name the licences, rules, insurance and deadlines that could apply, say they depend on the place, and say who to check with.' },
@@ -111,7 +115,7 @@ export const CAREER_FORMATS: RoundtableFormat[] = [
     ],
   },
   {
-    id: 'business-team', label: 'Business team', blurb: 'A CEO leads your CFO, HR, marketing, compliance, legal and sales roles through a plan for your business and agrees next steps. Add or remove seats.',
+    id: 'business-team', label: 'Business team', blurb: 'A CEO leads your CFO, COO, CTO, HR, marketing, compliance, legal and sales roles through a plan for your business and agrees next steps. Add or remove seats.',
     topicHint: 'What to decide, e.g. Should my bookkeeping practice offer monthly packages? Add your numbers in the notes.',
     rules: `This is a planning meeting for the person's own business. Use only numbers from the topic and the notes and show any sum. ${NOT_ADVICE} ${PLAIN}`,
     defaultRounds: 2, maxRounds: 4, seats: { chair: 'ceo' },

@@ -26,7 +26,7 @@ it('opens one role team per roundtable with the decision filled in as its task',
   const teams = useTeamStore.getState().teams;
   expect(teams).toHaveLength(1);
   expect(teams[0]).toMatchObject({ projectId: 'p1' });
-  expect(teams[0].members.map((m) => m.name)).toEqual(['CEO', 'CFO', 'HR lead', 'Marketing lead', 'Compliance lead', 'Legal counsel', 'Salesperson']);
+  expect(teams[0].members.map((m) => m.name)).toEqual(['CEO', 'CFO', 'COO', 'CTO', 'HR lead', 'Marketing lead', 'Compliance lead', 'Legal counsel', 'Salesperson']);
   expect((teams[0] as unknown as Record<string, unknown>).mode).toBeUndefined();
   expect((teams[0] as unknown as Record<string, unknown>).maxParallel).toBeUndefined();
   expect(teams[0].members.every((m) => (m as unknown as Record<string, unknown>).teamRole === undefined)).toBe(true);
