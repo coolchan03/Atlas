@@ -113,13 +113,14 @@ function showWindow() {
 }
 
 /** The native Windows yes/no prompt used for every host-approved action. The default button is Deny. */
-function confirmHostAction({ title, detail }) {
+function confirmHostAction({ title, detail, allowTask }) {
   return new Promise((resolve) => {
     if (!win || win.isDestroyed()) { resolve(false); return; }
     dialog.showMessageBox(win, {
-      type: 'question', buttons: ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true,
-      title: 'Atlantis needs your approval', message: title, detail,
-    }).then((result) => resolve(result.response === 0)).catch(() => resolve(false));
+      type: 'question', buttons: allowTask ? ['Allow once', 'Deny', 'Allow for this task'] : ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true,
+      title: 'Atlantis needs your approval', message: title,
+      detail: allowTask ? `${detail}\n\n"Allow for this task" lets Atlantis click, type and manage windows without asking again until this reply ends (15 minutes at most). Turning Screen control off stops it at once.` : detail,
+    }).then((result) => resolve(allowTask && result.response === 2 ? 'task' : result.response === 0)).catch(() => resolve(false));
   });
 }
 const grants = grantsLib.createGrants({ confirm: confirmHostAction });
@@ -577,6 +578,7 @@ function registerIpc() {
   ipcMain.handle('win:maximize', () => (win?.isMaximized() ? win.unmaximize() : win?.maximize()));
   ipcMain.handle('win:close', () => win?.close());
   ipcMain.handle('win:titlebar', () => undefined);
+  ipcMain.on('app:downloads-dir', (e) => { try { e.returnValue = app.getPath('downloads'); } catch { e.returnValue = ''; } });
   ipcMain.on('app:version', (e) => {
     const build = Number(require('./package.json').atlasBuild);
     e.returnValue = appVersionLabel(app.getVersion(), build);

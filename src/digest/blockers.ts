@@ -4,6 +4,8 @@
  */
 
 export interface DigestInput {
+  /** The rest of today's calendar, one line each. */
+  events?: string[];
   /** Drafts waiting in Approvals. */
   approvals: number;
   /** Reminders due today that are not done yet (their titles). */
@@ -32,6 +34,7 @@ export function blockersText(input: DigestInput): string {
   parts.push(...section('Pull requests open', input.pullRequests));
   if (input.approvals > 0) parts.push(`Drafts waiting for your approval: ${input.approvals}`);
   parts.push(...section('Reminders due today', input.reminders));
+  parts.push(...section('On your calendar in the next day', input.events ?? []));
   if (input.skipped.length > 0) parts.push(`Not checked: ${input.skipped.join('; ')}`);
   return parts.length === 0 ? 'Nothing is blocking you right now.' : parts.join('\n');
 }

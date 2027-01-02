@@ -32,6 +32,14 @@ export function toolPresetOf(value: unknown): ToolPreset {
   return value === 'read' || value === 'draft' || value === 'act' ? value : DEFAULT_TOOL_PRESET;
 }
 
+const STRICTNESS: Record<ToolPreset, number> = { read: 0, draft: 1, act: 2 };
+
+/** The narrower of two presets, so a chat can limit its project but never widen it. */
+export function strictestPreset(a: unknown, b: unknown): ToolPreset {
+  const [x, y] = [toolPresetOf(a), toolPresetOf(b)];
+  return STRICTNESS[x] <= STRICTNESS[y] ? x : y;
+}
+
 /**
  * Machine and browser controls, and code command runners. They act on the computer or outside the app, so "read" and
  * "draft" never offer them. Tools the browser uses to read a page (browse_open, browse_read) are blocked here too:

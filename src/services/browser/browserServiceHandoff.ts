@@ -17,7 +17,7 @@ export function noteHandoffRequest(handoff: HandoffRequest, url: string): void {
 export function applyHandoffRequest(detected: HandoffRequest | null, url: string): void {
   if (!detected) return;
   const current = useBrowserHandoff.getState();
-  if (current.active && current.kind === detected.kind) return;
+  if (current.active && (current.kind === detected.kind || current.kind === 'takeover')) return; // the person is driving
   if (current.active && current.blocking && !detected.blocking) return;
   useBrowserHandoff.getState().request(detected, url);
 }

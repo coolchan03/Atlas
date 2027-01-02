@@ -67,7 +67,7 @@ for (const d of displays) {
 const leftLook = { at: 1000, display: geometry.describeCapture(captureFor(displays[1])) };
 assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, displayId: 1, now: 1100, displays }), /different display/);
 assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, displayId: 2, provenance: 'f'.repeat(32), now: 1100, displays }), /different screen capture/);
-assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, now: 1000 + 10 * 1000 + 1, displays }), /10 seconds old/);
+assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, now: 1000 + 3 * 60 * 1000 + 1, displays }), /3 minutes old/);
 
 // A display that moved or changed DPI after the look makes the look stale.
 const movedRight = displays.map((d) => (d.id === 4 ? geometry.describeDisplay({ ...d, boundsDip: { x: 2500, y: 0, w: 1280, h: 720 }, physical: { x: 5000, y: 0, w: 2560, h: 1440 } }) : d));

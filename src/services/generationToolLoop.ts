@@ -69,6 +69,10 @@ const CODING_TOTAL_TOOL_CALLS = { remote: 40, local: 16 };
 // Agent mode handles longer multi-step work: give it more rounds and calls than an ordinary chat, still bounded.
 const AGENT_MODE_ITERATIONS = { remote: 12, local: 6 };
 const AGENT_MODE_TOTAL_TOOL_CALLS = { remote: 24, local: 12 };
+// Working the Windows screen takes a look before every action, so one form or job application runs to dozens of calls.
+const PC_AGENT_ITERATIONS = { remote: 100, local: 60 };
+const PC_AGENT_TOTAL_TOOL_CALLS = { remote: 200, local: 100 };
+const PC_AGENT_TOKEN_BUDGET = 2_000_000;
 
 /** How many rounds and tool calls one turn may take. Pure, so the budget is tested without a model. */
 export function toolBudgetFor(enabledToolIds: string[], remote: boolean, agentMode = false): { iterations: number; calls: number } {
@@ -78,11 +82,15 @@ export function toolBudgetFor(enabledToolIds: string[], remote: boolean, agentMo
   }
   if (agentMode) {
     const where = remote ? 'remote' : 'local';
+    if (enabledToolIds.includes('screen_look')) return { iterations: PC_AGENT_ITERATIONS[where], calls: PC_AGENT_TOTAL_TOOL_CALLS[where] };
     return { iterations: AGENT_MODE_ITERATIONS[where], calls: AGENT_MODE_TOTAL_TOOL_CALLS[where] };
   }
   if (enabledToolIds.some((id) => (LIBRARY_TOOL_IDS as readonly string[]).includes(id))) return { iterations: RESEARCH_TOOL_ITERATIONS, calls: RESEARCH_TOTAL_TOOL_CALLS };
   return { iterations: MAX_TOOL_ITERATIONS, calls: MAX_TOTAL_TOOL_CALLS };
 }
+
+/** Working the Windows screen reads far more per run than a chat does, so it gets a larger spending cap. */
+const costBrakeFor = (ctx: ToolLoopContext) => createCostBrake(ctx.enabledToolIds?.includes('screen_look') && isAgentModeChat(ctx.conversationId) ? PC_AGENT_TOKEN_BUDGET : undefined);
 
 /** True when this chat has Agent mode on. A missing store or chat counts as off. */
 function isAgentModeChat(chatId: string | undefined): boolean {
@@ -1173,7 +1181,7 @@ async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight 
   let { maxIterations, maxToolCalls } = loopLimits(ctx);
   let goalRoomAdded = false;
   const loopMessages = withManagedPlan([...ctx.messages], preflight);
-  const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake(), retryGuard: createFailureRetryGuard() };
+  const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: costBrakeFor(ctx), retryGuard: createFailureRetryGuard() };
   let totalToolCalls = 0;
   const state: ToolLoopState = { firstTokenFired: false, thinkingDoneFired: false, streamedContent: '', reasoningContent: '' };
   for (let iteration = 0; iteration < maxIterations; iteration++) {

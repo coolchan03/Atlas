@@ -42,7 +42,7 @@ import { isTextRoutingBusy, maybeRouteForegroundText } from '../../services/fore
 import { AGENT_MODE_TOOL_IDS, toolsForConversation } from '../../services/tools/chatTools';
 import { agentModeToolsFor } from '../../assistant/agentModeCopy';
 import { currentTarget } from '../../platform/featureSupport';
-import { toolAllowedByPreset, toolPresetOf } from '../../projects/toolPreset';
+import { toolAllowedByPreset, strictestPreset } from '../../projects/toolPreset';
 import { CODING_ONLY_TOOLS, CODER_AGENT_ID } from '../../coding/codingChat';
 import { getActiveGoal } from '../../goals/goalStore';
 import { offGridOn, NETWORK_TOOLS } from '../../atlasTools/offGrid';
@@ -613,7 +613,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   const safeMode = useAppStore.getState().settings.safeMode;
   const sessionOnly = isSessionOnlyChat(conversation?.id);
   const codingBlocked = !!called && CODING_ONLY_TOOLS.includes(called.id) && conversation?.agentId !== CODER_AGENT_ID;
-  const directTool = canUseTools && called && !safeMode && !codingBlocked && toolAllowedByPreset(called.id, toolPresetOf(project?.toolPreset))
+  const directTool = canUseTools && called && !safeMode && !codingBlocked && toolAllowedByPreset(called.id, strictestPreset(project?.toolPreset, conversation?.toolPreset))
     && !(sessionOnly && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(called.id)) ? called : undefined;
   if (directTool && !enabledTools.includes(directTool.id)) enabledTools.push(directTool.id);
   // An active goal stays operable on later turns, so the model can finish it, mark it blocked or clear it.

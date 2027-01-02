@@ -1,0 +1,23 @@
+name: Windows agent mode check
+
+# Drives a real program on a Windows runner with the app's own screen controller: open, type, save, read, minimize, close.
+on:
+  push:
+    branches: [main, 'claude/**', 'fix/**', 'feat/**']
+    paths: ['desktop/lib/screen*.cjs', 'desktop/lib/runps.cjs', 'desktop/test/windows-real-screen-test.cjs', '.github/workflows/atlas-windows-agent.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node test/windows-real-screen-test.cjs
+        working-directory: desktop

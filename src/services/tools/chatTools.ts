@@ -11,7 +11,7 @@ import { gateCodingTools } from '../../coding/codingChat';
 import { EXTRA_TOOL_GROUPS } from './extraTools';
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
-import { filterToolsByPreset, toolPresetOf, type ToolPreset } from '../../projects/toolPreset';
+import { filterToolsByPreset, strictestPreset, toolPresetOf, type ToolPreset } from '../../projects/toolPreset';
 import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 import { sharedAgentContext } from '../shared';
 import { currentTarget } from '../../platform/featureSupport';
@@ -22,7 +22,7 @@ import { isToolKeyReady } from './toolCredentials';
 /** Every GitHub tool. A project linked to a GitHub repo gets these beside its project tools, whatever its kind. */
 export const GITHUB_PROJECT_TOOL_IDS: string[] = GITHUB_TOOL_SPECS.map((t) => t.id);
 
-type ChatLike = { id?: string; enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean; agentMode?: boolean; pinVerifier?: string; protectedBlob?: string } | null | undefined;
+type ChatLike = { id?: string; enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean; agentMode?: boolean; toolPreset?: ToolPreset; pinVerifier?: string; protectedBlob?: string } | null | undefined;
 
 /**
  * Tools that only make sense inside a project: the maths, science and study helpers, and the ones that read and
@@ -192,7 +192,7 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Final policy filter: project kind, session privacy and coding scope all apply to the completed list.
   const gated = gateCodingTools(allowed, effectiveConv);
   // The project's tool preset narrows what the model sees. Private chats and chats without a project keep every tool.
-  const preset = filterToolsByPreset(gated, projectToolPreset(projectId));
+  const preset = filterToolsByPreset(gated, strictestPreset(projectToolPreset(projectId), conv?.toolPreset));
   // Platform filter (audit F22): a tool this build cannot run is never sent to the model, even if an old chat saved it.
   const target = currentTarget();
   // Credential filter: a keyed tool with no saved key is never sent, even when an old chat or project asks for it.

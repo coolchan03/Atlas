@@ -15,7 +15,7 @@ import { AgentRunSession, authorizeAgentAction, snapshotAgentRun, type AgentRunS
 
 const STORAGE_PREFIX = 'atlas-windows-live-run:';
 const MAX_SAVED_AGE_MS = 24 * 60 * 60 * 1000;
-const LIVE_MAX_STEPS = 30;
+const LIVE_MAX_STEPS = 200;
 const SCREEN_ACTION = /^screen_(launch|focus|window|click|type|key|scroll|drag|clipboard)$/;
 const OBSERVE_TOOL = /^screen_(look|wait)$/;
 const WINDOW_CHANGING_ACTION = new Set(['screen_launch', 'screen_focus', 'screen_window']);

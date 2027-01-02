@@ -29,6 +29,7 @@ import { shellyActivityClick } from '../../theme/polish';
 import { useCharacterDirector } from '../../characters';
 import { agentModeShort } from '../../assistant/agentModeCopy';
 import { codingModeBannerNote } from '../../coding/codingModeCopy';
+import { CODING_STARTERS, codingRunsHere } from '../../coding/codingStarters';
 import { projectType } from '../../projects/projectTypes';
 
 type StylesType = ReturnType<typeof createStyles>;
@@ -355,10 +356,12 @@ export const EmptyChat: React.FC<{
   isRemote?: boolean;
   variant?: ShellyVariant;
   isAgent?: boolean;
+  /** A coding chat offers example jobs and says what code can run on this device. */
+  isCoding?: boolean;
   onTryAsk?: (ask: string) => void;
   /** Compact agent intro rows (project/folder, help, permissions, saved run) shown in place of the plain project hint. */
   agentIntro?: React.ReactNode;
-}> = ({ styles, colors, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot', isAgent = false, onTryAsk, agentIntro }) => (
+}> = ({ styles, colors, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot', isAgent = false, isCoding = false, onTryAsk, agentIntro }) => (
   <View style={styles.emptyChat}>
     <AnimatedEntry index={0} staggerMs={60}>
       <View style={styles.emptyChatIconContainer}>
@@ -387,6 +390,16 @@ export const EmptyChat: React.FC<{
         ))}
       </View>
     )}
+    {isCoding && onTryAsk && (
+      <View style={styles.tryAskRow} testID="coding-starters">
+        {CODING_STARTERS.map((ask) => (
+          <TouchableOpacity key={ask} style={styles.tryAskChip} accessibilityRole="button" accessibilityLabel={ask} testID={`coding-starter-${ask}`} onPress={() => onTryAsk(ask)}>
+            <Text style={styles.tryAskText}>{ask}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    )}
+    {isCoding && <Text style={styles.privacyText} testID="coding-runs-here">{codingRunsHere()}</Text>}
     {agentIntro ? agentIntro : (
       <AnimatedEntry index={3} staggerMs={60}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Choose project, now ${activeProject?.name || 'Default'}`} style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>

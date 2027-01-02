@@ -1,0 +1,730 @@
+# Things people ask for. "@tool+tool [agent|coding|docs|attach]" heads a group; every line under it needs those tools.
+# With several tools the first one fetches something and the later ones act on it.
+@manage_document
+Make me a txt file called groceries in my downloads
+Save this as a note
+Write a cover letter and save it as a Word document
+Create an Excel sheet of my monthly bills
+Make a PowerPoint about our new service
+Open the lease PDF
+Read the file on my desktop
+Put that answer into a document
+Can you export this to PDF
+Rename nothing, just save a copy of this
+Jot down that the plumber comes Friday in a file
+Turn this list into a spreadsheet
+Write up the meeting minutes
+Draft a contract I can edit in Word
+Add a slide about pricing to my deck
+Fix the typo in my resume document
+Fill in the numbers in my workbook
+Make a CSV of these contacts
+What does the attached document say
+Store this recipe somewhere I can find it
+@list_files
+What files are in my downloads folder
+Show me the documents I saved
+List everything in that folder
+Do I have any PDFs saved
+@calculator
+What is 18 percent of 2450
+Add 4599 and 12875
+Calculate the tip on 86.40
+Divide 100000 by 37
+What's 45 x 372
+Total these: 12.99, 45.50, 8.25
+@get_current_datetime
+What time is it
+What day is it today
+How old is someone born in 1987
+How long until the deadline on March 3
+@web_search
+Who won the game last night
+Search the web for commercial cleaning rates
+What is the latest news about small business loans
+Look up the weather forecast for Portland
+How much does a business license cost in Oregon
+Google the best point of sale systems
+Find out which banks offer free business checking
+What are people charging for bookkeeping now
+@read_url
+Summarize https://example.com/article
+Read this link for me www.sba.gov
+What does that website say about fees
+Check the page at example.org/pricing
+@web_search+manage_document
+Search the web for grant programs and save a summary file
+Look up competitor prices and put them in a spreadsheet
+Research my three biggest competitors online and write a report document
+Find the latest tax deadlines and save them to a note
+Search for local networking events and make a list in a file
+@web_search+add_calendar_event
+Find out when the next chamber of commerce meeting is and add it to my calendar
+Look up the tax filing deadline and put it on my calendar
+Search for the concert date and schedule it
+@web_search+draft_message
+Look up the venue's hours and draft an email asking to book
+Find the news about the supplier and write a message to my partner
+@read_url+manage_document
+Read example.com/terms and save the key points as a document
+Open this link www.irs.gov and make me a checklist file
+@read_url+add_calendar_event
+Read example.com/events and add the workshop to my calendar
+@calendar_events
+What is on my calendar today
+Am I free Thursday afternoon
+Show my meetings this week
+What's my next appointment
+Do I have plans tomorrow
+@add_calendar_event
+Book a meeting with Dana Tuesday at 3
+Add dentist appointment Friday to my calendar
+Schedule a call with the client next week
+Remind me about the invoice on the 5th
+Put mom's birthday in the calendar
+@edit_calendar_event
+Move my 2pm meeting to 4
+Cancel the appointment on Friday
+Reschedule the client call
+Change the event title to quarterly review
+@schedule_task
+Remind me every Monday to send invoices
+Every morning at 8 tell me the weather
+Set a reminder to call the accountant tomorrow at 10
+Check for new leads daily
+Notify me each week about follow ups
+@draft_message
+Email Sam that I will be late
+Text my wife I'm on the way
+Write an email to the landlord about the leak
+Reply to Dana saying yes
+Message him about the quote
+Send a text to mum
+Draft a message to the team about Friday
+Tell the plumber the gate is open
+Respond to the client's complaint
+@email
+Read my emails
+Check my inbox
+Do I have any unread emails
+Summarize my mail from today
+Reply to the email from Priya
+Any new messages in my mailbox
+What did the bank email me
+Draft replies to my unread mail
+Check Gmail
+Find the Outlook message about the lease
+@email+manage_document
+Read my emails and save a summary file in downloads
+Check my inbox and make a spreadsheet of invoices that came in
+@email+add_calendar_event
+Check my email for meeting invites and add them to my calendar
+@email+people_crm
+Read my inbox and add anyone new to my contacts
+@remember
+Remember that I prefer short answers
+My name is Alex
+Keep in mind I'm allergic to peanuts
+Don't forget my business opens at 9
+I work as a bookkeeper
+@my_location
+Where am I
+Which way is my car
+How far is the campsite from here
+Save this waypoint
+@map_places
+Is there a pharmacy near me
+Find the nearest gas station
+Coffee shops around here
+Where is the closest hospital
+Any campgrounds nearby
+@list_maps
+What offline maps do I have
+Show my map files
+@make_music
+Make me a lo-fi beat
+Compose a short jingle for my ad
+Play me something calm
+Write a lullaby
+@find_image
+Show me a picture of a red fox
+What does a dovetail joint look like
+Find a diagram of the parts of a flower
+@drug_label
+What are the side effects of ibuprofen
+Can I take Tylenol with this antibiotic
+What's the dose of aspirin
+@public_data
+What's the exchange rate from dollars to euros
+What is inflation right now
+Public holidays in Japan
+Define amortization
+How much is bitcoin
+@youtube_transcript
+Summarize this youtube video youtu.be/abc123
+Give me notes from this video transcript
+@youtube_transcript+manage_document
+Take the youtube video at youtu.be/xyz and write notes into a document
+@morning_digest
+Give me my morning briefing
+Catch me up on my day
+What's new today
+@read_receipt
+Read this receipt and tell me the total
+How much tax was on that invoice
+Who is the vendor on this bill
+@read_receipt+manage_document
+Read this receipt and add it to my expense spreadsheet
+@check_expense
+Is this expense covered by policy
+Check my reimbursement claim
+@statement_to_csv
+Convert my bank statement to CSV
+Reconcile this statement
+@month_end_status
+Where are we on month end
+Can I close the books for June
+@tax_year_gaps
+What tax documents am I missing
+Am I ready for tax season
+@contractor_report
+How much did I pay each contractor this year
+Who needs a 1099
+@invoice_total
+Total the line items on these invoices
+@read_spreadsheet
+What is in column C of this csv
+Read the rows in my spreadsheet
+@query_database
+Query my sqlite database for overdue accounts
+Show the tables in this .db file
+@people_crm
+Add Jordan Lee to my contacts
+Who should I follow up with
+Log that I spoke with the client today
+Who do I need to catch up with
+Keep in touch with Maria monthly
+Show me my clients
+@business_playbook
+Help me start a business
+Make a social media calendar for next month
+When should I post on Instagram
+Help me price my services
+Do a SWOT analysis of my company
+Build a marketing plan
+Which subreddits fit my business
+Help with my cash flow
+Set OKRs for the quarter
+Plan our content calendar
+How should I do bookkeeping for my LLC
+Help me choose a vendor
+What Facebook groups should I join
+Create a sales strategy
+@business_playbook+manage_document
+Make a social media calendar and save it as a spreadsheet
+Write my business plan and export it to Word
+@find_leads
+Find me clients who need a website
+Look for bookkeeping customers in Austin
+Get me more leads
+Find clients on Facebook
+Search Reddit for people looking for a designer clients
+Find job leads for a welder
+Who is hiring remote writers, find jobs
+Look for gigs for a photographer
+@find_leads+draft_message
+Find potential clients and write each one a short intro message
+Search for leads and draft an email to the best one
+@find_leads+manage_document
+Find clients for my lawn service and save them in a spreadsheet
+@find_leads+people_crm
+Find prospects and add the good ones to my contacts
+@sales_outreach
+Write a cold email to prospects
+Show my sales pipeline
+Send follow-ups to last week's leads
+Start an outreach campaign
+@business_desk
+Write a proposal for the Hendersons
+Repurpose this post for three platforms
+Make a UTM campaign link
+Prepare for my discovery call
+Do my weekly pipeline review
+Create a client onboarding checklist
+@practice_clients
+Open my client list and show who owes documents
+Add a new client to my practice
+@job_applications
+Save this job posting
+Track my application at Acme
+When is my interview
+What jobs have I applied to
+I got an offer from the city
+@tailor_to_posting
+Tailor my resume to this job posting
+Write a cover letter for this application
+@review_resume
+Give me feedback on my resume
+Review my CV
+@fill_about_from_resume
+Fill in my profile from my resume
+@browse_open agent
+Go to indeed.com and search for bookkeeper jobs
+Open facebook.com
+Visit my bank's website
+Navigate to the county permit page
+Pull up linkedin.com
+@browse_open+browse_fill+browse_click agent
+Go to example.com/careers, fill out the application form and submit it
+Apply to this job at jobs.example.com for me
+Sign up for the newsletter on example.com
+Fill in the contact form on their website
+Book the appointment on the clinic's website
+@browse_open+browse_read+manage_document agent
+Browse to three supplier sites and save their prices to a file
+Visit example.com and write a summary document
+@browse_open+browse_click agent
+Open the website and click the pricing link
+Log in to the portal and press download
+@screen_look+screen_launch agent
+Open Notepad
+Start the calculator app
+Launch Chrome
+Open File Explorer
+Open Thunderbird
+Open the Word app
+Start Spotify
+Open VS Code
+@screen_look+screen_window agent
+Close that window
+Minimize this window
+Maximize the app
+Close Thunderbird
+Resize the window to half the screen
+Restore the browser window
+@screen_look+screen_focus agent
+Switch to the Excel window
+Bring the browser window to the front
+Go back to the Thunderbird window
+@screen_look+screen_click agent
+Click the send button
+Press OK on the dialog
+Click on the second tab on screen
+Double click the file on my desktop
+@screen_look+screen_type agent
+Type hello in the message box
+Enter my address in that field
+Fill the search bar in the window
+@screen_look+screen_key agent
+Press ctrl s
+Hit enter
+Mute the volume
+Pause the music
+@screen_look+screen_scroll agent
+Scroll down the page
+@screen_look+screen_drag agent
+Drag the slider to the middle
+@screen_look+screen_clipboard agent
+Copy that to the clipboard
+Paste it into the window
+@screen_look+screen_launch+screen_type+screen_key agent
+Open Notepad, type a shopping list and press ctrl s
+Create a txt file in downloads using Notepad
+@screen_look+screen_launch+screen_click agent
+Open Thunderbird and read my newest email
+Check my email in Thunderbird
+Read my unread messages in Thunderbird
+Open my mail app and reply to the top message
+@screen_look+screen_click+screen_type agent
+Apply for the job that's open on my screen
+Fill out the form in the window and submit it
+Answer the questions on this application
+@screen_look+manage_document agent
+Look at my screen and write down what's there in a file
+Read the window and save it as a document
+@coding_task coding
+Build me a website for my bakery
+Make a python script that automates renaming photos
+Create something with JavaScript
+Fix the bug in my login screen
+Add a dark mode feature
+Refactor the payment component
+Write a function that validates emails
+Update the app so it saves drafts
+Make a game of snake
+Improve the design of the landing page
+continue
+@coding_task+run_code coding
+Write a script and run it
+Fix the error and test it again
+Build the function and check the output
+@search_code+coding_task coding
+Find where the total is calculated and fix it
+Locate the login code and add logging
+@run_shell coding
+Run npm test
+Install the packages
+Build the project
+Run git status in my folder
+@run_checks coding
+Run the tests and lint
+Check that nothing is failing
+@check_page coding
+Preview the website and see if anything is broken
+Open the page and click around
+@create_web_page
+Make a landing page for my dog walking business
+Create a one page website for my event
+@build_mini_app
+Build me an app that tracks my water intake
+Make a little calculator tool for quotes
+@github_publish coding
+Push my changes to GitHub
+Publish this project to a new branch
+@github_open_pr coding
+Open a pull request
+@github_create_repo coding
+Create a new repository for this
+@open_in_vscode coding
+Open the project in VS Code
+@step_plan
+Plan this out step by step
+Give me a roadmap for the launch
+@start_role
+Hire an agent to handle my research task
+Delegate this to a worker
+@ask_specialist
+Ask a lawyer type specialist to look at this contract clause
+@schedule_task+find_leads
+Find new client leads every morning at 9
+@schedule_task+web_search
+Check the news about my industry every Monday
+@study_math
+What's the monthly payment on a 30000 loan at 7 percent
+Find the median of these numbers
+How much compound interest on 5000 over 10 years
+@analysis
+Run a Monte Carlo simulation of my sales
+Forecast next quarter revenue from this data
+What's the break even order quantity with EOQ
+@study_helpers
+Make me a study plan for the exam
+Format these references in APA
+Check my essay's reading level
+@check_writing_style
+Does this sound like AI wrote it
+Make sure my writing reads more natural
+@lesson_slides
+Make lesson slides about fractions
+@export_book
+Export my book to epub
+@write_book
+Write a book about sailing
+@deep_research
+Do deep research on heat pump rebates
+@search_offline_library
+Look up water purification in the offline encyclopedia
+Find the repair guide for a flat tire
+@open_screen
+Open the journal
+Take me to settings
+Show me the maps screen
+@read_screen_records
+What did I write in my journal
+Which of my leads are oldest
+@search_chats
+Find the chat where we talked about taxes
+@clipboard_copy
+Copy that to my clipboard
+@share_text
+Share this with my sister
+@get_device_info
+How much battery do I have
+Is there enough storage for a model
+@random_number
+Flip a coin
+Pick a random number between 1 and 50
+@roll_dice
+Roll 2d6
+@queue_for_approval
+Queue that email for my approval
+@save_link
+Save this link for later example.com
+@watch_company
+Watch Acme Corp for news
+@vercel_status
+Did my Vercel deploy succeed
+@ssh_exec coding
+SSH into my server and check disk space
+@delegate_task
+Delegate the research part to another agent
+@goal
+Keep working until the report is done
+@open_widget
+Open my timer widget
+@pdf_form_fill
+Fill out this PDF form
+@edit_pdf
+Rotate page 2 of the PDF
+Merge these two PDFs
+@move_file
+Move the invoice into the taxes folder
+@copy_file
+Make a copy of that spreadsheet in my documents folder
+@create_folder
+Make a folder called Clients on my desktop
+# --- Connected jobs ---
+@email+draft_message
+Check my email and answer anything urgent
+Read Priya's note in my inbox and write back
+@email+schedule_task
+Check my inbox and remind me about anything due
+Go through my mail and set reminders for bills
+@email+job_applications
+Check my email for interview invites and update my application tracker
+Look in my inbox for job responses and log them
+@email+business_desk
+Read the enquiry in my inbox and turn it into a proposal
+@calendar_events+draft_message
+Check my calendar and email Sam three free times
+Look at my schedule then text Dana when I'm free
+@calendar_events+manage_document
+Put this week's meetings into a document
+Export my agenda to a spreadsheet
+@people_crm+draft_message
+Who haven't I contacted lately, and write them a message
+Draft a follow up to each client
+@people_crm+add_calendar_event
+Schedule a check in with each client I need to follow up with
+@people_crm+manage_document
+Export my contacts to a CSV file
+@find_leads+schedule_task
+Find leads and remind me to follow up on Friday
+@find_leads+business_playbook
+Find clients and plan how to market to them
+@find_leads+add_calendar_event
+Find prospects and book time on my calendar to call them
+@business_playbook+add_calendar_event
+Make a posting schedule and put it in my calendar
+@business_playbook+schedule_task
+Make a content calendar and remind me to post
+@read_receipt+add_calendar_event
+Read this bill and add the due date to my calendar
+@statement_to_csv+manage_document
+Turn my bank statement into a spreadsheet and summarize spending
+@read_url+job_applications
+Read the posting at jobs.example.com/123 and save it to my tracker
+@read_url+tailor_to_posting
+Read this job link www.example.com/job and tailor my resume to it
+@web_search+job_applications
+Search for openings near me and track the good ones
+@web_search+people_crm
+Find the contact info for local florists and add them as clients
+@web_search+business_playbook
+Research my market online and build a marketing plan
+@youtube_transcript+study_helpers
+Make study notes from this video youtu.be/abc
+@manage_document+draft_message
+Read my quote document and email it to the customer
+Summarize the contract file and message my partner about it
+@manage_document+add_calendar_event
+Read the flyer PDF and add the event to my calendar
+@manage_document+calculator
+Open my invoice file and total the amounts
+@read_attached_document+manage_document attach
+Summarize the attachment into a new document
+Pull the numbers from this attached statement into a spreadsheet
+@search_knowledge_base+manage_document docs
+Use my project documents to write a report
+What do my sources say, and save the answer
+@search_knowledge_base+draft_message docs
+Answer the client's question from our policy documents by email
+@screen_look+screen_click+manage_document agent
+Read the table on my screen and save it as a spreadsheet file
+@screen_look+screen_focus+screen_type agent
+Copy the total from Excel and type it into the website
+@screen_look+screen_window+screen_launch agent
+Close Chrome and then open Notepad
+@screen_look+screen_click+draft_message agent
+Look at the chat window and draft a reply
+@browse_open+browse_read+job_applications agent
+Go to a job site and save five postings to my tracker
+Browse indeed for welding jobs and track them
+@browse_open+browse_read+find_leads agent
+Look through Facebook pages in the browser for potential clients
+@browse_open+browse_read+add_calendar_event agent
+Check the city website for the meeting date and add it to my calendar
+@manage_document+browse_open+browse_fill agent
+Fill out the online form using the details in my resume file
+@coding_task+github_publish coding
+Fix the bug and push it to GitHub
+Update the app code and open it on a new branch
+@coding_task+git_pull_request coding
+Make the change and open a pull request
+@coding_task+run_shell coding
+Update my project and run npm test
+Add the feature then build it
+Fix the failing test in the mossbell project
+@coding_task+check_page coding
+Build a web page and test that the buttons work
+# --- More single requests ---
+@manage_document
+Start a new note for today
+I need an invoice template
+Write my business card text into a file
+Add a row to my budget spreadsheet
+Save the chat summary
+Make a packing list document
+@email
+Anything from my accountant in the inbox
+Delete nothing but show me spam mail
+How many unread emails are there
+@draft_message
+Write a thank you email to the customer
+Send a message to the office that I'm out sick
+Text the dentist to reschedule
+@add_calendar_event
+Set up lunch with Chris on Thursday
+Block two hours tomorrow for taxes
+@schedule_task
+Wake me with an alarm at 6
+Every Friday summarize my week
+Remind me in an hour to stretch
+@web_search
+What's the score of the Blazers game
+Is the bank open today
+Search for a used forklift for sale
+Check online what permits a food truck needs
+What's the price of lumber
+@people_crm
+Add this person as a lead contact
+When did I last talk to Maria
+@business_playbook
+How do I get more customers
+Write my brand voice
+Help me plan a product launch
+What should my logo and colors say about my brand
+Am I charging enough
+How do I hire my first employee
+What insurance does my business need
+@find_leads
+Find people in my town asking for a handyman, potential customers
+Any new job postings for a dental assistant
+Search craigslist for moving job leads
+@job_applications
+Mark the Acme application as interviewing
+Which applications need a follow up
+@coding_task coding
+Update the checkout code in the aera app
+Change the tax calculation in taxora
+Improve your own settings screen code
+Make a website
+Write me a python script that sorts files
+Create a javascript to-do list
+Add a button that exports to CSV
+Why is this error happening
+Clean up this code
+Write tests for the login function
+@screen_look+screen_launch agent
+Open Outlook
+Open the Settings app
+Launch the file manager
+Open my web browser
+Start Excel
+@screen_look+screen_window agent
+Close all the Notepad windows
+Move this window to the left
+Shut that app
+@screen_look+screen_focus agent
+Go to my other window
+Show me the Word document window
+@browse_open agent
+Look at amazon for printer paper
+Check my order status on the store's site
+Open my email on the web
+@browse_open+browse_fill+browse_click agent
+Create an account on example.org
+Submit my timesheet on the work portal
+Renew my library book online
+RSVP on the event page
+Order more toner from the supplier site
+@web_search
+Who is the new mayor
+Where can I rent a booth for the market
+How much are flights to Denver
+Which stores sell commercial mixers
+@calendar_events
+Anything on Saturday
+When is my meeting with Sam
+@calculator
+Work out 3 percent of 18000
+What is 1250 divided by 12
+@draft_message
+Ask the landlord by email about the deposit
+Let Sam know I'm running behind
+Wish my sister happy birthday by text
+@email
+Did anyone email me about the invoice
+Forward the quote to my partner from my inbox
+@browse_open agent
+Check the weather on weather.gov
+Go on Facebook and look at my business page
+Open Google Maps in the browser
+@people_crm
+Remind me who Jordan is
+Remove the duplicate contact
+@manage_document
+Append today's sales to my log
+Give me a blank resume file
+Change the date on my letter
+@list_files
+Which spreadsheets did I make
+@map_places
+Is there a hardware store around here
+@remember
+For future reference I close on Sundays
+@make_music
+I want some background music while I work
+@find_image
+What does poison oak look like
+@get_current_datetime
+What's the date next Friday
+@my_location
+Give me my GPS coordinates
+@business_desk
+Give me a monthly snapshot of the business
+@sales_outreach
+Who opted out of my campaign
+@job_applications
+Add a recruiter call to my applications
+@coding_task coding
+Make the buttons bigger
+It crashes when I open settings
+Add a login page to my app
+Help me update Aera
+@run_code coding
+Run this snippet
+Execute the script and show the output
+@screen_look+screen_click agent
+Accept the popup
+Choose the file in that dialog
+@screen_look+screen_launch agent
+Open Excel and start a new sheet
+Fire up the camera app
+@screen_look+screen_key agent
+Undo that in the app
+Save the file I have open
+@add_calendar_event
+I have a haircut Monday at noon, note it down
+Pencil in the inspection for the 12th
+@schedule_task
+Ping me when it's 5pm
+@web_search+manage_document
+Gather reviews of my shop online into a report
+Check competitor hours online and list them in a file
+@email+manage_document
+Save the attachments list from my inbox into a note
+@find_leads+draft_message
+Find event planners who may need catering and write an intro email
+@browse_open+browse_read+manage_document agent
+Go to the SBA site and save the loan requirements

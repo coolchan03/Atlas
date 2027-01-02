@@ -56,7 +56,7 @@ const jobTeam = (id: string, about: { name: string; description: string }, membe
 export const BUSINESS_PRESET: TeamPreset = {
   ...fromFormat('business-team'),
   name: 'Business round table',
-  description: 'CEO, CFO, HR, marketing, compliance, legal and sales leads turn a decision into prioritized work. The CEO writes first, the other leads review in turn, and the CEO revises.',
+  description: 'CEO, CFO, COO, CTO, HR, marketing, compliance, legal and sales leads turn a decision into prioritized work. The CEO writes first, the other leads review in turn, and the CEO revises.',
 };
 
 export const ROUNDTABLE_PRESETS: TeamPreset[] = ['collaborate', 'panel', 'redteam', 'debate', 'critique', 'app-planning', 'idea-stress', 'code-review', 'peer-review'].map((id) => fromFormat(id));
