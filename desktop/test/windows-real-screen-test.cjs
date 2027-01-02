@@ -9,7 +9,8 @@ const screenLib = require('../lib/screen.cjs');
 if (process.platform !== 'win32') { console.log('windows-real-screen-test skipped (not Windows)'); process.exit(0); }
 
 (async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-real-'));
+  // The runner's temp folder is given with a short name (RUNNER~1), which the app refuses on purpose.
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-real-')));
   const file = path.join(dir, 'atlantis-agent.txt');
   fs.writeFileSync(file, '');
   const screen = screenLib.create({ isEnabled: () => true });
