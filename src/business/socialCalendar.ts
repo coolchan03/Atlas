@@ -34,6 +34,10 @@ export interface SocialCalendarOptions {
   objective?: string;
   goal?: string;
   audience?: string;
+  /** Brand voice the drafts should follow, for example "warm and plain-spoken". Defaults to the profile's brandVoice. */
+  voice?: string;
+  /** Alias for voice. */
+  brandVoice?: string;
   segment?: string;
   niche?: string;
   region?: string;
@@ -233,6 +237,7 @@ export function buildSocialCalendarRows(options: SocialCalendarOptions = {}): So
   const region = String(options.region ?? '').trim() || 'all';
   const audience = String(options.audience ?? options.segment ?? '').trim() || profile.idealClients[0] || 'General audience';
   const goal = String(options.objective ?? options.goal ?? '').trim() || profile.goals[0] || '';
+  const voice = String(options.voice ?? options.brandVoice ?? '').trim() || profile.brandVoice;
   const subject = String(options.niche ?? '').trim() || profile.services[0] || profile.businessName || 'your service';
   const area = profile.serviceArea || 'your area';
   const analytics = String(options.analytics ?? '').trim() || profile.analyticsNotes;
@@ -263,6 +268,7 @@ export function buildSocialCalendarRows(options: SocialCalendarOptions = {}): So
         const tags = hashtagsFor(platform.id, { subject, audience, pillar });
         const caption = platformCaption(platform.id, { format, pillar, subject, audience, area, hook, cta, tags });
         const claimParts: string[] = [];
+        if (voice) claimParts.push(`Brand voice: ${voice}`);
         if (profile.canClaim) claimParts.push(`Allowed claim from Business Profile: ${profile.canClaim}`);
         if (profile.cannotClaim) claimParts.push(`Do not claim: ${profile.cannotClaim}`);
         if (!claimParts.length) claimParts.push('Original practical advice based on the saved service description; no external statistic, client result or testimonial claimed.');
@@ -299,6 +305,7 @@ export function buildSocialCalendarRows(options: SocialCalendarOptions = {}): So
   const notes = [
     MARKETING_DISCLAIMER,
     `Time zone used for every local_time value: ${timezone}. Region used for seasonal hooks: ${region}.`,
+    ...(voice ? [`Brand voice used for every draft: ${voice}. Audience: ${audience}.`] : []),
     analytics.trim()
       ? 'Timing basis: the owner-provided account analytics come first; benchmark windows are only a fallback.'
       : 'Timing basis: benchmark starting points only (no account analytics were provided). Test them against your own numbers.',

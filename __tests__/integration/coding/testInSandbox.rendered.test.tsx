@@ -1,6 +1,6 @@
 /**
  * The Test in sandbox button in a coding chat: it is shown only in a coding chat, and pressing it runs the files the last coding task wrote
- * and posts the verdict to the chat. It also opens the first safe file (HTML first) in the protected preview, with scripts off.
+ * and posts the verdict to the chat. A website opens as one rendered page with its CSS and JS inlined and network allowed; other safe files open in the protected preview.
  * Fakes the chat store write, the sandbox host and the preview navigation.
  */
 import React from 'react';
@@ -46,14 +46,20 @@ it('tests the last written files and posts the verdict to the chat', async () =>
   expect(openBeside).toHaveBeenCalledWith('CodePreview', expect.objectContaining({ language: 'text', code: JAVA, title: 'A.java' }), 'A.java');
 });
 
-it('opens an HTML page in the safe preview when the sandbox test runs', async () => {
+it('opens an HTML page as a rendered site preview when the sandbox test runs', async () => {
   useCodingRunMeasure.setState({ last: { label: 'page', durationMs: 5, files: [{ path: 'site/index.html', content: HTML, summary: 'Home page.' }] } as never });
   const { getByTestId } = render(<CodingTestBar conversationId="c1" show />);
 
   fireEvent.press(getByTestId('coding-test-sandbox'));
 
   await waitFor(() => expect(addMessage).toHaveBeenCalledTimes(1));
-  expect(openBeside).toHaveBeenCalledWith('CodePreview', { language: 'html', code: HTML, title: 'index.html' }, 'index.html');
+  expect(openBeside).toHaveBeenCalledWith('CodePreview', expect.objectContaining({
+    language: 'html', title: 'index.html', allowScripts: true, code: expect.stringContaining('<h1>Hello</h1>'),
+  }), 'index.html');
+  const preview = (openBeside as jest.Mock).mock.calls[0][1];
+  expect(preview.code).toContain('default-src * data: blob:');
+  expect(preview.code).toContain("script-src * 'unsafe-inline'");
+  expect(preview.code).toContain('connect-src *');
   expect(addMessage.mock.calls[0][1].content).toMatch(/PASS site\/index\.html/);
 });
 

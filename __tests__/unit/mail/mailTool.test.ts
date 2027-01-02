@@ -46,6 +46,14 @@ describe('email tool', () => {
     expect(read).toContain('replyToUid 12');
   });
 
+  it('keeps the inbox list limit inside the promised 1 to 25 range', async () => {
+    const { calls } = fakeHost();
+    await runMailTool({ action: 'list', limit: 100 });
+    expect(calls[1].req.limit).toBe(25);
+    await runMailTool({ action: 'list', limit: 0 });
+    expect(calls[3].req).not.toHaveProperty('limit');
+  });
+
   it('saves a reply draft with the original address, Re: subject and thread links', async () => {
     const { calls } = fakeHost();
     const said = await runMailTool({ action: 'draft', replyToUid: 12, body: 'Yes, sending it today.' });
@@ -80,7 +88,10 @@ describe('email tool', () => {
 
   it('asks for an account when none is connected and works nowhere else', async () => {
     fakeHost({ 'mail:status': () => ({ configured: false }) });
-    expect(await runMailTool({ action: 'list' })).toMatch(/No email account is connected/);
+    const missing = await runMailTool({ action: 'list' });
+    expect(missing).toMatch(/No email account is connected/);
+    expect(missing).toContain('screen_look');
+    expect(missing).toContain('screen_launch');
     delete (globalThis as any).atlasHost;
     expect(await runMailTool({ action: 'list' })).toMatch(/Windows app/);
   });

@@ -1,8 +1,8 @@
 /**
- * Teams: two or more members work on a project. In the default review mode the first member writes, the others review it,
- * deterministic checks run before any model vote, and the author answers each finding. In parallel mode the members do
- * separate subtasks at the same time, a reviewer resolves conflicting changes, and one deliverable is saved.
- * Pure types, no store or model.
+ * Teams: two or more members work on a project, one member at a time. The first member writes the first full answer,
+ * the others review it in turn, deterministic checks run before any model vote, and the first member answers each
+ * finding. Parallel team runs are not offered: one model works on one member turn at a time on the hardware this app
+ * targets. Pure types, no store or model.
  */
 export interface MemberScope {
   /** Files this member may read or change. Unset = no file restriction (older teams). An empty list = no files. */
@@ -25,8 +25,6 @@ export interface TeamMember {
   tools: string[];
   /** What this member may reach and spend. Unset keeps the older behaviour: no network and no step limit change. */
   scope?: MemberScope;
-  /** Parallel mode: workers do subtasks, the reviewer resolves conflicts and checks the merged result. */
-  teamRole?: 'worker' | 'reviewer';
 }
 
 export type TeamCheck =
@@ -34,8 +32,6 @@ export type TeamCheck =
   | { id: string; kind: 'banned'; name: string; words: string[] }
   | { id: string; kind: 'documents'; name: string; required: string[] }
   | { id: string; kind: 'phrase'; name: string; phrase: string };
-
-export type TeamMode = 'review' | 'parallel';
 
 export interface Team {
   id: string;
@@ -48,10 +44,6 @@ export interface Team {
   /** When on, a run lets its members use tools that change things or go online, in the team's chat. Off by default. */
   memberToolsAllowed?: boolean;
   checks: TeamCheck[];
-  /** 'review' (default): one draft and review rounds. 'parallel': separate workstreams merged by a reviewer. */
-  mode?: TeamMode;
-  /** Most workstreams that run at the same time in parallel mode. */
-  maxParallel?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -166,7 +158,7 @@ export interface TeamReceipt {
 
 export type TeamPhase = 'thinking' | 'running' | 'awaiting_permission' | 'paused' | 'failed' | 'done' | 'idle';
 
-/** A summary of one parallel workstream. */
+/** A summary from an older saved parallel run. New runs never create workstreams. */
 export interface WorkstreamSummary {
   id: string;
   title: string;
@@ -208,6 +200,7 @@ export interface TeamRunResult {
   receipts?: TeamReceipt[];
   phase?: TeamPhase;
   paused?: boolean;
+  /** Legacy: only present on runs saved before parallel teams were removed. */
   workstreams?: WorkstreamSummary[];
 }
 
@@ -233,6 +226,4 @@ export interface TeamPreset {
   members: Omit<TeamMember, 'id'>[];
   checks: CheckWithoutId[];
   roundLimit: number;
-  /** Unset = review mode (one writer, reviewers in turn). 'parallel' runs separate workstreams merged by a reviewer. */
-  mode?: TeamMode;
 }

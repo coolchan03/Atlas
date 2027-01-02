@@ -15,6 +15,8 @@ import { useShellPolicy } from '../../services/tools/shellPolicy';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
 import { relevantTools, toolsUsedInChat, webResearchDirective } from '../../services/tools/relevantTools';
 import { compactModelNote, limitToolsForModel, modelTierFor, type ModelTier } from '../../services/tools/modelToolBudget';
+import { applyCapabilityToolLimit, capabilityNote, essentialCodingTool, filterToolsByAccess, prioritizeToolsForTurn, resolveCapabilityProfile } from '../../services/models/modelCapability';
+import { composeSystemPrompt } from '../../services/promptComposer';
 import type { ModelMetadataInput } from '../../services/models/modelProfile';
 import { activeModelBudgetProfile } from '../../services/models/activeModelBudget';
 import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
@@ -565,6 +567,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // W04 / F13: tiny (<1B) and small (1-2B) models get a compact tool budget on local and remote backends.
   // Remote models with metadata, a measured profile, a name or an override are capped; only unknown remote models stay full.
   const modelTier = modelTierFor(budgetModel, remoteForBudget);
+  const capability = resolveCapabilityProfile(budgetModel, remoteForBudget);
   const fullAgentMode = !!conversation?.agentMode && modelTier === 'standard';
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
   // by the engine registry — no engine === 'litert' branch here (OCP: add a backend in engines.ts).
@@ -588,13 +591,14 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
   // Agent mode always keeps its own platform tools (websites, plans, files, long jobs); the other tools follow the message.
   const agentKeep = fullAgentMode ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
+  const codingChat = conversation?.kind === 'coding' || conversation?.agentId === 'coder';
   let enabledTools = deps.settings.trimTools === false ? usable : relevantTools(messageText, usable, {
     used: toolsUsedInChat(conversation?.messages ?? []),
     forceKeep: agentKeep,
     // A project linked to a GitHub repo reads the repo through the github_* tools; the knowledge base is offered only when the project has documents of its own.
     projectHasDocs: !!projectId && (!project?.githubRepo || projectHasLocalDocs(projectId)),
     chatHasAttachments: (conversation?.messages ?? []).some((m: any) => m.attachments?.some((a: MediaAttachment) => a.type === 'document')),
-    codingChat: conversation?.kind === 'coding' || conversation?.agentId === 'coder',
+    codingChat,
     gameChat: conversation?.agentId === 'game-master',
   });
 
@@ -623,27 +627,36 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   for (const id of routed) if (!enabledTools.includes(id)) enabledTools.push(id);
   noteRouted(conversation?.id ?? '', routed);
   // W04: tiny gets 0 tools in ordinary chat (one safe explicit tool at most); small keeps at most 3 relevant tools.
-  const limited = limitToolsForModel({ tools: enabledTools, model: budgetModel, remote: remoteForBudget, explicitToolId: directTool?.id });
-  enabledTools = limited.tools;
+  // Coding turns prioritize the tools they need first, then the capability profile applies its own limit and access
+  // policy. A limited coding turn keeps one simple tool instead of losing Coding Mode completely.
+  const prioritized = prioritizeToolsForTurn(enabledTools, { codingChat, message: messageText });
+  const limited = limitToolsForModel({ tools: prioritized, model: budgetModel, remote: remoteForBudget, explicitToolId: directTool?.id });
+  enabledTools = filterToolsByAccess(applyCapabilityToolLimit(limited.tools, capability, directTool?.id), capability, directTool?.id);
+  if (codingChat && !enabledTools.length && usable.length) {
+    const rescue = essentialCodingTool(messageText, usable);
+    if (rescue) enabledTools = [rescue];
+  }
   const allowedDirect = directTool && enabledTools.includes(directTool.id) ? directTool : undefined;
 
   const rawNote: unknown = (conversation as { instructions?: unknown } | undefined)?.instructions;
   const chatNote = typeof rawNote === 'string' ? rawNote.trim() : '';
-  const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt, {
-    conversationId: conversation?.id, query: messageText, remote: !!activeRemoteTextModelId, contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096,
-  })
-    + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
-    + locationNote()
-    + (fullAgentMode ? agentModeNote(conversation) : '')
-    + compactModelNote(modelTier)
-    + (modelTier === 'tiny' ? '' : learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) }))
-    + (modelTier === 'tiny' ? '' : skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, attachments: attachmentSkillContext(turnAttachments) }))
-    + (enabledTools.includes('improve_skill')
-      ? '\n\nIf this reply uses an enabled skill and you learned a concrete lesson that would make that skill work better next time, call improve_skill with that skill and the lessons before you finish, so the person can approve the change.'
-      : '')
-    + (canUseTools && !sessionOnly ? webResearchDirective(messageText, enabledTools) : '')
-    + slashToolNote(allowedDirect)
-    + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
+  const rawPrompt = composeSystemPrompt([
+    { id: 'role', label: 'Role and rules', content: resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt, {
+      conversationId: conversation?.id, query: messageText, remote: !!activeRemoteTextModelId, contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096,
+    }) },
+    { id: 'chat', label: 'Chat instructions', content: chatNote },
+    { id: 'location', label: 'Location', content: locationNote() },
+    { id: 'agent-mode', label: 'Agent mode', content: fullAgentMode ? agentModeNote(conversation) : '' },
+    { id: 'capability', label: 'Model profile', content: `${capabilityNote(capability)}\n\n${compactModelNote(modelTier)}`.trim() },
+    { id: 'memory', label: 'Memory and lessons', content: modelTier === 'tiny' ? '' : learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) }) },
+    { id: 'skills', label: 'Skills', content: modelTier === 'tiny' ? '' : skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, attachments: attachmentSkillContext(turnAttachments) }) },
+    { id: 'skill-feedback', label: 'Skill feedback', content: enabledTools.includes('improve_skill')
+      ? 'If this reply uses an enabled skill and you learned a concrete lesson that would make that skill work better next time, call improve_skill with that skill and the lessons before you finish, so the person can approve the change.'
+      : '' },
+    { id: 'web-research', label: 'Web research', content: canUseTools && !sessionOnly ? webResearchDirective(messageText, enabledTools) : '' },
+    { id: 'slash-tool', label: 'Selected tool', content: slashToolNote(allowedDirect) },
+    { id: 'thinking', label: 'Thinking', content: llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '' },
+  ]);
   return { enabledTools, rawPrompt, localToolSupport, modelTier };
 }
 /** True while Deep Research is gathering sources (before generation starts). Sends made then are

@@ -101,8 +101,13 @@ describe('lead watch and saving a lead', () => {
     expect(said).toContain('public');
     const task = useSchedule.getState().tasks[0];
     expect(task).toMatchObject({ kind: 'leads', prompt: 'trades needing bookkeeping', repeat: 'daily', lead: { kind: 'clients', area: 'leeds' } });
-    expect(createLeadWatch({ kind: 'clients' }, { hour: 8, minute: 0 })).toMatch(/already set/);
+    const again = createLeadWatch({ kind: 'clients', area: 'leeds' }, { hour: 9, minute: 30 });
+    expect(again).toMatch(/already set for 08:00/);
+    expect(again).not.toContain('09:30');
     expect(useSchedule.getState().tasks).toHaveLength(1);
+    // The same words in another Craigslist area is a different watch.
+    expect(createLeadWatch({ kind: 'clients', area: 'york' }, { hour: 9, minute: 30 })).toContain('09:30');
+    expect(useSchedule.getState().tasks).toHaveLength(2);
   });
 
   it('turns a lead into a practice client, a sales prospect or a job', async () => {

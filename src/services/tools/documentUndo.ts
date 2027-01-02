@@ -37,17 +37,43 @@ function textChange(call: ToolCall): { path: string; before: string; after: stri
   return null;
 }
 
+// eslint-disable-next-line complexity -- summarizes each document/spreadsheet/presentation edit shape in one place.
 function editSummary(call: ToolCall): string | null {
   const args = call.arguments ?? {};
-  const path = typeof args.path === 'string' ? args.path.trim() : '';
-  const edits = Array.isArray(args.edits) ? args.edits : [];
-  if (!path || !edits.length) return null;
-  const lines = edits.slice(0, 8).map((edit) => {
+  const pathArg = args.path ?? args.file ?? args.filePath ?? args.filename;
+  const path = typeof pathArg === 'string' ? pathArg.trim() : '';
+  const edits = Array.isArray(args.edits) ? args.edits : Array.isArray(args.changes) ? args.changes : [];
+  const cells = Array.isArray(args.cells) ? args.cells : [];
+  const rows = Array.isArray(args.rows) ? args.rows : [];
+  const rawFields = args.fields ?? args.fill;
+  const fields = Array.isArray(rawFields) ? rawFields
+    : rawFields && typeof rawFields === 'object' ? Object.entries(rawFields as Record<string, unknown>).map(([field, value]) => ({
+      field,
+      value: value && typeof value === 'object' ? ((value as { value?: unknown; text?: unknown }).value ?? (value as { text?: unknown }).text ?? '') : value,
+    })) : [];
+  const lines: string[] = [];
+  for (const edit of edits.slice(0, 8)) {
     const item = (edit ?? {}) as { old?: unknown; new?: unknown; cell?: unknown; value?: unknown };
-    if (typeof item.cell === 'string') return `- ${item.cell}: ${String(item.value ?? '')}`;
-    return `- "${String(item.old ?? '').slice(0, 80)}" -> "${String(item.new ?? '').slice(0, 80)}"`;
-  });
-  return `Change preview for ${path}: ${edits.length} edit${edits.length === 1 ? '' : 's'}\n${lines.join('\n')}`;
+    if (typeof item.cell === 'string') lines.push(`- cell ${item.cell}: ${String(item.value ?? '')}`);
+    else lines.push(`- "${String(item.old ?? '').slice(0, 80)}" -> "${String(item.new ?? '').slice(0, 80)}"`);
+  }
+  for (const cell of cells.slice(0, Math.max(0, 8 - lines.length))) {
+    const item = (cell ?? {}) as { cell?: unknown; value?: unknown };
+    if (typeof item.cell === 'string') lines.push(`- cell ${item.cell}: ${String(item.value ?? '')}`);
+  }
+  for (const row of rows.slice(0, Math.max(0, 8 - lines.length))) {
+    const item = (row ?? {}) as { row?: unknown; values?: unknown; start?: unknown };
+    if (Array.isArray(item.values)) lines.push(`- row ${String(item.row ?? '?')}${item.start ? ` from ${String(item.start)}` : ''}: ${item.values.map(String).join(', ')}`);
+  }
+  for (const field of fields.slice(0, Math.max(0, 8 - lines.length))) {
+    const item = (field ?? {}) as { field?: unknown; name?: unknown; value?: unknown };
+    const name = String(item.field ?? item.name ?? '').trim();
+    if (name) lines.push(`- field ${name}: ${String(item.value ?? '')}`);
+  }
+  if (!path || !lines.length) return null;
+  const count = edits.length + cells.length + rows.length + fields.length;
+  const unit = !edits.length && cells.length ? 'change' : !edits.length && rows.length ? 'row' : !edits.length && fields.length ? 'field' : 'edit';
+  return `Change preview for ${path}: ${count} ${unit}${count === 1 ? '' : 's'}\n${lines.join('\n')}`;
 }
 
 function clipPreview(text: string): string {

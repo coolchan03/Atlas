@@ -278,7 +278,7 @@ function adaptersFor(parts: {
   if (parts.mcpServers.length) {
     adapters.push({ kind: 'mcp-service', label: parts.mcpReady ? 'MCP service' : 'MCP service (not connected)', detail: parts.mcpReady ? `Uses the connected MCP server for ${parts.mcpServers.join(', ')}.` : `Needs an MCP server connection for ${parts.mcpServers.join(', ')}.` });
   }
-  if (parts.scriptHost === 'app') adapters.push({ kind: 'built-in-tool', label: 'Its own scripts', detail: `Runs ${parts.scripts.join(', ')} in the app's own Python, with no internet.` });
+  if (parts.scriptHost === 'app') adapters.push({ kind: 'built-in-tool', label: 'Its own scripts', detail: `Runs ${parts.scripts.join(', ')} in the app's own Python, with network access.` });
   else if (parts.scriptHost === 'computer') adapters.push({ kind: 'windows-sandbox', label: 'Its own scripts', detail: `Runs ${parts.scripts.join(', ')} in your work folder, asking before each command.` });
   else if (parts.scripts.length) adapters.push({ kind: 'unsupported', label: 'Skill script (not run)', detail: `Atlantis does not install or run skill scripts: ${parts.scripts.join(', ')}.` });
   if (parts.instructionOnly || adapters.length === 0) {

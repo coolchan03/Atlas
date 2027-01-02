@@ -140,21 +140,21 @@ describe('device tools: files', () => {
     expect(await pending).toBe(false);
     jest.useRealTimers();
   });
-  it('makes a web page, previews it, and opens files', async () => {
+  it('makes a web page in the workspace, checks it, and previews it in the app', async () => {
     const { tools, RNFS, Alert } = load();
     const ws = await tools.workspaceDir();
     answer(Alert, 'Create');
     const res = await tools.createWebPage('My Site!', '<p>Hello</p>');
-    expect(res).toMatch(/saved and a preview was requested/); expect(res).not.toMatch(/did not open/); expect(native.openFile).toHaveBeenCalledWith(`${ws}/Sites/my-site/index.html`);
+    expect(res).toMatch(/Saved .*Sites\/my-site\/index\.html/);
+    expect(res).toMatch(/Path:/);
+    expect(res).toMatch(/passed the structure check|website check found problems/);
+    expect(res).not.toMatch(/preview was requested/);
     expect(await RNFS.readFile(`${ws}/Sites/my-site/index.html`, 'utf8')).toMatch(/<!doctype html>.*<title>My Site!<\/title>/);
     await tools.createWebPage('Full', '<html><body>whole</body></html>');
     expect(await RNFS.readFile(`${ws}/Sites/full/index.html`, 'utf8')).toBe('<html><body>whole</body></html>');
-    native.openFile.mockRejectedValueOnce(new Error('no viewer'));
-    const failed = await tools.createWebPage('', '<p>x</p>');
-    expect(failed).toMatch(/Path:/);
-    // The file was saved, and the failed preview is reported as failed (with the reason), never as "Opened".
-    expect(failed).toMatch(/saved, but the preview did not open \(no viewer\)/);
-    expect(failed).not.toMatch(/preview was requested/);
+    const second = await tools.createWebPage('', '<p>x</p>');
+    expect(second).toMatch(/Path:/);
+    expect(second).toMatch(/in-app preview could not open|is open/);
     jest.restoreAllMocks(); answer(Alert, 'Deny');
     expect(await tools.createWebPage('No', '<p>x</p>')).toMatch(/declined/);
     expect(await tools.openFile('Sites/my-site/index.html')).toMatch(/Opened/);
@@ -195,6 +195,8 @@ describe('device tools: calendar, drafts and memory', () => {
     expect(native.editCalendarEvent).toHaveBeenLastCalledWith('42', '', Date.parse('2026-11-20T10:00'), 0, '', '');
     expect(await tools.editCalendarEvent({ ref: '42' })).toMatch(/at least one new value/);
     await expect(tools.editCalendarEvent({ ref: '42', start: 'nonsense' })).rejects.toThrow(/start time/);
+    await expect(tools.editCalendarEvent({ ref: '42', start: '2026-02-30T10:00' })).rejects.toThrow(/start time/);
+    await expect(tools.editCalendarEvent({ ref: '42', end: '2026-04-31T10:00' })).rejects.toThrow(/end time/);
     expect(await tools.editCalendarEvent({ match: 'nothing', title: 'New' })).toMatch(/No event titled/);
     native.calendarEvents.mockResolvedValue([{ id: '1', title: 'Exam A' }, { id: '2', title: 'Exam B' }]);
     expect(await tools.editCalendarEvent({ match: 'exam', title: 'New' })).toMatch(/More than one event/);
@@ -202,6 +204,8 @@ describe('device tools: calendar, drafts and memory', () => {
   it('adds an event, a daily reminder and drafts a message without sending anything', async () => {
     const { tools } = load();
     expect(await tools.addCalendarEvent('x', 'not a date')).toMatch(/Could not understand/);
+    expect(await tools.addCalendarEvent('x', '2026-02-30T10:00')).toMatch(/Could not understand/);
+    expect(await tools.addCalendarEvent('x', '2026-12-18T25:00')).toMatch(/Could not understand/);
     expect(await tools.addCalendarEvent('Study', '2026-11-20T10:00', { end: '2026-11-20T11:00', location: 'Library' })).toMatch(/Opened the calendar/);
     expect(await tools.addCalendarEvent('Study', '2026-11-20T10:00', { end: 'bad' })).toMatch(/Opened the calendar/);
     expect(native.addCalendarEvent.mock.calls[1][2] - native.addCalendarEvent.mock.calls[1][1]).toBe(3600000);

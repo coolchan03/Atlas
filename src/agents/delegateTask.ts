@@ -2,14 +2,14 @@
  * Helper agents, based on Hermes Agent's delegate_task: each helper gets its own temporary chat, sees only the goal and
  * context it is given, uses read-only or safe web tools, and returns one short answer. Helpers cannot ask the person
  * anything, change data, send messages, use the calendar, or delegate again. On a local model they run one at a time
- * because the phone has one context; with a remote model up to three run side by side.
+ * because the phone has one context; helpers always run one at a time, including with a remote model, so no group of
+ * agents runs in parallel.
  */
 import { classifyTool } from '../services/tools/toolPolicy';
 import { toolsForConversation } from '../services/tools/chatTools';
 import { useChatStore } from '../stores/chatStore';
 
 export const DELEGATE_MAX_TASKS = 4;
-const REMOTE_CONCURRENCY = 3;
 const MAX_GOAL_CHARS = 4000;
 const MAX_CONTEXT_CHARS = 12000;
 const MAX_RESULT_CHARS = 4000;
@@ -159,10 +159,8 @@ export function formatDelegationResults(results: DelegationResult[]): string {
 }
 
 function concurrencyForModel(): number {
-  try {
-    const { isRemoteTextModelActive } = require('../services/engines') as typeof import('../services/engines');
-    return isRemoteTextModelActive() ? REMOTE_CONCURRENCY : 1;
-  } catch { return 1; }
+  // One helper at a time on every model: parallel helpers overload the target hardware and hide which step failed.
+  return 1;
 }
 
 /** Runs helper agents for a tool call and returns their answers as one text block. */

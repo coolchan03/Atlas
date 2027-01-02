@@ -183,8 +183,16 @@ async function runCompanyWatch(task: ScheduledTask, options: RunOptions): Promis
 
 /** A daily lead check: searches public posts, saves new leads, and makes a chat when new ones match. */
 async function runLeadWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
+  const projectId = task.lead?.projectId;
+  if (projectId) {
+    const { useProjectStore } = require('../stores/projectStore') as typeof import('../stores/projectStore');
+    const { isProtectedProjectUnlocked } = require('../stores/protectionState') as typeof import('../stores/protectionState');
+    if (useProjectStore.getState().getProject(projectId)?.pinVerifier && !isProtectedProjectUnlocked(projectId)) {
+      throw new Error('The lead check did not run: unlock this project first.');
+    }
+  }
   const { runLeadSearch, formatLeadReport } = require('../leads/runLeadSearch') as typeof import('../leads/runLeadSearch');
-  const result = await runLeadSearch({ query: task.prompt, kind: task.lead?.kind ?? 'clients', area: task.lead?.area, projectId: task.lead?.projectId });
+  const result = await runLeadSearch({ query: task.prompt, kind: task.lead?.kind ?? 'clients', area: task.lead?.area, projectId });
   if (!result.fresh.length) return {};
   if (!await permitted(options)) throw new Error('Background task deferred.');
   const text = formatLeadReport(result);

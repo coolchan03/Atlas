@@ -1,11 +1,12 @@
 /**
  * Business and job leads from public sources only: Reddit's public search listing, Craigslist search pages,
- * Hacker News, Remotive job listings and public search results from social sites (Facebook, LinkedIn and others).
+ * Hacker News, Remotive job listings, public search results from social sites (Facebook, LinkedIn and others)
+ * and public government or civic meeting pages (meeting minutes, agendas and public notices).
  * No login, no posting, no contact. This file builds the search addresses and reads the results into leads
  * with the source shown. Fetching happens in the caller, so the parts here stay pure and testable.
  */
 
-export type LeadSource = 'reddit' | 'craigslist' | 'hackernews' | 'remotive' | 'web';
+export type LeadSource = 'reddit' | 'craigslist' | 'hackernews' | 'remotive' | 'web' | 'minutes';
 export type LeadAccessScope = 'public-only';
 
 export interface Lead {
@@ -181,6 +182,43 @@ export function leadsFromWebResults(results: WebHit[], platforms?: readonly stri
       source: 'web',
       place,
       ...(snippet ? { snippet } : {}),
+    });
+  }
+  return leads;
+}
+
+const MEETING_WORDS = /(minutes|agenda|public notice|notice of (meeting|hearing|request)|request for (proposals?|qualifications?|bids?|information)|\brfp\b|\brfq\b|city council|town council|county (board|commission)|planning commission|board of (supervisors|commissioners|education)|zoning)/i;
+const CIVIC_HOSTS = /(legistar\.com|civicplus\.com|granicus\.com|civicweb\.net|municode\.com|boarddocs\.com|primegov\.com|iqm2\.com)$/;
+const PLACE_HINT = /(^|[.-])(city|county|town|village|borough|township|parish|council|municipality|municipal)([.-]|$)/;
+
+/** True for a public government or civic meeting site where minutes, agendas and public notices are published. Pure. */
+export function isPublicMeetingHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+    if (/\.(gov|mil|us)$/.test(host) || /\.gov\.[a-z]{2}$/.test(host)) return true;
+    return CIVIC_HOSTS.test(host) || PLACE_HINT.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/** Reads public search results from government or civic pages that mention minutes, agendas, notices or requests. Pure. */
+export function leadsFromPublicMeetingResults(results: WebHit[]): Lead[] {
+  const leads: Lead[] = [];
+  for (const result of results) {
+    const url = result.url?.trim() ?? '';
+    const title = result.title?.trim() ?? '';
+    const snippet = (result.snippet ?? '').trim();
+    if (!url || !isPublicMeetingHost(url) || !MEETING_WORDS.test(`${title} ${snippet}`)) continue;
+    let place = 'Public meeting';
+    try { place = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { /* keep the generic place */ }
+    leads.push({
+      id: `minutes-${urlId(url)}`,
+      title: (title || url).slice(0, 160),
+      url,
+      source: 'minutes',
+      place,
+      ...(snippet ? { snippet: clip(snippet) } : {}),
     });
   }
   return leads;

@@ -7,7 +7,20 @@ import { localDay } from '../utils/localDay';
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const day = (ms?: number): string => (ms ? localDay(ms) : 'never');
 
-const when = (v: unknown): number | undefined => { const t = str(v) ? Date.parse(str(v)) : NaN; return Number.isNaN(t) ? undefined : t; };
+const when = (v: unknown, label = 'next_date'): number | undefined => {
+  const text = str(v);
+  if (!text) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`${label} must be a real date in YYYY-MM-DD form`);
+  const ms = Date.parse(`${text}T00:00:00Z`);
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== text) throw new Error(`${label} must be a real date in YYYY-MM-DD form`);
+  return ms;
+};
+const daysArg = (v: unknown): number | undefined => {
+  if (v === undefined || v === null || String(v).trim() === '') return undefined;
+  const days = Number(v);
+  if (!Number.isFinite(days) || days < 0) throw new Error('every_days must be a number of days, 0 or more');
+  return days;
+};
 
 function listAction(action: string): string {
   const { contacts } = useContacts.getState();
@@ -22,14 +35,24 @@ function addAction(args: Record<string, unknown>, name: string): string {
   const store = useContacts.getState();
   const found = findContact(store.contacts, name);
   if (found?.name.toLowerCase() === name.toLowerCase()) return `${found.name} is already saved.`;
-  const c = newContact(name, { role: str(args.role), nextStep: str(args.next_step), nextDate: when(args.next_date), everyDays: Number(args.every_days) || 0 });
+  const c = newContact(name, { role: str(args.role), nextStep: str(args.next_step), nextDate: when(args.next_date), everyDays: daysArg(args.every_days) ?? 0 });
   return store.add(c) ? `Saved ${c.name}.` : `The list is full (${MAX_CONTACTS} people). Remove someone first.`;
 }
 
 function personAction(action: string, args: Record<string, unknown>, found: Contact): string {
   const store = useContacts.getState();
-  if (action === 'log') { store.log(found.id, str(args.note)); return `Logged a contact with ${found.name}.`; }
-  if (action === 'next') { store.update(found.id, { nextStep: str(args.next_step).slice(0, 200), nextDate: when(args.next_date) }); return `Next step for ${found.name} saved.`; }
+  if (action === 'log') {
+    const note = str(args.note);
+    if (!note) throw new Error('Missing required parameter: note');
+    store.log(found.id, note);
+    return `Logged a contact with ${found.name}.`;
+  }
+  if (action === 'next') {
+    const step = str(args.next_step).slice(0, 200);
+    if (!step) throw new Error('Missing required parameter: next_step');
+    store.update(found.id, { nextStep: step, nextDate: when(args.next_date) });
+    return `Next step for ${found.name} saved.`;
+  }
   if (action === 'show') return [`${found.name}${found.role ? `, ${found.role}` : ''}`, `Last contact ${day(found.lastContact)}`, found.nextStep ? `Next: ${found.nextStep}` : '', ...found.notes.slice(-8)].filter(Boolean).join('\n');
   throw new Error(`Unknown action: ${action}`);
 }

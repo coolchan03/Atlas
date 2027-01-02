@@ -7,11 +7,11 @@ import { useTeamStore, type TeamRunRecord } from '../../../src/teams/store';
 import type { Team } from '../../../src/teams/types';
 
 const team: Team = {
-  id: 'team-p', name: 'Parallel team', roundLimit: 1, mode: 'parallel',
+  id: 'team-p', name: 'Take-turns team', roundLimit: 1,
   members: [
-    { id: 'w1', name: 'Writer', agentId: 'writer', rolePrompt: 'write', tools: [], teamRole: 'worker' },
-    { id: 'w2', name: 'Researcher', rolePrompt: 'research', tools: [], teamRole: 'worker' },
-    { id: 'r', name: 'Reviewer', rolePrompt: 'review', tools: [], teamRole: 'reviewer' },
+    { id: 'w1', name: 'Writer', agentId: 'writer', rolePrompt: 'write', tools: [] },
+    { id: 'w2', name: 'Researcher', rolePrompt: 'research', tools: [] },
+    { id: 'r', name: 'Reviewer', rolePrompt: 'review', tools: [] },
   ],
   checks: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -21,7 +21,7 @@ const record = (over: Partial<TeamRunRecord> = {}): TeamRunRecord => ({
   transcript: [{ id: 't1', round: 1, speakerId: 'w1', speakerName: 'Writer', kind: 'workstream', text: 'Wrote the draft.' }],
   findings: [], openFindings: [], receipts: [{ id: 'r1', key: 'm:1:calculator:a', memberId: 'w1', tool: 'calculator', argsHash: 'a', risk: 'read', status: 'ok', at: '2026-01-01T00:00:00.000Z', resultPreview: '4' }],
   deliverable: {
-    id: 'd1', kind: 'diff', title: 'Parallel team: Write a report', content: '## note.md\n\nFinal note', revision: 2, status: 'verified',
+    id: 'd1', kind: 'diff', title: 'Take-turns team: Write a report', content: '## note.md\n\nFinal note', revision: 2, status: 'verified',
     verifiedBy: 'reviewer', tests: [{ name: 'Banned words', passed: true }, { name: 'Unit test', passed: false, detail: 'one failed' }],
     openFindings: [], artifacts: [{ path: 'note.md', content: 'Final note', from: 'r' }], createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -35,7 +35,7 @@ const record = (over: Partial<TeamRunRecord> = {}): TeamRunRecord => ({
 
 beforeEach(() => useTeamStore.setState({ teams: [team], runs: {} }));
 
-test('shows the verified deliverable, budget, checkpoint, workstreams and transcript', () => {
+test('shows the verified deliverable, budget, checkpoint, legacy workstreams and transcript', () => {
   useTeamStore.setState({ runs: { [team.id]: record() } });
   const screen = render(<TeamRunPanel team={team} />);
   expect(screen.getByTestId('team-deliverable')).toBeTruthy();

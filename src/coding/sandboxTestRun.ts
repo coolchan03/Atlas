@@ -4,6 +4,8 @@
  * It writes nothing and needs no model, so it works even while the model is busy.
  */
 import { runCheckPageTool, runSandboxTool } from '../services/sandbox/sandboxTools';
+import { buildSitePreview } from './sitePreview';
+import { verifyWebsiteFiles } from './websitePreview';
 
 export interface TestableFile { path: string; content: string }
 export interface FileTestResult { path: string; kind: 'passed' | 'failed' | 'skipped'; detail: string }
@@ -44,6 +46,21 @@ export async function testFile(file: TestableFile): Promise<FileTestResult> {
 /** The chat text for a sandbox test of these files: one block per file, then one verdict line. */
 export async function testWrittenFiles(files: ReadonlyArray<TestableFile>): Promise<string> {
   if (!files.length) return 'There is nothing to test yet. Ask for some code first, then press Test in sandbox.';
+  // A website is tested as one page: its local CSS and JS are inlined, its scripts run, and each visible control is
+  // pressed or changed. Testing the HTML alone would miss linked scripts and wrongly fail scripts that use the page.
+  const page = files.find((file) => /\.html?$/i.test(file.path));
+  if (page) {
+    const built = buildSitePreview([...files], page.path);
+    if (built.entryPath && built.document) {
+      const check = await verifyWebsiteFiles([...files], built.entryPath);
+      const detail = check.ok ? check.message : (check.problems.length ? check.problems.map((p) => `- ${p}`).join('\n') : check.message);
+      const head = `${check.ok ? 'PASS' : 'FAIL'} ${built.entryPath}`;
+      const verdict = check.ok
+        ? `The website passed the preview check (${check.checkedBy === 'sandbox' ? 'page sandbox' : 'static check only'}).`
+        : 'The website has problems.';
+      return `Sandbox test of the last coding run:\n\n${head}\n${detail}\n\n${verdict}`;
+    }
+  }
   const picked = files.slice(0, MAX_TEST_FILES);
   const results: FileTestResult[] = [];
   for (const file of picked) results.push(await testFile(file));

@@ -21,6 +21,8 @@ function bytesToBase64(bytes: Uint8Array): string {
 export interface WritePdfOptions {
   fonts?: PdfFontOverrides;
   readAsset?: PdfAssetReader;
+  /** Where to save the PDF; when omitted it is saved in the app cache with a name made from the title. */
+  targetPath?: string;
 }
 
 /** Writes the PDF and returns the file path. `layout` "slides" makes landscape pages, one per heading. */
@@ -34,13 +36,15 @@ export async function writePdf(title: string, markdown: string, layout: PdfLayou
   if (!validation.ok) {
     throw new Error(`The PDF could not be verified: ${validation.issues.map((issue) => issue.message).join(' ')} The manuscript is unchanged.`);
   }
-  const target = `${RNFS.CachesDirectoryPath}/${pdfName(title)}`;
+  const target = options.targetPath?.trim() || `${RNFS.CachesDirectoryPath}/${pdfName(title)}`;
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const temp = `${target}.${stamp}.tmp`;
   const backup = `${target}.${stamp}.bak`;
   let backedUp = false;
   try {
     await RNFS.writeFile(temp, bytesToBase64(built.bytes), 'base64');
+    const parent = target.slice(0, target.lastIndexOf('/'));
+    if (parent) await RNFS.mkdir(parent).catch(() => undefined);
     if (await RNFS.exists(target)) {
       await RNFS.moveFile(target, backup);
       backedUp = true;

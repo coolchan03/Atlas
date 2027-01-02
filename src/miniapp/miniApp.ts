@@ -1,6 +1,6 @@
 /**
  * Mini-app prototypes: a short brief goes in, one self-contained web page comes out, checked before it is shown. The model writes the page,
- * the page is checked for structure problems and then loaded in the code sandbox (no network) for runtime errors, and when either finds a
+ * the page is checked for structure problems and then loaded in the code sandbox (network allowed) for runtime errors, and when either finds a
  * problem the model gets one chance to fix it. The page is saved either way, and the reply says whether the checks passed, so a page that
  * still has a problem is never presented as working.
  */

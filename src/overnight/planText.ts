@@ -8,6 +8,7 @@
  *   vacation: French
  * Names are turned into ids by the caller (resolve), so this stays pure and testable. Lines it cannot read are reported, never dropped.
  */
+import { isRealCalendarDay } from '../utils/realCalendarDay';
 import type { Limit, PlanItem } from './plan';
 
 export interface ResolvedName { id: string }
@@ -130,7 +131,7 @@ function parseNamedLine(input: { kind: 'prompt' | 'chat' | 'social'; body: strin
     const weeksMatch = /^(\d+)(?:\s*weeks?)?$/i.exec(weeksPart);
     if (weeksPart && !weeksMatch) return { problem: `"${line}": weeks must be a whole number such as 4 weeks` };
     const startDate = (parts[4] ?? '').trim() || undefined;
-    if (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return { problem: `"${line}": start date must be YYYY-MM-DD` };
+    if (startDate && !isRealCalendarDay(startDate)) return { problem: `"${line}": start date must be a real YYYY-MM-DD date` };
     const projectName = (parts[5] ?? '').trim();
     let project: string | undefined;
     if (projectName) {

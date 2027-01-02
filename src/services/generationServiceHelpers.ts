@@ -25,6 +25,7 @@ import { lessonsUsedThisTurn } from '../learning/learnedNote';
 import { turnSources } from './rag/turnSources';
 import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
 import { currentUndoRun } from './undo/undoLog';
+import { finalizeModelRequest } from './promptComposer';
 
 // ~12 streamed UI updates/sec stays smooth while reducing redraw competition with inference.
 const FLUSH_INTERVAL_MS = 80;
@@ -308,7 +309,9 @@ function assertLiteRTImageSupport(
 // only ever wrongly hard-rejected a non-audio LiteRT model carrying a voice note. Re-gate at modelMedia.
 
 async function runLiteRTResponseImpl(svc: any, req: GenerationRequest): Promise<void> {
-  const { conversationId, messages, onFirstToken } = req;
+  const { conversationId, onFirstToken } = req;
+  const finalized = finalizeModelRequest(req.messages, { provider: 'litert' });
+  const messages = finalized.messages;
   const chatStore = useChatStore.getState();
   let firstTokenReceived = false;
   let jsTtftSeconds: number | undefined;

@@ -3,7 +3,7 @@ import { usePractice } from '../../../src/practice/practiceStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { newClient } from '../../../src/practice/clients';
 
-beforeEach(() => usePractice.setState({ clients: [] }));
+beforeEach(() => usePractice.setState({ clients: [], records: [] }));
 
 it('adds a client, a deadline and time, then lists what is due', async () => {
   expect(await runPracticeTool({ action: 'add', client: 'Lakeside Diner', what: 'Bookkeeping' })).toContain('Saved Lakeside Diner');
@@ -38,6 +38,29 @@ it('keeps business project clients in that project and does not mix them with pe
   expect(useProjectStore.getState().getProject('biz-two')?.practiceWorkspace).toBeUndefined();
   expect(usePractice.getState().clients.map((c) => c.name)).toEqual(['Personal client']);
   expect(await runPracticeTool({ action: 'list' }, 'biz-two')).toBe('No clients saved yet.');
+});
+
+it('saves a dated post or task in the business calendar and lists it as due', async () => {
+  const soon = new Date(Date.now() + 86400000);
+  const date = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
+  expect(await runPracticeTool({ action: 'plan', what: 'Spring promo post', date, kind: 'post' })).toContain('business calendar');
+  expect(await runPracticeTool({ action: 'plan', what: 'Send rent receipt', date, kind: 'task' })).toContain('business calendar');
+  expect(await runPracticeTool({ action: 'due' })).toMatch(/Spring promo post[\s\S]*Send rent receipt|Send rent receipt[\s\S]*Spring promo post/);
+  expect(usePractice.getState().records?.map((r) => r.kind)).toEqual(expect.arrayContaining(['post', 'admin']));
+});
+
+it('refuses incomplete plans and invalid time or deadline entries without saving them', async () => {
+  await runPracticeTool({ action: 'add', client: 'Lakeside Diner', what: 'Bookkeeping' });
+  await expect(runPracticeTool({ action: 'plan', what: 'Post', date: '2026-02-31', kind: 'post' })).rejects.toThrow(/YYYY-MM-DD/);
+  await expect(runPracticeTool({ action: 'plan', what: 'Post', date: '2026-03-02', kind: 'meeting' })).rejects.toThrow(/post or task/);
+  await expect(runPracticeTool({ action: 'plan', date: '2026-03-02', kind: 'post' })).rejects.toThrow(/what/);
+  await expect(runPracticeTool({ action: 'time', client: 'Lakeside', minutes: 'abc', what: 'Reconcile' })).rejects.toThrow(/minutes/);
+  await expect(runPracticeTool({ action: 'time', client: 'Lakeside', minutes: 0, what: 'Reconcile' })).rejects.toThrow(/minutes/);
+  await expect(runPracticeTool({ action: 'time', client: 'Lakeside', minutes: 15 })).rejects.toThrow(/what/);
+  await expect(runPracticeTool({ action: 'deadline', client: 'Lakeside', date: '2026-03-02' })).rejects.toThrow(/what/);
+  expect(usePractice.getState().records).toEqual([]);
+  expect(usePractice.getState().clients[0].deadlines).toEqual([]);
+  expect(usePractice.getState().clients[0].hours).toEqual([]);
 });
 
 it('does not write practice records into a locked protected project', async () => {

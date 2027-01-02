@@ -3,8 +3,8 @@
  * it never logs in, never posts and never contacts anyone. A source that fails is skipped and reported.
  */
 import {
-  craigslistSearchUrl, hackerNewsSearchUrl, leadsFromCraigslist, leadsFromHackerNews, leadsFromReddit,
-  leadsFromRemotive, leadsFromWebResults, redditSearchUrl, remotiveSearchUrl, uniqueLeads, type Lead,
+  craigslistSearchUrl, hackerNewsSearchUrl, leadsFromCraigslist, leadsFromHackerNews, leadsFromPublicMeetingResults,
+  leadsFromReddit, leadsFromRemotive, leadsFromWebResults, redditSearchUrl, remotiveSearchUrl, uniqueLeads, type Lead,
 } from './publicLeads';
 import { searchWeb } from '../services/tools/webSearchProviders';
 import { braveSearch } from '../services/tools/braveSearch';
@@ -90,9 +90,15 @@ async function socialLeads(query: string, kind: LeadKind, opts: { searcher: WebS
   if (!anyOk) opts.failed.push('Web search (Facebook, LinkedIn)');
 }
 
+/** Public search query for government and civic meeting pages that publish minutes, agendas and public notices. */
+export function publicMeetingQueries(query: string): string[] {
+  return [`${query.trim()} ("meeting minutes" OR agenda OR "public notice" OR "request for proposals")`];
+}
+
 /**
- * Searches Reddit, Hacker News, Craigslist (when an area is given), Remotive for job leads, and public
- * search results from social sites such as Facebook and LinkedIn. Never logs in or sends anything.
+ * Searches Reddit, Hacker News, Craigslist (when an area is given), Remotive for job leads, public
+ * search results from social sites such as Facebook and LinkedIn, and public meeting minutes and notices
+ * for client leads. Never logs in or sends anything.
  */
 export async function fetchLeadsOnline(opts: OnlineLeadSearchOptions): Promise<LeadSearch> {
   const query = opts.query.trim();
@@ -106,7 +112,20 @@ export async function fetchLeadsOnline(opts: OnlineLeadSearchOptions): Promise<L
   ];
   if (area) jobs.push(collect('Craigslist', () => readText(craigslistSearchUrl(area, query)).then((html) => leadsFromCraigslist(html, area)), out));
   if (kind === 'jobs') jobs.push(collect('Remotive', () => readJson(remotiveSearchUrl(query)).then(leadsFromRemotive), out));
-  if (opts.includeSocial !== false) jobs.push(socialLeads(query, kind, { searcher: opts.webSearch ?? defaultWebSearcher, found: out.found, failed: out.failed }));
+  if (opts.includeSocial !== false) {
+    const searcher = opts.webSearch ?? defaultWebSearcher;
+    jobs.push(socialLeads(query, kind, { searcher, found: out.found, failed: out.failed }));
+    if (kind === 'clients') {
+      jobs.push((async () => {
+        try {
+          const results = await searcher(publicMeetingQueries(query)[0]);
+          out.found.push(...leadsFromPublicMeetingResults(results));
+        } catch {
+          out.failed.push('Web search (public meeting minutes)');
+        }
+      })());
+    }
+  }
   await Promise.all(jobs);
   return { leads: uniqueLeads(out.found), failed: out.failed };
 }

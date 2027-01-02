@@ -25,8 +25,9 @@ export function matchChats(chats: Conversation[], rawQuery: string, projectOf: (
   if (!query) return chats;
   return chats.filter((chat) => {
     const project = chat.projectId ? projectOf(chat.projectId) : null;
-    if (project && !project.pinVerifier && project.name.toLowerCase().includes(query)) return true;
-    if (project?.pinVerifier || chat.pinVerifier) return false;
+    const lockedProject = !!project && (!!project.pinVerifier || !!(project as { protectedBlob?: unknown }).protectedBlob);
+    if (project && !lockedProject && project.name.toLowerCase().includes(query)) return true;
+    if (lockedProject || chat.pinVerifier || chat.protectedBlob) return false;
     return chat.title.toLocaleLowerCase().includes(query) || transcriptOf(chat).includes(query);
   });
 }

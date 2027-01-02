@@ -15,6 +15,17 @@ object ShareBridge {
     @Volatile var listener: ((String) -> Unit)? = null
     @Volatile var fileListener: ((String) -> Unit)? = null
 
+    /** Clears the share action only after both the text and the supported file have been taken out. */
+    private fun clearActionWhenDrained(intent: Intent) {
+        val textLeft = ShareText.from(
+            intent.action, intent.type,
+            intent.getCharSequenceExtra(Intent.EXTRA_TEXT),
+            intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT),
+        )
+        val fileLeft = ShareText.fileUri(intent.action, intent.type, streamOf(intent)?.toString())
+        if (textLeft == null && fileLeft == null) intent.action = Intent.ACTION_MAIN
+    }
+
     /** The shared text in an intent, or null. The text is taken out of the intent so a screen turn does not offer it again. */
     fun read(intent: Intent?): String? {
         intent ?: return null
@@ -25,7 +36,8 @@ object ShareBridge {
         ) ?: return null
         intent.removeExtra(Intent.EXTRA_TEXT)
         intent.removeExtra(Intent.EXTRA_PROCESS_TEXT)
-        intent.action = Intent.ACTION_MAIN
+        // A picture or document may share the same intent with a caption: keep ACTION_SEND so readFile can take the stream.
+        clearActionWhenDrained(intent)
         return text
     }
 
@@ -40,7 +52,8 @@ object ShareBridge {
         val uri = ShareText.fileUri(intent.action, intent.type, streamOf(intent)?.toString()) ?: return null
         val json = JSONObject().put("uri", uri).put("mime", intent.type ?: "")
         intent.removeExtra(Intent.EXTRA_STREAM)
-        intent.action = Intent.ACTION_MAIN
+        // A caption in EXTRA_TEXT may still be waiting: keep ACTION_SEND so read can take it.
+        clearActionWhenDrained(intent)
         return json.toString()
     }
 

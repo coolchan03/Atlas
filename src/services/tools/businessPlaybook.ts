@@ -7,6 +7,7 @@
 import { addDays, localTodayIso, parseIsoDate, requireIsoDate, weekdayIso, weekdayName, MONTH_NAMES } from '../../calendar/gregorian';
 import { holidaysBetween, type HolidayOccurrence } from '../../calendar/holidays';
 import { timingGuidanceLines, TIMING_BENCHMARK_UPDATED, type TimingOptions } from '../../business/timingGuidance';
+import { sanitizeBusinessProfile, type BusinessProfile } from '../../business/businessProfile';
 
 export interface PlatformPlaybook {
   id: string;
@@ -213,12 +214,15 @@ export interface SocialCalendarInput {
   objective?: string;
   niche?: string;
   audience?: string;
+  voice?: string;
   goal?: string;
   region?: string;
   timezone?: string;
   /** Owner-provided account analytics. Takes priority over benchmark starting points. */
   accountAnalytics?: string;
   includeHolidays?: boolean;
+  /** Saved Business Profile: supplies defaults, allowed and forbidden claims, visual direction and exclusions. */
+  profile?: Partial<BusinessProfile>;
 }
 
 /** Builds a week-by-week posting calendar with exact dates, suggested times, post ideas and seasonal hooks. */
@@ -240,18 +244,25 @@ export function buildSocialCalendar(input: SocialCalendarInput = {}): string {
     weeks = Math.ceil((span + 1) / 7);
     endIso = rawEnd;
   }
-  const niche = String(input.niche ?? '').trim();
-  const audience = String(input.audience ?? '').trim();
-  const goal = String(input.goal ?? input.objective ?? '').trim();
+  const profile = sanitizeBusinessProfile(input.profile);
+  const niche = String(input.niche ?? '').trim() || profile.services[0] || profile.businessName;
+  const audience = String(input.audience ?? '').trim() || profile.idealClients[0] || '';
+  const voice = String(input.voice ?? '').trim() || profile.brandVoice;
+  const goal = String(input.goal ?? input.objective ?? '').trim() || profile.goals[0] || '';
   const pillars = (Array.isArray(input.pillars) ? input.pillars : String(input.pillars ?? '').split(/[\n,;]+/)).map((item) => item.trim()).filter(Boolean);
   const subject = niche || 'your offer';
-  const timezone = String(input.timezone ?? '').trim() || 'not set (local time)';
+  const timezone = String(input.timezone ?? '').trim() || profile.timezone || 'not set (local time)';
   const timing: TimingOptions = { timezone, region: input.region ?? 'all', audience, analytics: input.accountAnalytics };
   const lines: string[] = [
     `# ${weeks}-week social media content calendar`,
     `Dates: ${startIso} to ${endIso}. Suggested times use time zone: ${timezone}.`,
     goal ? `Goal: ${goal}.` : 'Goal: choose one measurable outcome (for example 10 booked calls or 50 email sign-ups) and track it weekly.',
     audience ? `Audience: ${audience}.` : 'Audience: write down exactly who you help and the problem they want solved.',
+    voice ? `Brand voice: ${voice}. Follow it in every hook, caption and call to action.` : 'Brand voice: add your brand voice on the Business Profile so captions sound like you.',
+    ...(profile.canClaim ? [`Allowed claim from Business Profile: ${profile.canClaim}.`] : []),
+    ...(profile.cannotClaim ? [`Do not claim (Business Profile rule): ${profile.cannotClaim}.`] : []),
+    ...(profile.visualDirection ? [`Visual direction: ${profile.visualDirection}.`] : []),
+    ...(profile.exclusions.length ? [`Excluded clients or work: ${profile.exclusions.join(', ')}.`] : []),
     'Use calendar_helper for exact local holiday dates. Adjust every date and time to your own audience analytics.',
     'For a downloadable CSV (exact columns for date, time, platform, hook, caption, call to action, visual prompt, hashtags, source, status and results to review), call business_playbook action calendar_csv or use the Social calendar tab.',
     '',

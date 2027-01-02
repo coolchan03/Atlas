@@ -293,6 +293,7 @@ export const BrowserScreen: React.FC = () => {
             incognito={false}
             sharedCookiesEnabled
             thirdPartyCookiesEnabled
+            setSupportMultipleWindows={false}
             onLoadStart={() => { if (tab.id === activeIdRef.current) setLoading(true); }}
             onLoadEnd={(e) => onLoadEnd(tab, e.nativeEvent.url)}
             onNavigationStateChange={(nav) => onNavigation(tab, nav)}

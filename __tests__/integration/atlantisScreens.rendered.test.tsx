@@ -75,7 +75,7 @@ it('manages installed models inside the Models hub with load, unload, test, tier
   expect(mockService.selectTextModel).toHaveBeenCalledWith('m2');
   expect(mockService.loadTextModel).toHaveBeenCalledWith('m2');
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('model-tier-m2-tiny')); });
-  await rtl.waitFor(() => expect(view.getByTestId('model-tier-m2')).toHaveTextContent(/tiny/));
+  await rtl.waitFor(() => expect(view.getByTestId('model-tier-m2')).toHaveTextContent(/Limited/));
   rtl.fireEvent.press(view.getByTestId('model-test-m1'));
   expect(mockNavigate).toHaveBeenCalledWith('ModelTest', { modelId: 'm1' });
   expect(view.queryByTestId('model-error')).toBeNull();

@@ -18,7 +18,11 @@ it('says what will go, wipes it on yes, and keeps it on cancel', () => {
   useAboutMe.getState().addMemory('Lives near the lake');
   const helper = useAgentStore.getState().agents[0];
   useAgentStore.getState().updateAgent(helper.id, { memories: ['Prefers short answers'] });
-  useAppStore.getState().updateSettings({ aiStyle: { custom: 'Use metric units.' } });
+  useAppStore.getState().updateSettings({ aiStyle: { custom: 'Use metric units.' }, userName: 'Jordan Lee' });
+  const { useAutoMemory } = require('../../src/stores/autoMemory');
+  useAutoMemory.setState({ enabled: true, therapyReview: true, autoSavePreferences: false, pending: [] });
+  useAutoMemory.getState().propose('I have been struggling with late nights and want a plan', true);
+  expect(useAutoMemory.getState().pending).toHaveLength(1);
   useTherapyStore.getState().addIssue('sleep', 'late nights');
   useAutofillProfile.getState().setField('email', 'a@example.com');
   const chatsBefore = useChatStore.getState().conversations.length;
@@ -33,6 +37,8 @@ it('says what will go, wipes it on yes, and keeps it on cancel', () => {
   expect(title).toBe('Forget everything about you?');
   expect(message).toContain('2 saved facts');
   expect(message).toContain('1 fact your helpers remember');
+  expect(message).toContain('1 fact waiting for your review');
+  expect(message).toContain('your saved name');
   expect(message).toContain('your standing instructions');
   expect(message).toContain('Your chats, documents, journal and files stay.');
 
@@ -44,6 +50,8 @@ it('says what will go, wipes it on yes, and keeps it on cancel', () => {
   expect(useAboutMe.getState().about.name).toBe('');
   expect(useAgentStore.getState().agents.every((a: any) => !a.memories?.length)).toBe(true);
   expect(useAppStore.getState().settings.aiStyle?.custom).toBe('');
+  expect(useAppStore.getState().settings.userName).toBe('');
+  expect(useAutoMemory.getState().pending).toEqual([]);
   expect(useTherapyStore.getState().issues).toEqual([]);
   expect(useAutofillProfile.getState().profile.email).toBe('');
   expect(useChatStore.getState().conversations.length).toBe(chatsBefore);

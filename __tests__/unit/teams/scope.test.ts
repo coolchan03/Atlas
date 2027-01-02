@@ -43,6 +43,13 @@ describe('AG18 member scope', () => {
     expect(checkScopedCall(member({ tools: ['web_search'] }), online, { name: 'web_search', arguments: { query: 'x' } }).ok).toBe(false);
   });
 
+  it('limits search_code to approved files with path_filter', () => {
+    const scoped = scopeForMember(member({ tools: ['search_code'], scope: { files: ['src/team/'] } }));
+    expect(checkScopedCall(member(), scoped, { name: 'search_code', arguments: { query: 'secret' } }).ok).toBe(false);
+    expect(checkScopedCall(member(), scoped, { name: 'search_code', arguments: { query: 'secret', path_filter: 'src/other/' } }).ok).toBe(false);
+    expect(checkScopedCall(member(), scoped, { name: 'search_code', arguments: { query: 'secret', path_filter: 'src/team/' } }).ok).toBe(true);
+  });
+
   it('builds a stable receipt key for a tool call', () => {
     const a = toolReceiptKey('m1:turn', 1, { name: 'read_file', args: { path: 'a.md' } });
     const b = toolReceiptKey('m1:turn', 1, { name: 'read_file', args: { path: 'a.md' } });

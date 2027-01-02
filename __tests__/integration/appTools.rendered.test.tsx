@@ -42,3 +42,12 @@ it('reads what was saved on a screen, after asking', async () => {
   expect((await call('read_screen_records', { screen: 'Compass rose' })).content).toMatch(/keeps no saved records|These screens do|Nothing is saved/);
   expect((await call('read_screen_records', { screen: 'Calculator' })).content).toMatch(/keeps no saved records\. These screens do: .*Journal/);
 });
+
+it('reads drafts saved in Approvals for the person to review', async () => {
+  const { useApprovalQueue } = require('../../src/services/approvals/approvalQueue');
+  useApprovalQueue.setState({ items: [] });
+  useApprovalQueue.getState().add('Reply to Sam', 'Thursday works for me.');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const read = await call('read_screen_records', { screen: 'Approvals' });
+  expect(read.content).toMatch(/Saved on Approvals:[\s\S]*Reply to Sam[\s\S]*Thursday works/);
+});

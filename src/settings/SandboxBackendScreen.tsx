@@ -83,7 +83,7 @@ export const SandboxBackendScreen: React.FC = () => {
 
         {backend === 'docker' && onWindows ? (
           <Text style={[styles.note, { color: colors.textSecondary }]} testID="sandbox-docker-note">
-            Docker runs each program in a throwaway container with no network access. Docker Desktop must be open on this PC.
+            Docker runs each program in a throwaway container. The container can use the network. Docker Desktop must be open on this PC.
           </Text>
         ) : null}
 

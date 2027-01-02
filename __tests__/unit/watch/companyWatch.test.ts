@@ -53,7 +53,8 @@ it('remembers the first check, then writes up a new release from its press relea
   expect(JSON.parse(next.lastText).seen).toEqual(['b-1', 'a-2']);
 });
 
-const feed = (items: [string, string][]) => `<rss><channel>${items.map(([t, l]) => `<item><title>${t} - Wire</title><link>${l}</link><pubDate>Mon, 14 Dec 2026</pubDate><source url="x">Wire</source></item>`).join('')}</channel></rss>`;
+const feedItem = ([t, l]: [string, string]) => `<item><title>${t} - Wire</title><link>${l}</link><pubDate>Mon, 14 Dec 2026</pubDate><source url="x">Wire</source></item>`;
+const feed = (items: [string, string][]) => `<rss><channel>${items.map(feedItem).join('')}</channel></rss>`;
 
 it('reads a news feed and lists only new stories, with a note', async () => {
   expect(parseNews(feed([['Acme cuts prices &amp; plans', 'https://n.test/1']]))).toEqual([{ title: 'Acme cuts prices & plans', link: 'https://n.test/1', date: 'Mon, 14 Dec 2026', source: 'Wire' }]);
@@ -69,6 +70,11 @@ it('the tool saves a watch the Watchers screen lists, and checks its input', () 
   useSchedule.setState({ tasks: [] });
   expect(runCompanyWatchTool({ kind: 'earnings', company: 'not a ticker!' })).toMatch(/US ticker/);
   expect(runCompanyWatchTool({ kind: 'stocks', company: 'AAPL' })).toMatch(/earnings or news/);
+  expect(runCompanyWatchTool({ kind: 'earnings', company: 'aapl', time: '07:30' })).toMatch(/^Watching AAPL's results filings every day at 07:30/);
+  expect(runCompanyWatchTool({ kind: 'earnings', company: 'AAPL', time: '25:99' })).toMatch(/time was not clear/);
+  expect(runCompanyWatchTool({ kind: 'news', company: 'Acme', focus: 'x'.repeat(700) })).toMatch(/^Watching the news/);
+  expect(useSchedule.getState().tasks.every((t) => (t.prompt ?? '').length <= 500)).toBe(true);
+  useSchedule.setState({ tasks: [] });
   expect(runCompanyWatchTool({ kind: 'earnings', company: 'aapl', time: '07:30' })).toMatch(/^Watching AAPL's results filings every day at 07:30/);
   runCompanyWatchTool({ kind: 'news', company: 'Acme pricing', repeat: 'weekly' });
   const rows = watcherRows(useSchedule.getState().tasks);

@@ -156,6 +156,29 @@ it('a routine press on a site the person allows goes through without asking agai
 });
 
 
+it('a site grant does not auto-press Submit application without the apply switch', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { Alert } = require('react-native');
+  const { BrowserScreen } = require('../../../src/screens/BrowserScreen');
+  const { runBrowserTool } = require('../../../src/services/browser/browserTools');
+  const { useSiteGrants } = require('../../../src/services/browser/siteGrants');
+  useSiteGrants.setState({ sites: {}, applySites: {}, submissions: [] });
+  useSiteGrants.getState().grant('shop.example.com');
+  rtl.render(React.createElement(BrowserScreen));
+  let result = '';
+  await rtl.act(async () => { result = await runBrowserTool('browse_open', { url: 'shop.example.com/checkout' }); });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => { pressButton(args, 'Deny'); });
+  const before = mockClicked.length;
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 5 }); });
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(alert.mock.calls[0][0]).toBe('Let Atlantis continue?');
+  expect(result).not.toContain('Pressed "Submit application"');
+  expect(mockClicked.length).toBe(before);
+  alert.mockRestore();
+});
+
 it('submits an application without asking once the person allows it for the site, never presses Place order, and logs the send', async () => {
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();
@@ -240,9 +263,15 @@ it('scrolls the page, goes back and presses a key on Android and Windows browser
   expect(result).toContain('Went back one page');
   expect(mockBack.length).toBeGreaterThan(0);
 
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => { pressButton(args, 'Allow'); });
   await rtl.act(async () => { result = await runBrowserTool('browse_key', { key: 'Enter' }); });
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(alert.mock.calls[0][0]).toBe('Let Atlantis press a key?');
+  expect(alert.mock.calls[0][1]).toContain('press Enter');
   expect(result).toContain('Pressed Enter');
   expect(mockKeys.some((s) => s.includes('"Enter"'))).toBe(true);
+  alert.mockRestore();
 });
 
 it('captures a screenshot, locates a control by its words, and taps with screenshot-scaled coordinates (L02)', async () => {

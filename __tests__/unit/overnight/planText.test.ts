@@ -31,6 +31,9 @@ it('reports a social line with an unknown project or a bad start date', () => {
   const result = parsePlanText('social: Plan | Brief | Instagram | 4 weeks | March 2 | Missing', resolve);
   expect(result.items).toEqual([]);
   expect(result.problems[0]).toContain('YYYY-MM-DD');
+  const impossible = parsePlanText('social: Plan | Brief | Instagram | 4 weeks | 2026-02-30', resolve);
+  expect(impossible.items).toEqual([]);
+  expect(impossible.problems[0]).toContain('real YYYY-MM-DD');
   const missing = parsePlanText('social: Plan | Brief | Instagram | 4 weeks | 2026-03-02 | Missing', resolve);
   expect(missing.problems[0]).toContain('no project called "Missing"');
 });

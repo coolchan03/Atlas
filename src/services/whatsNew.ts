@@ -12,6 +12,18 @@ export const WHATS_NEW_SEEN_KEY = 'atlas-whats-new-seen-v1';
 /** Keep one entry per shipped release; plain words, only what a person will notice. */
 export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = [
   {
+    version: '0.615',
+    title: "What's new in 0.615",
+    highlights: [
+      'Deleting a project now removes its linked leads, outreach, schedule checks, client work, book work, documents and widgets. Other projects and Home widgets stay.',
+      'Backups leave out device-only shell preferences, layout and widget instances, and protected-project business data stays out of plain exports until unlocked.',
+      'Impossible dates like 30 February are refused in calendar events, study plans, exam imports, vacation pauses and overnight plans. Unclear company watch times are refused instead of being changed to 08:00.',
+      'Sharing a picture or file with a caption on Android keeps both the text and the file.',
+      'Business tools refuse locked projects until unlocked, and approvals appear when screen records are read.',
+      'Moving a protected chat out of a project keeps its own PIN.',
+    ],
+  },
+  {
     version: '0.614',
     title: "What's new in 0.614",
     highlights: [

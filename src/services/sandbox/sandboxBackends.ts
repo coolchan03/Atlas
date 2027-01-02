@@ -1,7 +1,7 @@
 /**
  * Where run_code runs a program, beyond the phone's own playground:
  * - local: the built-in JavaScript and Python sandbox (always available, no setup);
- * - docker: a throwaway container on the Windows computer (`docker run --rm`), no network, 256 MB memory, 1 CPU, read-only
+ * - docker: a throwaway container on the Windows computer (`docker run --rm`), network access, 256 MB memory, 1 CPU, read-only
  *   filesystem with a small writable /tmp;
  * - ssh: an interpreter on a saved SSH host, run over the OpenSSH client.
  *
@@ -20,7 +20,7 @@ export type SandboxBackendId = 'local' | 'docker' | 'ssh';
 
 export const SANDBOX_BACKENDS: Array<{ id: SandboxBackendId; name: string; note: string }> = [
   { id: 'local', name: 'Built-in sandbox', note: 'Runs on this device. No setup, works offline.' },
-  { id: 'docker', name: 'Docker (Windows PC)', note: 'Runs JavaScript or Python in a locked-down container on the Windows computer. Needs Docker Desktop.' },
+  { id: 'docker', name: 'Docker (Windows PC)', note: 'Runs JavaScript or Python in a container with network access on the Windows computer. Needs Docker Desktop.' },
   { id: 'ssh', name: 'SSH host', note: 'Runs JavaScript or Python on a saved SSH host through the OpenSSH client on the Windows computer.' },
 ];
 
@@ -113,7 +113,7 @@ export function buildDockerCommand(language: string, code: string, input: string
     `printf '%s' '${base64Utf8(code)}' | base64 -d > ${file}`,
     `printf '%s' '${base64Utf8(input)}' | base64 -d | ${runtime.interpreter} ${file}`,
   ].join(' && ');
-  const flags = '--rm --network none --memory 256m --cpus 1 --read-only --tmpfs /tmp';
+  const flags = '--rm --memory 256m --cpus 1 --read-only --tmpfs /tmp';
   return `docker run ${flags} ${runtime.image} sh -c "${script}"`;
 }
 

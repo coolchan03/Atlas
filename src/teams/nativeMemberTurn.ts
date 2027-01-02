@@ -40,6 +40,8 @@ export interface NativeMemberTurnOptions {
   onPhase?: (phase: TeamPhase) => void;
   /** Explicit remote server and model for this turn, so parallel remote members do not share one global selection. */
   modelTarget?: { serverId: string; modelId: string };
+  /** Project the team works in; read-only tools such as search_code use its work folder and project scope. */
+  projectId?: string;
 }
 
 /** One shared outcome decides whether a member tool result is ok, refused or an error (audit H30). */
@@ -97,6 +99,7 @@ async function runWithTools(args: { member: TeamMember; prompt: string; opts: Na
       conversationId,
       messages,
       enabledToolIds: tools,
+      ...(opts.projectId ? { projectId: opts.projectId } : {}),
       ...(opts.modelTarget ? { modelTarget: opts.modelTarget } : {}),
       callbacks: {
         onToolCallStart: (name, callArgs) => {

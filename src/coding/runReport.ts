@@ -72,9 +72,13 @@ export function formatCodingRunReport(report: CodingRunReport): string {
   const files = report.changed.length
     ? report.changed.map((c) => `${c.path}: +${c.added} -${c.removed}${c.isNew ? ' (new file)' : ''}`).join('; ')
     : 'none';
+  const actions = report.changed.length
+    ? report.changed.map((c) => `${c.isNew ? 'Created' : 'Modified'} ${c.path}`).join('; ')
+    : 'none';
   const seconds = (report.durationMs / 1000).toFixed(1);
   const lines = [
     'Run report:',
+    `File actions: ${actions}.`,
     `Changed paths: ${files}.`,
     `Checks: ${report.checks.length ? report.checks.join(' ') : 'no code check ran'}.`,
     `Tests: ${report.tests.length ? report.tests.map((t) => `${t.command}: ${t.passed ? 'passed' : 'failed'} (${t.summary})`).join('; ') : 'no tests were run in this task'}.`,

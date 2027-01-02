@@ -50,7 +50,7 @@ export function planPrompt(task: string): string {
   return [
     'Break this coding job into 3 to 6 small steps. Each step is one piece that can be written and tested on its own.',
     'Order them so the base comes first (structure and data), then the features, then the polish.',
-    'Reply with only a JSON array of short step titles, for example ["Page structure","Styling","Article list","Search"].',
+    'Reply with only a JSON array of short step titles, for example ["Base structure","Main feature","Controls and data","Checks"].',
     '', 'Job:', task.trim(),
   ].join('\n');
 }

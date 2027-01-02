@@ -17,7 +17,7 @@ function sources(dir: string, out: string[] = []): string[] {
 it('every persisted store is backed up or has a reason it is not', () => {
   const keys = new Set<string>();
   for (const file of sources(path.join(__dirname, '../../src'))) {
-    for (const m of fs.readFileSync(file, 'utf8').matchAll(/name:\s*'(atlas-[a-z0-9-]+|remote-servers)'/g)) keys.add(m[1]);
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(/name:\s*'((?:atlas|atlantis)-[a-z0-9-]+|remote-servers)'/g)) keys.add(m[1]);
   }
   const missing = [...keys].filter((k) => !RESTORABLE_STORE_KEYS.has(k) && !(k in NOT_BACKED_UP));
   expect(missing).toEqual([]);

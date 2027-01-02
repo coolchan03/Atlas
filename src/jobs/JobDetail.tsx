@@ -1,6 +1,7 @@
 /**
  * One job's application kit: its stage, the company brief, the tailored resume, the cover letter, and the way into a mock
- * interview or a resume roast. Everything here is a draft for the person; Atlas never applies or sends anything.
+ * interview or a resume roast. Everything here is a draft for the person; Atlantis never applies or sends
+ * anything unless the person allows it for that site.
  */
 import React, { useState } from 'react';
 import { Alert, Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';

@@ -45,7 +45,12 @@ export const ShareScreen: React.FC = () => {
       .catch((e) => alive && setFileError(String((e as Error)?.message || e).slice(0, 160)));
     return () => { alive = false; };
   }, [file?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = file ? fileText ?? '' : String(params?.text ?? '');
+  const sharedText = String(params?.text ?? '');
+  const fileBody = file && kind !== 'picture' ? fileText ?? '' : '';
+  const parts = [fileBody, sharedText].filter((part) => part.trim());
+  const text = file
+    ? (parts.length === 2 && parts[0].trim() === parts[1].trim() ? parts[0] : parts.join('\n\n'))
+    : sharedText;
   const { modelId: textModelId } = useActiveTextModel();
   const activeModelId = useAppStore((s) => s.activeModelId);
   const downloaded = useAppStore((s) => s.downloadedModels);
@@ -100,7 +105,7 @@ export const ShareScreen: React.FC = () => {
             <Text style={[styles.label, { color: colors.text }]}>Save to today in my journal</Text>
           </TouchableOpacity>
         )}
-        <ShareDestinations file={file} text={String(params?.text ?? '')}/>
+        <ShareDestinations file={file} text={sharedText}/>
         {kind !== 'picture' && hasText && SHARE_ACTIONS.map((a) => (
           <TouchableOpacity key={a.id} style={[styles.action, { borderColor: colors.border }]} onPress={() => start(a.prompt)} testID={`share-${a.id}`} accessibilityRole="button">
             <Icon name={a.icon} size={18} color={colors.primary} />

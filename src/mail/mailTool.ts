@@ -8,7 +8,7 @@ import { callDesktop, desktopExtrasAvailable } from '../windowsHost/host';
 import { useMailDrafts } from './mailDrafts';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const NOT_CONNECTED = 'No email account is connected yet. Open Coding rules, then Email account: choose your provider (Gmail, Outlook, Yahoo, iCloud or custom), add your full address and an app password, save and press Test connection. For Gmail, turn on two-step verification and make an app password in your Google Account.';
+const NOT_CONNECTED = 'No email account is connected yet. Open Coding rules, then Email account: choose your provider (Gmail, Outlook, Yahoo, iCloud or custom), add your full address and an app password, save and press Test connection. For Gmail, turn on two-step verification and make an app password in your Google Account. If the person cannot connect a mailbox now, use screen_look and screen_launch with screen control on to open their email app, read what is on the screen, and say that is how you read it.';
 const NOT_WINDOWS = 'Reading and sending email only works in the Windows app. On this device, use draft_message to open your mail app with a draft.';
 
 interface MailStatus { configured: boolean; hasPassword?: boolean; account?: { address: string; imapHost: string; smtpHost: string } }
@@ -38,10 +38,11 @@ function formatList(messages: MailSummary[], unreadOnly: boolean): string {
 async function listAction(args: Record<string, unknown>): Promise<string> {
   const status = await configured();
   if (typeof status === 'string') return status;
-  const limit = Number(args.limit);
+  const rawLimit = Number(args.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(25, Math.max(1, Math.floor(rawLimit))) : undefined;
   const reply = await callDesktop<{ messages: MailSummary[] }>('mail:list', {
     query: str(args.query), unreadOnly: args.unreadOnly === true || args.unreadOnly === 'true',
-    ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
+    ...(limit !== undefined ? { limit } : {}),
   });
   return formatList(reply.messages || [], args.unreadOnly === true || args.unreadOnly === 'true');
 }

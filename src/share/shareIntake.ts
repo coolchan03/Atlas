@@ -34,7 +34,11 @@ export function flushShare(): void {
   const auth = useAuthStore.getState();
   if (auth.isEnabled && auth.isLocked) return;
   set(null); setFile(null);
-  navigationRef.navigate('Share', file ? { file } : { text: text ?? '' });
+  // Keep both when two shares arrived before the app was ready: neither the text nor the file may be dropped.
+  const params: { text?: string; file?: SharedFile } = {};
+  if (text) params.text = text;
+  if (file) params.file = file;
+  navigationRef.navigate('Share', params);
 }
 
 /** Starts listening: shares waiting from the launch, and shares sent while the app runs. Returns the way to stop. */

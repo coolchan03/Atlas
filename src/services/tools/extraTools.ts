@@ -85,7 +85,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'savelink', label: 'Save links', hint: 'Save a web page into the project so its chats can search it', tools: ['save_link'] },
   { id: 'ontology', label: 'People and projects', hint: 'Remember the people, projects and places from your chats and how they connect', tools: ['ontology'] },
   { id: 'howto', label: 'How-to steps', hint: 'Your steps for pushing code, building the APK or Windows app, and publishing a site', tools: ['how_to'] },
-  { id: 'jobs', label: 'Job applications', hint: 'Save job postings, track each application\'s stage, and get follow-up and interview reminders. Atlantis never applies or sends anything for you', tools: ['job_applications'] },
+  { id: 'jobs', label: 'Job applications', hint: 'Save job postings, track each application\'s stage, and get follow-up and interview reminders. Atlantis never applies or sends anything unless you allow it for that site', tools: ['job_applications'] },
   { id: 'outreach', label: 'Sales outreach', hint: 'Prospects, drafts and replies for this Business project. Never approves or sends: you approve and send in the Sales outreach screen', tools: ['sales_outreach'] },
   { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
   { id: 'email', label: 'Email (Windows)', hint: 'Read your inbox, summarize and answer messages, draft replies and send after your yes. Connect your mailbox under Coding rules, Email account', tools: ['email'] },

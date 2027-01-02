@@ -282,13 +282,26 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   } catch { /* symlink creation may need extra rights on Windows */ }
   fs.rmSync(folderTmp, { recursive: true, force: true });
 
+  // Downloads may be opened without a dialog, in its real or virtual drive form; every other folder still needs a pick.
+  const userFolders = require('../lib/userFolders.cjs');
+  assert.strictEqual(userFolders.isDownloadsFolder('/C:/Users/Sam/Downloads', 'C:\\Users\\Sam\\Downloads', 'win32'), true);
+  assert.strictEqual(userFolders.isDownloadsFolder('c:\\users\\sam\\downloads\\', 'C:\\Users\\Sam\\Downloads', 'win32'), true);
+  assert.strictEqual(userFolders.isDownloadsFolder('C:\\Users\\Sam\\Downloads\\sub', 'C:\\Users\\Sam\\Downloads', 'win32'), false);
+  assert.strictEqual(userFolders.isDownloadsFolder('C:\\Users\\Sam\\Documents', 'C:\\Users\\Sam\\Downloads', 'win32'), false);
+  assert.strictEqual(userFolders.isDownloadsFolder('C:\\Users\\Sam\\Downloads\\..\\Secret', 'C:\\Users\\Sam\\Downloads', 'win32'), false);
+  assert.strictEqual(userFolders.isDownloadsFolder('/home/sam/Downloads', '/home/sam/Downloads', 'linux'), true);
+  assert.strictEqual(userFolders.toRealPath('/C:/Users/Sam/Downloads', 'win32'), 'C:\\Users\\Sam\\Downloads');
+
   // Static checks: the IPC endpoints go through grants and never copy a renderer approval.
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
   const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.cjs'), 'utf8');
   const extrasSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'extras.cjs'), 'utf8');
   assert.match(main, /protectIpc\(ipcMain, isTrustedSender\)/);
   assert.match(main, /trustedFolders\.remember\(diskfs\.allowFolder/);
-  assert.match(main, /trustedFolders\.includes\(dir\)/);
+  assert.match(main, /const realDir = userFolders\.toRealPath\(dir\);[\s\S]{0,300}trustedFolders\.includes\(realDir\)/);
+  assert.match(main, /userFolders\.isDownloadsFolder\(realDir, app\.getPath\('downloads'\)\)/);
+  assert.match(main, /diskfs\.allowFolder\(realDir\)/);
+  assert.match(main, /trustedFolders\.remember\(folder\)/);
   assert.match(main, /const pickedDb = \(file\) =>/);
   assert.match(main, /rendererSecretKey = \(k\) =>/);
   assert.match(main, /path\.basename\(String\(fileName/);

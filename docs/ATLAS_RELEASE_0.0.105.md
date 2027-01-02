@@ -2,6 +2,27 @@
 
 ## Release notes
 
+- 0.615: Audit pass fixes for project cleanup, backups, date checks, Android sharing, widgets and release tooling.
+
+  ## Project cleanup and backups
+
+  - Deleting a project removes its leads, lead searches, outreach prospects, scheduled lead checks, Business Profile, clients, book pipeline and runs, documents, and widgets placed or pinned in that project. Other projects and Home widgets stay.
+  - Text export and backup omit protected-project business data until the project is unlocked; the sealed protected blob is still backed up.
+  - Backups no longer include device-only shell preferences, Home layout or open widget instances; the backup coverage test now checks every stored key, including `atlantis-*` keys.
+  - Moving a chat out of a protected project keeps the chat's own PIN protection.
+  - Sharing text and a file or picture in the same Android share now keeps both in the share screen and Workflows handoff.
+
+  ## Safer inputs and tools
+
+  - Impossible calendar dates such as 30 February are refused by calendar events, study plans, exam line import, vacation pauses and overnight social plans. Unclear watch times are refused instead of quietly changing to 08:00.
+  - Practice, CRM, business, job, mail and social-calendar tools reject invalid dates and bad input, and business tools refuse locked projects until unlocked.
+  - Approvals are included when screen records are read, and scheduled tasks keep their project context.
+  - The mail list limit is capped instead of accepting unbounded values.
+
+  ## Verification
+
+  - Added and updated unit and integration tests for cleanup, backup coverage, date validation, sharing, project undo and release evidence.
+
 - 0.614: A full drawing mini app in the photo editor, sensors that answer questions with their latest readings, client projects inside a business folder, freer browser agent tools, Windows file tools and a cleaner Studio hub.
 
   ## Drawing mini app

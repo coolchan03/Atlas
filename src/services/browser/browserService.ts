@@ -386,13 +386,22 @@ export class BrowserService {
     this.failIfNotDone(reply, 'going back');
     return 'Went back one page. Call browse_read to see the page now.';
   }
-  /** Presses a key on the focused field (for example Enter or Tab). */
-  async pressKey(key: string): Promise<string> {
+  /** Presses a key on the focused field (for example Enter or Tab), after the person allows it. */
+  async pressKey(key: string, confirm?: Confirm): Promise<string> {
     const allowed = ['Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Space'];
     const chosen = allowed.find((k) => k.toLowerCase() === key.trim().toLowerCase());
     if (!chosen) throw new Error(`Atlantis can press ${allowed.join(', ')}.`);
     const blocked = blockedByHandoffMessage();
     if (blocked && chosen !== 'Escape') return blocked;
+    if (confirm) {
+      const destination = siteHost(this.currentUrl) || 'the page you are on';
+      const decision = await confirm(
+        'Let Atlantis press a key?',
+        `Atlantis wants to press ${chosen} on ${destination}.\nPage: ${this.currentUrl || destination}\n\nA key can submit a form or change the page. Allow it only if you asked for it.`,
+        { allowSite: false },
+      );
+      if (decision === 'deny') return `The person said no, so the ${chosen} key was not pressed.`;
+    }
     const reply = await this.ask({ op: 'key', key: chosen === 'Space' ? ' ' : chosen });
     this.failIfNotDone(reply, `the ${chosen} key`);
     return `Pressed ${chosen}. Call browse_read to see the page now.`;
@@ -435,7 +444,9 @@ export class BrowserService {
   private async allowedPress(press: AllowedPress, confirm: Confirm): Promise<boolean> {
     const { el, risk, sensitive, neverAuto } = press;
     const host = siteHost(this.currentUrl) || '';
-    if (!sensitive && isGranted(host)) return true;
+    // A site grant covers routine presses only. A submit or apply button always needs the apply switch or a fresh yes.
+    const submitLike = risk === 'submit this form' || /\b(submit|apply|send application|submit application)\b/i.test(el.label || '');
+    if (!sensitive && !submitLike && isGranted(host)) return true;
     if (!neverAuto && applyAllowed(host, el.label, isPasswordField(el))) {
       useSiteGrants.getState().noteSubmission(host, risk);
       return true;

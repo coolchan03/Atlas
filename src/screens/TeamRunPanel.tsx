@@ -208,7 +208,6 @@ function FindingsAndTranscript({ run, styles }: { run: TeamRunRecord; styles: Pa
 
 /** What to tell the person when the team is too small to run, or null when it can. */
 function missingMembers(team: Team): string | null {
-  if (team.mode === 'parallel') return team.members.length < 2 ? 'Add at least two members above before running the team.' : null;
   return team.members.length ? null : 'Add a member above before running the team.';
 }
 
@@ -244,7 +243,7 @@ export const TeamRunPanel: React.FC<{ team: Team; initialTask?: string }> = ({ t
   return (
     <View>
       <Text style={styles.section}>Run</Text>
-      <TextInput testID="team-task" style={[styles.input, styles.multi]} multiline value={task} onChangeText={setTask} placeholder="What should the writer produce?" placeholderTextColor={colors.textMuted} accessibilityLabel="What should the team produce?" />
+      <TextInput testID="team-task" style={[styles.input, styles.multi]} multiline value={task} onChangeText={setTask} placeholder="What should the team work on?" placeholderTextColor={colors.textMuted} accessibilityLabel="What should the team produce?" />
       {!!missing && <Text style={styles.meta} testID="team-needs-members">{missing}</Text>}
       <TouchableOpacity testID="team-run" onPress={start} disabled={blocked} style={[styles.runBtn, blocked && styles.disabled]}
         accessibilityRole="button" accessibilityLabel={running ? 'Team run in progress' : 'Run team'} accessibilityState={{ disabled: blocked, busy: running }}>

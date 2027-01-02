@@ -182,14 +182,14 @@ export interface ApprovalPromptInfo {
  */
 export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): ApprovalPromptInfo {
   const risk = classifyTool(call.name, call.arguments);
-  const allowAlways = risk !== 'send' && !mcpToolUsesToken(call.name);
+  const allowAlways = risk !== 'send' && !mcpToolUsesToken(call.name, call.context?.projectId);
   const allowRun = isCodingChatId(chatId) && runGrantCoversTool(call.name);
   if (refusalFor(call, risk, chatId)) return { risk, prompt: false, allowAlways, allowRun: false };
   // A high-impact Windows Agent step needs the person's real yes for this run; chat allow-lists cannot skip it.
   if (call.approvalGrant !== 'deny' && windowsLiveNeedsPersonApproval(call, chatId)) {
     return { risk, prompt: true, allowAlways: false, allowRun: false };
   }
-  const tokenProtected = mcpToolUsesToken(call.name);
+  const tokenProtected = mcpToolUsesToken(call.name, call.context?.projectId);
   const userMessage = call.context?.userMessage;
   // One shared permission decision for every path (audit H24/H30). A saved yes, the person's own request or an
   // approved coding run counts as pre-approved; a token-protected MCP server still asks, except a direct slash call.
@@ -245,7 +245,7 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
   }
   const approval = approvalKindFor(info.prompt, risk);
   // One approval for a coding task or debug run: its file writes use the yes already given here, without a second prompt per file.
-  const marksWrites = call.name === 'coding_task' || call.name === 'debug_code';
+  const marksWrites = call.name === 'coding_task' || call.name === 'debug_code' || call.name === 'create_web_page';
   if (marksWrites) approveCodingWrites();
   try {
     const result = normalizeToolResult(call, await run({ prompted: info.prompt, approvedByPerson: info.prompt }));

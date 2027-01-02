@@ -25,7 +25,8 @@ internal object ShareText {
 
     fun from(action: String?, mimeType: String?, sharedText: CharSequence?, selectedText: CharSequence?): String? {
         val raw = when (action) {
-            ACTION_SEND -> if (mimeType?.startsWith("text/") == true) sharedText else null
+            // A shared picture or document may carry a caption in EXTRA_TEXT; keep it as well as the file.
+            ACTION_SEND -> sharedText
             ACTION_PROCESS_TEXT -> selectedText
             else -> null
         } ?: return null

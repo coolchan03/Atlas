@@ -1,9 +1,11 @@
 /** Exam planner: exams in the order taken, a daily target for each, and a check on whether you are on pace. Dates are YYYY-MM-DD. */
+import { realCalendarDayUtc } from '../utils/realCalendarDay';
+
 export interface PlanExam { name: string; date: string; topics: string[]; done?: string[] }
 export interface PlanDay { date: string; exam: string; topics: string[] }
 
 const DAY = 86400000;
-const parse = (s: string): number => { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) throw new Error(`Use YYYY-MM-DD, got: ${s}`); return Date.UTC(+m[1], +m[2] - 1, +m[3]); };
+const parse = (s: string): number => { const day = realCalendarDayUtc(s); if (day === null) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error(`Use YYYY-MM-DD, got: ${s}`); throw new Error(`Not a real date: ${s}`); } return day; };
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 /** Spreads each exam's remaining topics over the days between the previous exam (or today) and its date, with the last `reviewDays` kept free for review. */

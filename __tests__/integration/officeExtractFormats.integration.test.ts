@@ -50,6 +50,14 @@ describe('office and ebook files are read as plain text and as Markdown', () => 
     await zipOf('/in/nosheets.xlsx', { 'xl/workbook.xml': '<workbook/>' });
     await expect(ext.extractOffice('/in/nosheets.xlsx', '.xlsx', 100)).rejects.toThrow(/No text/);
   });
+  it('keeps formula-only Excel cells when no cached value exists', async () => {
+    await zipOf('/in/formulas.xlsx', {
+      'xl/workbook.xml': '<workbook><sheets><sheet name="Totals" sheetId="1"/></sheets></workbook>',
+      'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1"><f>2+3</f><v>5</v></c><c r="B1"><f>SUM(A1:A1)</f></c></row></sheetData></worksheet>',
+    });
+    const out = await ext.extractOffice('/in/formulas.xlsx', '.xlsx', 10_000);
+    expect(out).toContain('5,=SUM(A1:A1)');
+  });
   it('reads OpenDocument text', async () => {
     await zipOf('/in/t.odt', { 'content.xml': '<office:text><text:h>Title</text:h><text:p>Line<text:tab/>tab<text:line-break/>next</text:p></office:text>' });
     const out = await ext.extractOffice('/in/t.odt', '.odt', 1000);

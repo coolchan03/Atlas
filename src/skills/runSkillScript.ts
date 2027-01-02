@@ -1,6 +1,6 @@
 /**
  * Runs one of a skill's scripts in the app's Python and reports what it printed and made. The script sees the
- * skill's files and the documents attached to the chat, has no internet, and cannot touch anything else on the
+ * skill's files and the documents attached to the chat, can use the network, and cannot touch anything else on the
  * device. Files it creates are saved as new files in the workspace; nothing that exists is overwritten.
  */
 import RNFS from 'react-native-fs';

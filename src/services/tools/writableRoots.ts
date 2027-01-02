@@ -106,7 +106,7 @@ const WRITE_ACTIONS = new Set(['save', 'edit', 'create']);
 const WRITE_TOOLS = new Set([
   'write_file', 'manage_document', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf',
   'create_document', 'create_spreadsheet', 'create_presentation', 'write_pdf', 'update_project_document',
-  'move_file', 'copy_file', 'create_folder',
+  'pdf_form_fill', 'move_file', 'copy_file', 'create_folder',
 ]);
 const PATH_KEYS = ['path', 'file', 'filePath', 'filename', 'target', 'destination', 'folder'];
 /** File tools on Windows use from/to for move and copy, and path for a new folder. */
@@ -114,6 +114,7 @@ const TOOL_PATH_KEYS: Record<string, string[]> = {
   move_file: ['from', 'to'],
   copy_file: ['from', 'to'],
   create_folder: ['path'],
+  pdf_form_fill: ['path', 'output'],
 };
 
 function isWriteCall(call: ToolCall): boolean {

@@ -38,6 +38,8 @@ const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
 const { protectIpc } = require('./lib/ipcGuard.cjs');
 const { createHttpBridge } = require('./lib/httpBridge.cjs');
 const trustedFoldersLib = require('./lib/trustedFolders.cjs');
+const userFolders = require('./lib/userFolders.cjs');
+const protectedPaths = require('./lib/protectedPaths.cjs');
 
 // Flash-drive mode moves every folder Atlantis writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
@@ -342,6 +344,7 @@ function registerIpc() {
     const from = diskfs.real(src);
     const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), safeName) });
     if (r.canceled || !r.filePath) return null;
+    protectedPaths.assertNotProtected(r.filePath);
     fs.copyFileSync(from, r.filePath);
     return diskfs.virtualFor(r.filePath);
   });
@@ -357,16 +360,26 @@ function registerIpc() {
   });
   // A folder chosen in an earlier native dialog may be opened again without a dialog (audit N17). A renderer path that
   // was never picked by the person is refused, so the page cannot grant itself access to another folder.
+  // Downloads is always allowed without a dialog: people ask for files there (for example a new text document). Other
+  // folders still need a native pick. The renderer may send the virtual form (/C:/Users/Me/Downloads).
   ipcMain.handle('dev:grantFolder', (_e, dir) => {
     try {
-      if (!trustedFolders.includes(dir)) throw new Error('Pick this folder in the folder dialog first. Only folders the person picked can be opened.');
-      return { ok: true, folder: diskfs.allowFolder(dir) };
+      const realDir = userFolders.toRealPath(dir);
+      let trusted = false;
+      try { trusted = trustedFolders.includes(realDir); } catch { trusted = false; }
+      const isDownloads = userFolders.isDownloadsFolder(realDir, app.getPath('downloads'));
+      if (!trusted && !isDownloads) throw new Error('Pick this folder in the folder dialog first. Only folders the person picked can be opened.');
+      const folder = diskfs.allowFolder(realDir);
+      // Remembering Downloads lets the same access reopen after a restart, like a folder picked in the dialog.
+      trustedFolders.remember(folder);
+      return { ok: true, folder };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   const pickedDatabases = new Set();
   ipcMain.handle('db:pick', async () => {
     const r = await dialog.showOpenDialog({ title: 'Open a database', properties: ['openFile'], filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] }, { name: 'All files', extensions: ['*'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
+    protectedPaths.assertNotProtected(r.filePaths[0]);
     pickedDatabases.add(r.filePaths[0]);
     return r.filePaths[0];
   });

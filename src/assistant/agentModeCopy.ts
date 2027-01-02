@@ -77,14 +77,14 @@ export function agentModeToolsFor(all: string[], target: BuildTarget = currentTa
 
 /** One-line summary for the Home card and tiles. */
 export function agentModeSummary(target: BuildTarget = currentTarget()): string {
-  if (target === 'windows') return 'Shelly can use this computer with screen controls, the browser, PowerShell commands, files (move, copy, make folders), installed apps and code. Risky steps ask you first. Email needs a connected mailbox. Some sites and apps still need you to take over.';
+  if (target === 'windows') return 'Shelly can use this computer with screen controls, the browser, PowerShell commands, files (move, copy, make folders, save a new text document in your Downloads folder), installed apps and code. Risky steps ask you first. Reading email needs a connected mailbox, or it can read your mail app on screen. Some sites and apps still need you to take over.';
   if (target === 'web') return 'Shelly searches the web, reads pages, plans steps, reads and writes files and starts long jobs. This build cannot press buttons or fill in forms on a site; search and read are the way to use it. It asks before it does anything risky.';
   return 'Shelly uses the built-in browser on websites: opens pages, finds buttons and fields by their words, fills forms, waits for pages to load and searches. It also makes plans, reads and writes files and starts long jobs. It cannot control other installed apps: for another app it offers the Android share sheet and you send the text yourself. It asks before it presses, types, sends or submits anything.';
 }
 
 /** The note under the chat title while Agent mode is on. */
 export function agentModeBannerNote(target: BuildTarget = currentTarget()): string {
-  if (target === 'windows') return 'Can use screen controls, commands, the browser, files (move, copy, make folders), installed apps and code on this computer. Email needs a connected mailbox. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first. Some sites and apps need you to take over.';
+  if (target === 'windows') return 'Can use screen controls, commands, the browser, files (move, copy, make folders, save files in your Downloads folder), installed apps and code on this computer. Reading email needs a connected mailbox, or it can read your mail app on screen. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first. Some sites and apps need you to take over.';
   if (target === 'web') return 'Works the web, files and long jobs from start to finish: searches the web, reads pages, plans steps, reads and writes files, starts books and long runs, and schedules tasks. This build cannot press buttons or fill in forms on a site; use search and read page instead. Risky steps still ask you first.';
   return 'Uses the built-in browser on websites: opens pages, finds buttons and fields by their words, fills forms, waits for pages to load and searches. It also plans steps, reads and writes files, starts books and long runs, and schedules tasks. It cannot control other installed apps; for another app it offers the Android share sheet so you send the text yourself. Risky steps still ask you first.';
 }

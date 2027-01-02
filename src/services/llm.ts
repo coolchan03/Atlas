@@ -42,6 +42,7 @@ import { modelResidencyManager } from './modelResidency';
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { hardwareService } from './hardware';
 import { formatLlamaMessages, buildOAIMessages } from './llmMessages';
+import { finalizeModelRequest } from './promptComposer';
 import { generateWithToolsImpl } from './llmToolGeneration';
 import { fitMessagesToContext, capOlderMessages, capNewestMessage } from './contextWindow';
 import type { ToolCall } from './tools/types';
@@ -937,7 +938,9 @@ class LLMService {
 
   async generateResponse(input: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean; maxTokens?: number; requireVision?: boolean }): Promise<string> {
     const { onStream, onComplete, ...opts } = options ?? {};
-    const messages = (await this.preparePictures(input, !!opts.requireVision)) ?? input;
+    const prepared = (await this.preparePictures(input, !!opts.requireVision)) ?? input;
+    // Every local request gets exactly one system message and safe diagnostics before any context fitting.
+    const messages = finalizeModelRequest(prepared, { provider: 'local', tools: 0 }).messages;
     if (opts.requireVision && this.vulkanLoaded) throw new Error('This inference backend cannot inspect images.');
     if (this.vulkanLoaded) {
       if (this.isGenerating) throw new NativeTaskError('model-inference', 'busy', 'Generation already in progress');
@@ -1107,7 +1110,8 @@ class LLMService {
     } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
   }
   async generateResponseWithTools(input: Message[], options: { tools: any[]; onStream?: StreamCallback; onComplete?: CompleteCallback }): Promise<{ fullResponse: string; toolCalls: ToolCall[]; interrupted?: boolean }> {
-    const messages = (await this.preparePictures(input, false)) ?? input;
+    const prepared = (await this.preparePictures(input, false)) ?? input;
+    const messages = finalizeModelRequest(prepared, { provider: 'local', tools: options.tools ?? 0 }).messages;
     if (this.vulkanLoaded) {
       // Do not silently unload a GPU-only model and reload it on CPU for tools.
       // A caller must explicitly select CPU (or an auto-fallback policy) first.

@@ -57,7 +57,23 @@ function defaultName(d: Draft, args: Record<string, unknown>): string {
   return d.prompt.slice(0, 40);
 }
 
-function buildDraft(args: Record<string, unknown>): Draft | string {
+/** The project a lead check belongs to, or a reason it cannot use the one named. Context is used only when it is an open Business project. */
+function leadProjectChoice(explicit: string, contextProjectId?: string): { projectId?: string; error?: string } {
+  const { useProjectStore } = require('../stores/projectStore') as typeof import('../stores/projectStore');
+  const { isProtectedProjectUnlocked } = require('../stores/protectionState') as typeof import('../stores/protectionState');
+  const project = (id: string) => useProjectStore.getState().getProject(id);
+  if (explicit) {
+    const named = project(explicit);
+    if (!named || named.kind !== 'business') return { error: 'A lead check can use only an existing Business project. Open or create one first.' };
+    if (named.pinVerifier && !isProtectedProjectUnlocked(explicit)) return { error: 'Unlock that Business project before scheduling a lead check for it.' };
+    return { projectId: explicit };
+  }
+  const current = contextProjectId ? project(contextProjectId) : undefined;
+  if (current?.kind === 'business' && (!current.pinVerifier || isProtectedProjectUnlocked(current.id))) return { projectId: current.id };
+  return {};
+}
+
+function buildDraft(args: Record<string, unknown>, contextProjectId?: string): Draft | string {
   const page = pageFrom(args.url);
   if (page.error) return page.error;
   const kind = kindFrom(args.kind);
@@ -65,8 +81,9 @@ function buildDraft(args: Record<string, unknown>): Draft | string {
   if (kind === 'leads') {
     const leadKind = String(args.lead_kind ?? '') === 'jobs' ? 'jobs' : 'clients';
     const area = String(args.area ?? '').trim().slice(0, 60);
-    const leadProject = String(args.project_id ?? '').trim().slice(0, 80);
-    d.lead = { kind: leadKind, ...(area ? { area } : {}), ...(leadProject ? { projectId: leadProject } : {}) };
+    const choice = leadProjectChoice(String(args.project_id ?? '').trim().slice(0, 80), contextProjectId);
+    if (choice.error) return choice.error;
+    d.lead = { kind: leadKind, ...(area ? { area } : {}), ...(choice.projectId ? { projectId: choice.projectId } : {}) };
   }
   return d;
 }
@@ -83,14 +100,14 @@ function taskNote(d: Draft): string {
   return readsNote(d.url);
 }
 
-export function createScheduledTask(args: Record<string, unknown>, now = Date.now()): string {
+export function createScheduledTask(args: Record<string, unknown>, now = Date.now(), contextProjectId?: string): string {
   const clock = parseClock(String(args.time ?? ''));
   if (!clock) return 'The time was not clear. Ask the user for a time like 07:30.';
   const repeat = String(args.repeat ?? 'daily').toLowerCase() as Repeat;
   if (!REPEATS.includes(repeat)) return 'The repeat must be once, daily, weekdays or weekly.';
   const weekday = DAYS.indexOf(String(args.weekday ?? '').toLowerCase());
   if (repeat === 'weekly' && weekday < 0) return 'For a weekly task, say which day of the week.';
-  const built = buildDraft(args);
+  const built = buildDraft(args, contextProjectId);
   if (typeof built === 'string') return built;
   const d = built;
   const problem = taskProblem(d);

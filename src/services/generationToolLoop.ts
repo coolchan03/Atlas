@@ -1,4 +1,5 @@
 import { registerToolLoopRunner } from './toolLoopRegistry';
+import { ensureSingleSystemMessage, finalizeModelRequest } from './promptComposer';
 import { agentModeOffered } from '../platform/agentScope';
 import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines */
@@ -556,11 +557,12 @@ async function callLiteRTForLoop(
   opts: { tools: any[]; onStream?: (data: StreamToken) => void; ctx?: ToolLoopContext },
 ): Promise<{ fullResponse: string; toolCalls: ToolCall[] }> {
   const { tools, onStream, ctx } = opts;
-  const systemMsg = messages.find(m => m.role === 'system');
+  const safeMessages = finalizeModelRequest(messages, { provider: 'litert', tools: tools.length }).messages;
+  const systemMsg = safeMessages.find(m => m.role === 'system');
   const systemPrompt = typeof systemMsg?.content === 'string' ? systemMsg.content : '';
-  const text = buildLiteRTSendText(messages);
-  const history = buildLiteRTHistory(messages);
-  const lastUser = [...messages].reverse().find(m => m.role === 'user');
+  const text = buildLiteRTSendText(safeMessages);
+  const history = buildLiteRTHistory(safeMessages);
+  const lastUser = [...safeMessages].reverse().find(m => m.role === 'user');
   // Route media through the SAME seam the non-tool path uses (generationServiceHelpers),
   // not an inline re-derivation. modelInputAudioUris is transcript-only ([]), so a voice
   // note's stale audio path never reaches native (Q17: the tool-loop's own filter sent
@@ -690,9 +692,10 @@ async function callLLMWithRetry(
       `enabledToolIds=[${(ctx?.enabledToolIds ?? []).join(',')}] ` +
       `willAugment=${tools.length > 0 || extCount > 0} liteRT=${isLiteRTActive()} useRemote=${useRemote} nativeToolCalling=${nativeToolCalling}`,
   );
+  const singleSystemMessages = ensureSingleSystemMessage(messages).messages;
   const augmentedMessages = (tools.length > 0 || extCount > 0)
-    ? augmentSystemPromptForTools(messages, ctx?.enabledToolIds, { nativeToolCalling, chatId: ctx?.conversationId ?? conversationId, projectId: ctx?.projectId })
-    : messages;
+    ? augmentSystemPromptForTools(singleSystemMessages, ctx?.enabledToolIds, { nativeToolCalling, chatId: ctx?.conversationId ?? conversationId, projectId: ctx?.projectId })
+    : singleSystemMessages;
 
   if (isLiteRTActive() && conversationId) {
     return callLiteRTForLoop(conversationId, augmentedMessages, { tools, onStream, ctx });

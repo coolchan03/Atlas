@@ -105,7 +105,7 @@ async function browserPageControl(name: string, args: Record<string, unknown>): 
     return browserService.scroll(direction, Number(args.amount ?? 700));
   }
   if (name === 'browse_back') return browserService.back();
-  if (name === 'browse_key') return browserService.pressKey(String(args.key ?? ''));
+  if (name === 'browse_key') return browserService.pressKey(String(args.key ?? ''), askPerson);
   return null;
 }
 

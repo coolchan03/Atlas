@@ -15,7 +15,7 @@ class ShareTextTest {
 
     @Test fun ignoresOtherActionsTypesAndEmptyText() {
         assertNull(ShareText.from("android.intent.action.MAIN", "text/plain", "x", "y"))
-        assertNull(ShareText.from(ShareText.ACTION_SEND, "image/png", "x", null))
+        assertEquals("caption for the picture", ShareText.from(ShareText.ACTION_SEND, "image/png", "caption for the picture", null))
         assertNull(ShareText.from(ShareText.ACTION_SEND, "text/plain", "   ", null))
         assertNull(ShareText.from(ShareText.ACTION_SEND, "text/plain", null, null))
         assertNull(ShareText.from(ShareText.ACTION_PROCESS_TEXT, "text/plain", "ignored", null))

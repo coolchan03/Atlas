@@ -43,15 +43,17 @@ describe('html check', () => {
 });
 
 describe('preview document', () => {
-  it('blocks network requests from an HTML preview', () => {
+  it('allows network requests from an HTML preview', () => {
     const doc = previewDocument('html', '<img src="https://example.com/a.png"><p>hi</p>');
     expect(doc).toContain('Content-Security-Policy');
-    expect(doc).toContain("default-src 'none'");
+    expect(doc).toContain('default-src * data: blob:');
+    expect(doc).toContain('connect-src *');
   });
 
-  it('blocks network requests from a CSS preview', () => {
+  it('allows network requests from a CSS preview', () => {
     const doc = previewDocument('css', 'h1 { color: red; }');
-    expect(doc).toContain("default-src 'none'");
+    expect(doc).toContain('default-src * data: blob:');
+    expect(doc).toContain('connect-src *');
   });
 });
 

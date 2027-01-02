@@ -5,6 +5,7 @@
  * control, VS Code and SearXNG helpers. Windows only; elsewhere it fails with a plain sentence.
  */
 const { spawn } = require('node:child_process');
+const protectedPaths = require('./protectedPaths.cjs');
 
 const OUTPUT_CAP = 2 * 1024 * 1024;
 
@@ -17,6 +18,8 @@ function encode(script) {
 function runPs(script, input = {}, { timeoutMs = 20000, spawnFn = spawn, signal } = {}) {
   if (process.platform !== 'win32' && spawnFn === spawn) return Promise.resolve({ code: -1, out: '', err: 'This only works in the Windows app.' });
   if (signal && signal.aborted) return Promise.resolve({ code: -1, out: '', err: 'The action was cancelled.' });
+  const protectedHit = protectedPaths.findProtectedInValue(input);
+  if (protectedHit) return Promise.resolve({ code: -1, out: '', err: `Atlantis blocked the helper action before it started. ${protectedHit}` });
   return new Promise((resolve) => {
     const env = { ...process.env, ATLAS_ARG: JSON.stringify(input ?? {}) };
     const child = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode(script)], { env, windowsHide: true });

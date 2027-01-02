@@ -64,7 +64,7 @@ export const TripScreen: React.FC = () => {
         <View style={styles.row}>
           <TextInput value={name} onChangeText={setName} maxLength={40} placeholder={trip ? 'Name of another trip' : 'Where are you going?'} placeholderTextColor={colors.textMuted} testID="trip-name"
             style={[styles.input, styles.grow, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-          <Button title="Start" variant="outline" onPress={() => { store.start(name, trip?.language ?? 'es-ES', trip?.currency ?? 'EUR'); setName(''); }} disabled={!name.trim()} testID="trip-start" />
+          <Button title="Start" variant="outline" onPress={() => { store.start(name, trip?.language ?? 'es-ES', trip?.currency ?? 'EUR', trip?.home ?? 'USD'); setName(''); }} disabled={!name.trim()} testID="trip-start" />
         </View>
 
         {trip && language && (

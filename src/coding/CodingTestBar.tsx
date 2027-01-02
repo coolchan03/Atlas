@@ -9,6 +9,8 @@ import { useCodingRunMeasure } from './codingRunMeasure';
 import { testWrittenFiles } from './sandboxTestRun';
 import { previewableFile } from './safeFilePreview';
 import { openSafePreview } from './openSafePreview';
+import { buildSitePreview } from './sitePreview';
+import { openSitePreview } from './websitePreview';
 
 // One shared empty list: a selector that returns a new [] on every read makes the store report a change each time and React renders forever.
 const NO_FILES: never[] = [];
@@ -22,12 +24,16 @@ export const CodingTestBar: React.FC<{ conversationId: string | null | undefined
   const press = () => {
     setBusy(true);
     const preview = previewableFile(files);
+    const siteFiles = files.map((f) => ({ path: f.path, content: f.content }));
+    const site = buildSitePreview(siteFiles);
     testWrittenFiles(files)
       .catch((e: Error) => `The sandbox test could not run: ${e.message}`)
       .then((text) => {
-        // A safe file opens in the protected preview even when it needs no sandbox to run.
-        if (preview) {
-          try { openSafePreview(preview.file.path, preview.language, preview.file.content); } catch (e) { logIgnored('opening the safe file preview')(e); }
+        // A website opens as one rendered page with its CSS and JS inlined. Other safe files open in the protected preview.
+        if (site.document && site.entryPath) {
+          try { openSitePreview(siteFiles, { preferredEntry: site.entryPath, path: site.entryPath, title: site.entryPath.split('/').pop() }); } catch (e) { logIgnored('opening the website preview')(e); }
+        } else if (preview) {
+          try { openSafePreview({ path: preview.file.path, language: preview.language, code: preview.file.content }); } catch (e) { logIgnored('opening the safe file preview')(e); }
         }
         return useChatStore.getState().addMessage(conversationId, { role: 'assistant', content: text });
       })

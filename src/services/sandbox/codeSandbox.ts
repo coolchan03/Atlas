@@ -4,7 +4,7 @@
  * never yields also blocks the page's thread. Pressing Stop ends the run in progress and resets the playground.
  */
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
-import { SANDBOX_LIMITS, SandboxReply, checkPageScript, runnerScript } from './sandboxPage';
+import { SANDBOX_LIMITS, SandboxReply, checkPageScript, runnerScript, type CheckPageOptions, type SandboxControlReport } from './sandboxPage';
 
 export interface SandboxBridge {
   run(script: string): void;
@@ -18,6 +18,8 @@ export interface SandboxResult {
   error?: string;
   /** Files a skill script created. */
   files?: Array<{ name: string; base64: string }>;
+  /** Control press results when a page check exercised the page's buttons, switches and levers. */
+  controls?: SandboxControlReport;
 }
 
 const READY_WAIT_MS = 12_000;
@@ -49,6 +51,11 @@ class CodeSandbox {
     this.ready = false;
   }
 
+  /** True while a host page is attached, so callers can skip a check instead of waiting for a missing host. */
+  isAttached(): boolean {
+    return !!this.bridge;
+  }
+
   /** Called by the host when the playground page has loaded. */
   pageLoaded(): void {
     this.ready = true;
@@ -64,7 +71,7 @@ class CodeSandbox {
     const done = this.pending.get(reply.requestId);
     if (done) {
       this.pending.delete(reply.requestId);
-      done.resolve({ ok: reply.ok === true, output: reply.output ?? '', error: reply.error });
+      done.resolve({ ok: reply.ok === true, output: reply.output ?? '', error: reply.error, ...(reply.controls ? { controls: reply.controls } : {}) });
     }
   }
 
@@ -76,12 +83,16 @@ class CodeSandbox {
     return this.enqueue((id) => runnerScript(id, code, input), SANDBOX_LIMITS.waitMs);
   }
 
-  /** Loads a web page in the playground with no network and reports its visible text and any errors. */
-  checkPage(html: string): Promise<SandboxResult> {
+  /**
+   * Loads a web page in the playground with network access and reports its visible text and any errors. With
+   * exerciseControls, it also presses and changes each visible button, switch, slider and select, and reports every
+   * control that leaves the page exactly as it was.
+   */
+  checkPage(html: string, options: CheckPageOptions = {}): Promise<SandboxResult> {
     if (html.length > SANDBOX_LIMITS.maxPageChars) {
       return Promise.reject(new Error(`The page is too long (over ${SANDBOX_LIMITS.maxPageChars} characters).`));
     }
-    return this.enqueue((id) => checkPageScript(id, html), CHECK_WAIT_MS);
+    return this.enqueue((id) => checkPageScript(id, html, options), CHECK_WAIT_MS + (options.exerciseControls ? 3000 : 0));
   }
 
   private enqueue(build: (requestId: string) => string, waitMs: number): Promise<SandboxResult> {

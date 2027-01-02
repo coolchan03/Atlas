@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { registerProjectCleaner } from '../stores/storeRefs';
 import { MAX_PROSPECTS, duplicateOf, newProspect, type Prospect, type ProspectInput } from './outreach';
 
 const EMPTY: Prospect[] = [];
@@ -52,3 +53,11 @@ export const useOutreach = create<OutreachState>()(persist((set, get) => ({
   storage: createJSONStorage(() => AsyncStorage),
   partialize: (s) => ({ byProject: s.byProject, removed: s.removed }),
 }));
+
+registerProjectCleaner('outreach', (projectId) => {
+  useOutreach.setState((state: any) => {
+    const byProject = { ...state.byProject };
+    delete byProject[projectId];
+    return { byProject };
+  });
+});

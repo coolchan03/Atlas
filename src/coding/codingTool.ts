@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- cohesive coding orchestrator: planning, file writes, checks, preview and correction share one run state machine. */
 import * as live from '../services/progress/liveProgress';
 import { buildRepoMap } from './repoMap';
 import { readRepoFiles } from './repoFiles';
@@ -30,6 +31,8 @@ import { createStreamActivity } from './codingStreamDetail';
 import { preflightNotes, type CodingRunTestLog } from './runReport';
 import { DeclinedWrite, WriteNotSaved, failedCodingRunReply, finishedRunReply, shellCanRun, streamedModelCall } from './codingRunHelpers';
 import { beginCodingJob, codingStepHash, codingStepRecorder, failCodingJob, finishCodingJob } from './codingLedger';
+import { openSitePreview, previewOpenLine, verifyWebsiteFiles } from './websitePreview';
+import { buildSitePreview } from './sitePreview';
 
 export { CODING_TOOL_DEF } from './codingToolSpec';
 
@@ -39,6 +42,7 @@ const OUTPUT_FORMAT = [
   'To change only part of a file that already exists, send "edits" instead of "content":',
   '{"files":[{"path":"relative/path.ext","edits":[{"old":"exact text already in the file","new":"replacement"}],"summary":"one short line"}]}',
   'Each "old" must appear exactly once in the file, so include enough surrounding text to make it unique.',
+  'For a website with buttons, switches, sliders, selects or other controls, include the HTML, CSS and JS that make every control change something visible on the page. The preview check presses each control and reports any that do nothing.',
 ].join('\n');
 
 /** The files and top-level names of the project folder, for the prompt. Empty when the folder cannot be read, so the task still runs. */
@@ -334,8 +338,65 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       : `${run.reason === 'same-failure' ? `Stopped after ${run.attempts} attempts: the last change left the same failure.` : `Tests still fail after ${run.attempts} attempts.`} Last failure:\n${run.lastFailure}`);
   };
   if (opts.testFirst && !opts.testFirst.command.trim()) return 'Test-first needs a test command.';
+  // A written page is checked in the real page sandbox and opened in the app preview. One correction is allowed for a
+  // structure or runtime problem found by that check, so a simple site does not look broken or stay unverified.
+  const checkAndPreviewSite = async (): Promise<void> => {
+    if (opts.unattended) return;
+    const writtenPaths = [...new Set(written.map((f) => f.path))];
+    const htmlPaths = writtenPaths.filter((p) => /\.html?$/i.test(p));
+    // A follow-up run may change only app.js or styles.css. Find the existing entry page so that run still verifies and
+    // refreshes the preview instead of treating the untouched HTML file as missing.
+    const seedEntries = [...htmlPaths];
+    if (!seedEntries.length) {
+      for (const dir of new Set(writtenPaths.map((p) => (p.includes('/') ? p.replace(/\/[^/]+$/, '') : '')))) {
+        const candidate = dir ? `${dir}/index.html` : 'index.html';
+        const found = await files.read(candidate).catch(() => null);
+        if (found) seedEntries.push(candidate);
+      }
+    }
+    if (!seedEntries.length) return;
+    const siteFiles = async (): Promise<{ path: string; content: string }[]> => {
+      const contents = new Map<string, string>();
+      const load = async (path: string) => {
+        if (contents.has(path)) return;
+        const text = await files.read(path).catch(() => null);
+        if (text !== null && text !== undefined) contents.set(path, text);
+      };
+      // Read the files this run wrote and the entry pages, including the HTML file when a follow-up changed only an asset.
+      for (const path of [...writtenPaths, ...seedEntries]) await load(path);
+      // Read local CSS and JS files linked from the page. Two rounds cover a page that links a script that links another file.
+      for (let round = 0; round < 2; round += 1) {
+        const built = buildSitePreview([...contents].map(([path, content]) => ({ path, content })), seedEntries[0]);
+        for (const ref of built.missing) await load(ref);
+      }
+      return [...contents].map(([path, content]) => ({ path, content }));
+    };
+    let list = await siteFiles();
+    let check = await show.step('Checking the website preview', () => verifyWebsiteFiles(list), (r) => (r.ok ? 'The preview passed the check' : `${r.problems.length} preview ${r.problems.length === 1 ? 'problem' : 'problems'}`));
+    if (!check.ok) {
+      const issue = (check.problems.length ? check.problems.map((p) => `- ${p}`).join('\n') : check.message).slice(0, 1800);
+      await role(`${task}\n\nThe website preview check found problems:\n${issue}\nFix these problems in the website files. Keep the site simple and make sure index.html and its local CSS and JS files exist.`);
+      list = await siteFiles();
+      check = await show.step('Checking the website preview again', () => verifyWebsiteFiles(list), (r) => (r.ok ? 'The fix cleared the preview problems' : `${r.problems.length} preview ${r.problems.length === 1 ? 'problem is' : 'problems are'} still found`));
+    }
+    chatLines.push(`Website preview: ${check.message}`);
+    checkNotes.push(firstLine(check.message));
+    if (check.document && check.entryPath) {
+      const opened = openSitePreview(list, { preferredEntry: check.entryPath, path: check.entryPath, title: check.entryPath.split('/').pop() });
+      chatLines.push(previewOpenLine(opened));
+    }
+    const placed = await files.place(check.entryPath ?? written[0].path).catch(() => '');
+    if (placed) {
+      const rawFolder = placed.includes('/') ? placed.replace(/\/[^/]+$/, '') : await DT.workspaceDir().catch(() => '');
+      const folder = /^\/[A-Za-z]:\//.test(rawFolder)
+        ? rawFolder.replace(/^\/([A-Za-z]:)/, '$1').replace(/\//g, '\\')
+        : rawFolder;
+      if (folder) chatLines.push(`Saved in: ${folder}`);
+    }
+  };
   try {
     await (opts.testFirst ? testFirst(opts.testFirst) : writeAndCheck());
+    await checkAndPreviewSite();
     commitNote = await commitWritten(task, written, opts);
     if (commitNote) { chatLines.push(commitNote); show.note(commitNote); }
   } catch (error) {

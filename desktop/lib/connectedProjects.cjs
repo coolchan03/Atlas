@@ -13,6 +13,7 @@
 const crypto = require('node:crypto');
 const fsDefault = require('node:fs');
 const pathDefault = require('node:path');
+const protectedPaths = require('./protectedPaths.cjs');
 
 const MCP_READ_OR_PROPOSE = new Set([
   'initialize', 'tools/list', 'resources/list', 'prompts/list',
@@ -333,6 +334,8 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
       return { allowed: false, code: 'PROTECTED_WORKSPACE', reason, ...(workspace ? { workspaceId: workspace.id } : {}) };
     };
     for (const target of paths) {
+      const systemReason = protectedPaths.protectedReason(target, { env });
+      if (systemReason) return deny(null, systemReason);
       const aliasProblem = unresolvedAlias(target);
       const expanded = expandEnv(target).expanded;
       const candidates = [expanded];
@@ -371,6 +374,8 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
       addAudit({ ...context, principal: context.principal || 'agent', client: context.client || 'desktop', workspaceId: workspace?.id || null, tool: context.tool || 'file', args: { path: target }, decision: 'deny', reason });
       throw mkError(reason);
     };
+    const protectedReason = protectedPaths.protectedReason(target, { env });
+    if (protectedReason) auditDeny(null, protectedReason);
     const aliasProblem = unresolvedAlias(String(target || ''));
     if (aliasProblem) auditDeny(null, `The path cannot be checked safely because it contains ${aliasProblem}.`);
     if (isDevicePath(target)) auditDeny(null, 'A Windows device path cannot be used for direct file access.');
@@ -387,6 +392,12 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
    * or when a command names a path inside or around a protected root (including traversal, ~ and env paths).
    */
   function checkShell(req = {}) {
+    const systemCommand = protectedPaths.commandMentionsProtected(String(req.command || ''), { env });
+    if (systemCommand) {
+      const reason = systemCommand;
+      addAudit({ principal: req.principal || 'agent', client: req.client || 'desktop', workspaceId: null, tool: 'shell', args: { command: String(req.command || '').slice(0, 200), cwd: req.cwd }, decision: 'deny', reason });
+      return reason;
+    }
     if (!all().some((w) => w.protected)) return null;
     const principal = req.principal || 'agent';
     const client = req.client || 'desktop';

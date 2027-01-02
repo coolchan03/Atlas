@@ -25,9 +25,10 @@ describe('sandbox backend choice', () => {
 });
 
 describe('docker command', () => {
-  it('locks the container down and sends the program and input as base64', () => {
+  it('keeps the container locked down with network access and sends the program and input as base64', () => {
     const cmd = buildDockerCommand('python', 'print(input() + "!")', 'héllo');
-    expect(cmd).toMatch(/^docker run --rm --network none --memory 256m --cpus 1 --read-only --tmpfs \/tmp python:3\.12-alpine sh -c "/);
+    expect(cmd).toMatch(/^docker run --rm --memory 256m --cpus 1 --read-only --tmpfs \/tmp python:3\.12-alpine sh -c "/);
+    expect(cmd).not.toContain('--network none');
     const matches = [...cmd.matchAll(/printf '%s' '([A-Za-z0-9+/=]+)' \| base64 -d/g)];
     expect(matches).toHaveLength(2);
     expect(decode(matches[0][1])).toBe('print(input() + "!")');

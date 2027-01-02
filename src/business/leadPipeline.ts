@@ -73,7 +73,7 @@ export interface LeadFit {
 }
 
 const SOURCE_LABEL: Record<LeadSource, string> = {
-  reddit: 'Reddit', craigslist: 'Craigslist', hackernews: 'Hacker News', remotive: 'Remotive', web: 'Public web',
+  reddit: 'Reddit', craigslist: 'Craigslist', hackernews: 'Hacker News', remotive: 'Remotive', web: 'Public web', minutes: 'Public meeting minutes',
 };
 
 const STOP = new Set([

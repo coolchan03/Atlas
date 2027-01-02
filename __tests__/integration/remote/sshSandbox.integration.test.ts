@@ -70,7 +70,8 @@ describe('SSH tools and sandbox backends together', () => {
     const out = await runSandboxTool({ code: 'console.log(7)', language: 'javascript' });
     expect(out).toBe('7');
     const command = (shellRun.mock.calls[0][0] as { command: string }).command;
-    expect(command).toContain('docker run --rm --network none --memory 256m --cpus 1 --read-only --tmpfs /tmp node:22-alpine');
+    expect(command).toContain('docker run --rm --memory 256m --cpus 1 --read-only --tmpfs /tmp node:22-alpine');
+    expect(command).not.toContain('--network none');
   });
 
   it('tells the model why a docker failure happened', async () => {
