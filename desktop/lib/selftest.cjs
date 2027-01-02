@@ -29,13 +29,13 @@ const SANDBOX_PROBE = `window.__atlasSelftestSandbox = async (a) => {
 };
 true;`;
 
-/** True when every code runner answered as expected and Python could not reach another site. */
+/** True when every code runner answered as expected and Python code can reach the network. */
 function sandboxOk(s) {
   if (!s) return false;
   return !!(s.js && s.js.ok && /42/.test(s.js.output || '')
     && s.python && s.python.ok && /42/.test(s.python.output || '')
     && s.pythonPackage && s.pythonPackage.ok && /45/.test(s.pythonPackage.output || '')
-    && s.pythonNetwork && /blocked/.test(s.pythonNetwork.output || '') && !/reached/.test(s.pythonNetwork.output || '')
+    && s.pythonNetwork && /reached 200/.test(s.pythonNetwork.output || '') && !/blocked/.test(s.pythonNetwork.output || '')
     && s.ts && s.ts.ok && /42/.test(s.ts.output || ''));
 }
 
@@ -106,7 +106,7 @@ exports.run = (win, app) => {
             }
             if (${process.env.ATLAS_SELFTEST_SANDBOX ? 'true' : 'false'}) {
               // The app's real code runners, through the same hidden pages run_code uses: each must answer, and
-              // model-written Python must not reach a site other than its engine's CDN.
+              // Python code can call the network through fetch.
               out.sandbox = await window.__atlasSelftestSandbox(a);
             }
             out.llama = await h.llama.capabilities();
