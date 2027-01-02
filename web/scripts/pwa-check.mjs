@@ -23,11 +23,13 @@ out.sharedArrayBuffer = await page.evaluate(() => typeof SharedArrayBuffer !== '
 await ctx.setOffline(true);
 await page.reload({ waitUntil: 'load' });
 await page.waitForTimeout(3500);
-out.offlineText = (await page.evaluate(() => document.body.innerText)).slice(0, 60).replace(/\n+/g, ' | ');
+const offlineText = await page.evaluate(() => document.body.innerText);
+out.offlineText = offlineText.slice(0, 120).replace(/\n+/g, ' | ');
+out.offlineBanner = /No internet connection/i.test(offlineText);
 out.offlineIsolated = await page.evaluate(() => crossOriginIsolated);
 console.log(JSON.stringify(out, null, 1));
 console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no page errors');
-const ok = out.controlled && out.sharedArrayBuffer && /Skip|Yours|Atlas|Set Up/i.test(out.offlineText);
+const ok = out.controlled && out.sharedArrayBuffer && /Skip|Yours|Atlas|Set Up/i.test(offlineText);
 console.log(ok ? 'PWA CHECK PASSED' : 'PWA CHECK FAILED');
 await browser.close();
 process.exit(ok ? 0 : 1);
