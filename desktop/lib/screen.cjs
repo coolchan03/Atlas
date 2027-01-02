@@ -149,12 +149,17 @@ foreach ($e in $all) {
 }
 $docText = ''
 try {
-  $docCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
+  # A browser page or mail body is a Document; a plain Windows text box is an Edit that only exposes its value.
+  $kinds = [System.Windows.Automation.ControlType]::Document, [System.Windows.Automation.ControlType]::Edit
+  $conds = foreach ($k in $kinds) { New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, $k) }
+  $docCond = New-Object System.Windows.Automation.OrCondition($conds)
   foreach ($d in $root.FindAll([System.Windows.Automation.TreeScope]::Subtree, $docCond)) {
     if ($d.Current.IsOffscreen -or $d.Current.IsPassword) { continue }
-    $tp = $null
-    if (-not $d.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$tp)) { continue }
-    $t = [string]$tp.DocumentRange.GetText(${MAX_DOCUMENT_TEXT})
+    $pat = $null
+    $t = ''
+    if ($d.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pat)) { $t = [string]$pat.DocumentRange.GetText(${MAX_DOCUMENT_TEXT}) }
+    elseif ($d.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pat)) { $t = [string]$pat.Current.Value }
+    if ($t.Length -gt ${MAX_DOCUMENT_TEXT}) { $t = $t.Substring(0, ${MAX_DOCUMENT_TEXT}) }
     if ($t.Trim().Length -gt $docText.Length) { $docText = $t.Trim() }
   }
 } catch { $docText = '' }

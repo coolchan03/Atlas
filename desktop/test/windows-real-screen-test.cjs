@@ -43,6 +43,7 @@ if (process.platform !== 'win32') { console.log('windows-real-screen-test skippe
 
   const after = await bringForward();
   console.log('document text read:', JSON.stringify(after.documentText));
+  console.log('text controls:', JSON.stringify(after.elements.filter((e) => e.type === 'Edit' || e.type === 'Document' || e.type === 'Pane').map((e) => [e.type, e.className, e.name])));
   assert.match(after.documentText, /hello from Atlantis/);
   await act('window', { action: 'minimize' });
   await bringForward();
