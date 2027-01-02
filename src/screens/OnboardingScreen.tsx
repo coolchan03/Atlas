@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button } from '../components';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import {
   ONBOARDING_SLIDES,
@@ -180,6 +181,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const styles = useThemedStyles(createStyles);
   // Each slide fills the width the pager actually has (measured), not the whole window: on desktop the app is a centred column.
   const { width: windowWidth } = useWindowDimensions();
+  const wide = useWideLayout(WIDE_FRAME_WIDTH);
   const [width, setWidth] = useState(windowWidth);
 
   // Kick off non-blocking LAN scan so results are ready by ModelDownloadScreen
@@ -282,8 +284,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const isLastSlide = currentIndex === ONBOARDING_SLIDES.length - 1;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View testID="onboarding-screen" style={styles.container}>
+    <SafeAreaView style={[styles.container, wide.isWide && styles.centered]}>
+      <View testID="onboarding-screen" style={[styles.container, wide.column, wide.isWide && styles.wideFrame]}>
         <View style={styles.header}>
           {!isLastSlide && (
             <Button
@@ -329,8 +331,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     </SafeAreaView>
   );
 };
+/** On a computer or tablet the slides sit in a centred panel rather than stretching across the window. */
+const WIDE_FRAME_WIDTH = 560;
+const WIDE_FRAME_HEIGHT = 640;
+
 
 const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
+  centered: { justifyContent: 'center' as const },
+  wideFrame: { maxHeight: WIDE_FRAME_HEIGHT },
   container: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row' as const,
