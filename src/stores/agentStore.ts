@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
 import { COUNSELOR_PROMPT } from './counselorPrompt';
 import { CODER_AGENT } from '../coding/coderAgent';
-import { OLD_CODER_PROMPT, PREV_CODER_PROMPT, LAST_CODER_PROMPT } from '../coding/coderPrompt';
+import { OLD_CODER_PROMPT, PREV_CODER_PROMPT, LAST_CODER_PROMPT, SHIPPED_615_CODER_PROMPT } from '../coding/coderPrompt';
 import { EXTRA_AGENTS } from './extraAgents';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
 import { answerCapFor } from './projectDefaults';
@@ -459,7 +459,7 @@ export const useAgentStore = create<AgentState>()(
             a.systemPrompt = `${a.systemPrompt.trimEnd()}\n\n${WRITER_BOOKKEEPING}`;
           }
           // The Coder learned the shell, code search and the longer loop; an untouched older prompt gets the new one.
-          if (a.id === CODER_AGENT.id && (a.systemPrompt === OLD_CODER_PROMPT || a.systemPrompt === PREV_CODER_PROMPT || a.systemPrompt === LAST_CODER_PROMPT)) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
+          if (a.id === CODER_AGENT.id && (a.systemPrompt === OLD_CODER_PROMPT || a.systemPrompt === PREV_CODER_PROMPT || a.systemPrompt === LAST_CODER_PROMPT || a.systemPrompt === SHIPPED_615_CODER_PROMPT)) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
           // The Accountant learned the connected books and tax programs; a prompt that keeps the shipped rules gets them once.
           if (a.id === 'accountant' && a.systemPrompt.startsWith("You are the user's business accountant") && !a.systemPrompt.includes('CONNECTED BOOKS')) a.systemPrompt = `${a.systemPrompt.trimEnd()}\n\n${CONNECTED_BOOKS}`;
           if (a.id === 'repair-helper' && a.systemPrompt === OLD_REPAIR_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'repair-helper')!.systemPrompt;
