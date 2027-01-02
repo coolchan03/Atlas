@@ -46,6 +46,6 @@ it('shows notes once after an update and keeps them closed after dismiss', async
 
 it('records a new version with no notes without showing an empty card', async () => {
   const storage = memoryStorage({ [WHATS_NEW_SEEN_KEY]: '0.612' });
-  await expect(checkWhatsNew('0.616 (build 703)', storage)).resolves.toEqual({ show: false, release: null, currentLabel: '0.616 (build 703)' });
-  expect(storage.data[WHATS_NEW_SEEN_KEY]).toBe('0.616 (build 703)');
+  await expect(checkWhatsNew('0.617 (build 703)', storage)).resolves.toEqual({ show: false, release: null, currentLabel: '0.617 (build 703)' });
+  expect(storage.data[WHATS_NEW_SEEN_KEY]).toBe('0.617 (build 703)');
 });

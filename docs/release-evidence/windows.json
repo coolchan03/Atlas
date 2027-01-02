@@ -1,11 +1,11 @@
 {
-  "version": "0.615",
+  "version": "0.616",
   "changelog": [
-    "Version 0.615. The full list of changes is the 0.615 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
+    "Version 0.616. The full list of changes is the 0.616 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
   ],
   "knownIssues": [
     "Not tried on a physical PC or cloud Windows runner for this version.",
-    "No Windows device or browser run is recorded for 0.615 yet. The 0.0.604 record is kept under historicalTestedDevices only and does not satisfy the stable release gate.",
+    "No Windows device or browser run is recorded for 0.616 yet. The 0.0.604 record is kept under historicalTestedDevices only and does not satisfy the stable release gate.",
     "Online compilers (off by default) send code to godbolt.org."
   ],
   "migrations": [],
@@ -34,6 +34,6 @@
   },
   "rollback": {
     "artifacts": [],
-    "notes": "No artifact is recorded for a 0.615 release yet. Before a stable publish, record the previous published build links for rollback. No data migration is added in 0.615; saved chats and settings stay compatible with the previous release."
+    "notes": "No artifact is recorded for a 0.616 release yet. Before a stable publish, record the previous published build links for rollback. No data migration is added in 0.616; saved chats and settings stay compatible with the previous release."
   }
 }

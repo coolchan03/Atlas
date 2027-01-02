@@ -2,6 +2,15 @@
 
 ## Release notes
 
+- 0.616: Windows agent mode fixes, code review by a team, code chat starters and a desktop welcome screen.
+
+  - Windows agent mode: a screen click or typed text no longer fails after the approval prompt. "Allow for this task" approves clicks, typing and window changes until the reply ends, for up to 15 minutes.
+  - Agent mode can save to your real Downloads folder, read the text of an open document or page, and run longer tasks.
+  - Code chats show three starter requests and list which languages run on this device.
+  - Review with team sends the last written files to a code review team, and Send fixes to Coder brings the answer back.
+  - The business team has COO and CTO seats.
+  - On a computer, the welcome screens sit in a centred panel.
+
 - 0.615: Audit pass fixes for project cleanup, backups, date checks, Android sharing, widgets and release tooling.
 
   ## Project cleanup and backups
