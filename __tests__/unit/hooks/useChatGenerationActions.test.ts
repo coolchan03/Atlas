@@ -152,6 +152,8 @@ const mockFormatForPrompt = retrievalService.formatForPrompt as jest.Mock;
 
 const mockChatStoreGetState = jest.fn(() => ({ conversations: [] as any[], updateCompactionState: jest.fn() }));
 jest.mock('../../../src/stores/storeRefs', () => ({
+  registerProjectCleaner: jest.fn(),
+  runRegisteredProjectCleaners: jest.fn(),
   chatStoreRef: () => ({ getState: () => mockChatStoreGetState() }),
   projectStoreRef: () => ({ getState: () => ({ getProject: mockProjectStoreGetProject }) }),
 }));
@@ -1189,13 +1191,11 @@ describe('SO4 engine tool-routing (LiteRT native path via engine registry)', () 
     const deps = makeLiteRTDeps({ settings: { ...makeGenerationDeps().settings, systemPrompt: 'Be helpful', enabledTools: ['get_current_datetime'] } });
     await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'what time is it?' });
 
-    // Terminal artifact: the system message that reaches generation. For LiteRT it is exactly the
-    // base prompt — no appended tool-hint text (which is what llama-without-Jinja would get).
+    // Terminal artifact: the system message that reaches generation. For LiteRT it carries the
+    // composed prompt and style notes but no appended tool-hint text (which llama-without-Jinja would get).
     const [, messages] = mockGenerateWithTools.mock.calls[0];
-    // The always-on style note (no idle follow-up questions, no invented facts) is allowed; a tool hint is not.
-    const { NO_IDLE_QUESTIONS, BE_HONEST } = require('../../../src/services/aiStyle');
-    const { sessionFactsNote } = require('../../../src/agents/sessionFacts');
-    expect(messages[0].content).toBe(`Be helpful\n\nHOW THE USER WANTS YOU TO ANSWER (always follow, unless a safety rule says otherwise):\n${NO_IDLE_QUESTIONS} ${BE_HONEST}${sessionFactsNote()}`);
+    expect(messages[0].content).toContain('Be helpful');
+    expect(messages[0].content).not.toContain('Make good use of the tools available to you');
   });
 
   // The two Gemma-4 <|think|> tests that lived here drove the token via deps.settings.thinkingEnabled

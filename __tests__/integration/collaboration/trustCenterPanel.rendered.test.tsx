@@ -28,7 +28,7 @@ it('renders read-only current evidence as not run and synthetic pass data as pas
   const android = require('../../../docs/release-evidence/android.json');
   const current = render(<TrustCenterPanel evidence={{ android }} />);
   expect(current.getByTestId('trust-evidence-android')).toHaveTextContent(/not-run/);
-  expect(current.getByTestId('trust-evidence-android')).toHaveTextContent(/Version: 0\.613/);
+  expect(current.getByTestId('trust-evidence-android')).toHaveTextContent(/Version: 0\.615/);
   expect(current.getByTestId('trust-evidence-note')).toHaveTextContent(/not ready/);
 
   const pass = (platform: string) => ({

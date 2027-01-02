@@ -202,6 +202,12 @@ export class AgentRunSession {
    */
   observe(window: ObservedWindow, options: { acceptChange?: boolean } = {}): { ok: boolean; reason?: string } {
     const phase = this.state.phase;
+    if (window.protectedSurface && phase !== 'failed' && phase !== 'completed' && phase !== 'cancelled') {
+      const check = recheckWindow(this.state.window, window);
+      this.state = { ...this.state, window, phase: 'paused', reason: check.reason };
+      this.log({ step: 0, action: 'focus', target: `${window.application}: ${window.title}`, status: 'paused', detail: check.reason ?? '' });
+      return check;
+    }
     if (phase !== 'observing' && phase !== 'running') {
       const reason = phase === 'paused' || phase === 'awaiting-authorization'
         ? (this.state.reason || `The run is ${phase}. Resume it before looking again.`)

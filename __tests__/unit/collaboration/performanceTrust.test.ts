@@ -71,7 +71,7 @@ describe('trust summary and read-only evidence', () => {
     const windows = require('../../../docs/release-evidence/windows.json');
     const web = require('../../../docs/release-evidence/web.json');
     const androidSummary = summarizePlatformEvidence('android', android);
-    expect(androidSummary).toMatchObject({ platform: 'android', state: 'not-run', version: '0.613', deviceTests: 'not-run' });
+    expect(androidSummary).toMatchObject({ platform: 'android', state: 'not-run', version: '0.615', deviceTests: 'not-run' });
     expect(androidSummary.note).toContain('stable gate stays closed');
     const readiness = releaseReadinessSummary({ android, windows, web });
     expect(readiness.allPassed).toBe(false);

@@ -2124,7 +2124,8 @@ describe('LLMService', () => {
       // Completion was called with the message — llama.rn handles overflow natively
       expect(ctx.completion).toHaveBeenCalled();
       const oaiMessages = ctx.completion.mock.calls[0]![0]!.messages;
-      expect(oaiMessages[0].content).toBe('x'.repeat(4000));
+      expect(oaiMessages[0].role).toBe('system');
+      expect(oaiMessages.find((m: any) => m.role === 'user').content).toBe('x'.repeat(4000));
     });
   });
 
