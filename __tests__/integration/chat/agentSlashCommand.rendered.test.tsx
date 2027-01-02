@@ -39,6 +39,10 @@ describe('Loading an agent with a slash command', () => {
     await type('/maps pharmacies near me');
     await h.rtl.waitFor(() => { expect(chat().messages.some((m: { role: string; content: string }) => m.role === 'user' && m.content === '/map_places pharmacies near me')).toBe(true); });
 
+    // A screen whose job is the model's own answer words the request for it.
+    await type('/translator bonjour');
+    await h.rtl.waitFor(() => { expect(chat().messages.some((m: { role: string; content: string }) => m.role === 'user' && m.content.endsWith('translate it into English:\n\nbonjour'))).toBe(true); });
+
     await type('/agent off');
     await h.rtl.waitFor(() => { expect(chat().agentId).toBeUndefined(); });
   });

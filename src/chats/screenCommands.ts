@@ -1,6 +1,7 @@
 /**
  * A slash command for every screen: "/maps", "/job-applications add Acme, applied today".
- * Where a tool does that screen's job, what follows the command runs in the chat and the answer comes back there.
+ * Where a tool or the model itself does that screen's job, what follows the command runs in the chat and the answer
+ * comes back there.
  * Otherwise, and when nothing follows, the screen opens.
  */
 import { listDestinations } from '../search/searchIndex';
@@ -18,6 +19,20 @@ export const SCREEN_TOOLS: Record<string, string> = {
   MarketResearchStarter: 'deep_research', LiteratureReview: 'literature_table', ResumeTools: 'review_resume',
   GameSheets: 'game_sheet', DrugReference: 'drug_label', HypothesisLab: 'test_hypothesis', AnalysisTools: 'analysis',
   DailyBrief: 'morning_digest', DeviceInfo: 'get_device_info', FilesFolders: 'list_files', Pins: 'save_link',
+  Formula: 'study_math', FieldCalc: 'calculator', Presentations: 'lesson_slides', Workflows: 'work_in_steps',
+  AskDocument: 'search_knowledge_base', AskNotes: 'search_knowledge_base', FolderHelper: 'list_files',
+};
+
+/** Screens whose job is the model's own answer: the request is worded for it. `%` is what followed the command. */
+export const SCREEN_ASKS: Record<string, string> = {
+  Translator: 'Translate this. If no language is named, translate it into English:\n\n%',
+  QuickAnswer: 'Answer this in a few sentences: %',
+  Topics: 'Teach me this topic in plain words, then ask me three questions to check I understood: %',
+  LearningPath: 'Make me a step by step learning path, with what to practise at each step, for: %',
+  VacationBasics: 'Give me the phrases I will need, with how to say each, for this trip: %',
+  Trip: 'Help me get ready for this trip: a packing list and what to check before I leave: %',
+  Phrases: 'Drill me on these phrases one at a time and correct my answers: %',
+  FieldGuides: 'Explain how to do this stitch or knitting step by step: %',
 };
 
 export const screenSlug = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -35,9 +50,12 @@ export function screenCommands(taken: string[]): Command[] {
     if (screen.params || !name || used.has(name) || tools.has(name.replace(/-/g, '_'))) return [];
     used.add(name);
     const tool = tools.has(SCREEN_TOOLS[screen.route]) ? SCREEN_TOOLS[screen.route] : undefined;
+    const ask = SCREEN_ASKS[screen.route];
+    const message = (arg: string): string | undefined => (tool ? `/${tool} ${arg}` : ask?.replace('%', () => arg));
+    const runsHere = !!(tool || ask);
     return [{
-      name, hint: tool ? `${screen.title}: runs here` : `Open ${screen.title}`,
-      run: (arg) => (arg && tool ? { send: `/${tool} ${arg}` } : open(screen.route, screen.title)),
+      name, hint: runsHere ? `${screen.title}: runs here` : `Open ${screen.title}`,
+      run: (arg) => (arg && runsHere ? { send: message(arg)! } : open(screen.route, screen.title)),
     }];
   });
 }
