@@ -163,6 +163,13 @@ try {
     if ($t.Trim().Length -gt $docText.Length) { $docText = $t.Trim() }
   }
 } catch { $docText = '' }
+# Classic Win32 text boxes can come through as a Pane with no text pattern; their name is the text in them.
+foreach ($e in $els) {
+  if ($e.password -or $e.className -notmatch '^(Edit|RichEdit)') { continue }
+  $t = [string]$e.name
+  if ($t.Length -gt ${MAX_DOCUMENT_TEXT}) { $t = $t.Substring(0, ${MAX_DOCUMENT_TEXT}) }
+  if ($t.Trim().Length -gt $docText.Length) { $docText = $t.Trim() }
+}
 $wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle; hwnd = [int64]$_.MainWindowHandle } }
 $mons = [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ deviceName = [string]$_.DeviceName; primary = [bool]$_.Primary; x = [int]$_.Bounds.X; y = [int]$_.Bounds.Y; w = [int]$_.Bounds.Width; h = [int]$_.Bounds.Height } }
 [pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; processId = [int64]$procId; process = $pname; hung = [bool][AtlasM]::IsHungAppWindow($h); windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); focused = $focused; documentText = $docText; windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
