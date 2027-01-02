@@ -31,6 +31,7 @@ if (process.platform !== 'win32') { console.log('windows-real-screen-test skippe
     throw new Error(`Notepad never came to the front. Open windows: ${(await look()).windows.map((w) => w.title).join(' | ')}`);
   };
 
+  await look(); // the controller launches only after a look has claimed the screen
   await screen.launch(req({ target: 'notepad.exe', args: [file] }));
   await bringForward();
   await act('type', { text: 'hello from Atlantis (100% real)' });
