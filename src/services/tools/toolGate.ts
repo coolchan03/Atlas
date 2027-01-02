@@ -59,10 +59,11 @@ function isSlashRequestedTool(message: string | undefined, name: string, chatId:
 
 /** Words in the person's own message that clearly ask for a change, a browser action or a send. */
 const WRITE_INTENT = /\b(write|save|create|edit|update|change|modify|delete|remove|rename|move|copy|append|replace|export|build|make|fix|add|set)\b/i;
-const BROWSER_INTENT = /\b(browse|browser|website|web\s?page|\bsite\b|\blink\b|\burl\b|https?:\/\/|\bform\b|log\s?in|sign\s?in|checkout|click|press|type|fill|submit|go\s+to|visit|navigate|book|buy|order)\b/i;
+const BROWSER_INTENT = /\b(apply|jobs?|application|browse|browser|website|web\s?page|\bsite\b|\blink\b|\burl\b|https?:\/\/|\bform\b|log\s?in|sign\s?in|checkout|click|press|type|fill|submit|go\s+to|visit|navigate|book|buy|order)\b/i;
 const SEND_INTENT = /\b(send|post|publish|upload|share|submit|approve|grant|pay|transfer|book|buy|order|apply)\b/i;
 const EXECUTE_INTENT = /\b(run|execute|test|build|lint|check|shell|command|install|debug)\b/i;
-const SCREEN_INTENT = /\b(click|tap|press|type|enter|scroll|drag|focus|launch|open|minimi[sz]e|maximi[sz]e|restore|resize|close|copy|paste|cut|clipboard|volume|mute|play|pause|shortcut|key|keys|hotkey)\b/i;
+// Tasks are usually named by their goal ("read my emails", "apply to this job"), not by the clicks they take.
+const SCREEN_INTENT = /\b(read|check|apply|application|fill|send|reply|email|e-?mails?|create|make|save|write|go|find|search|browse|navigate|download|organi[sz]e|show|use|switch|start|click|tap|press|type|enter|scroll|drag|focus|launch|open|minimi[sz]e|maximi[sz]e|restore|resize|close|copy|paste|cut|clipboard|volume|mute|play|pause|shortcut|key|keys|hotkey)\b/i;
 
 /** True when the person's own message asked for this changing action; page and file text never count. */
 function hasExplicitUserIntent(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): boolean {
@@ -175,6 +176,9 @@ export interface ApprovalPromptInfo {
   allowRun: boolean;
 }
 
+/** True in the Windows app, whose main process will not run a screen action without its own yes. */
+const hostAsksForScreen = (): boolean => typeof (globalThis as { atlasHost?: { ext?: unknown } }).atlasHost?.ext === 'function';
+
 /**
  * Whether a call needs a prompt right now. One place for the rules: kill switch and refusals, read tools (calculator,
  * date and other harmless tools never ask), a chat or always yes, a tool the person's own message clearly asked for,
@@ -189,6 +193,9 @@ export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): 
   if (call.approvalGrant !== 'deny' && windowsLiveNeedsPersonApproval(call, chatId)) {
     return { risk, prompt: true, allowAlways: false, allowRun: false };
   }
+  // The Windows host asks for every screen action itself, in its own window (or once for the task). Asking here too would
+  // be a second prompt that also covers the window being worked on.
+  if (call.name.startsWith('screen_') && hostAsksForScreen()) return { risk, prompt: false, allowAlways, allowRun: false };
   const tokenProtected = mcpToolUsesToken(call.name, call.context?.projectId);
   const userMessage = call.context?.userMessage;
   // One shared permission decision for every path (audit H24/H30). A saved yes, the person's own request or an

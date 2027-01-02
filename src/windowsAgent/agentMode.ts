@@ -188,7 +188,7 @@ export class AgentRunSession {
     const resolved = resolveAgentOutcome(input);
     return new AgentRunSession({
       runId: input.runId, request: input.request, outcome: resolved.outcome, scope: input.scope,
-      phase: resolved.ok ? 'observing' : 'failed', step: 0, maxSteps: Math.max(1, Math.min(50, Math.round(input.maxSteps ?? 20))),
+      phase: resolved.ok ? 'observing' : 'failed', step: 0, maxSteps: Math.max(1, Math.min(200, Math.round(input.maxSteps ?? 20))),
       checkpoint: { step: 0, completedEffectIds: [], artifacts: [] },
       ...(resolved.reason ? { reason: resolved.reason } : {}), history: [],
     });
