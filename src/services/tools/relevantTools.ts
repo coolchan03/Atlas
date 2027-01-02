@@ -35,7 +35,7 @@ export function webResearchDirective(message: string, enabledTools: string[]): s
  */
 const WHO = String.raw`(?![Mm]e\b|[Uu]s\b|[Yy]ou\b|[Ii]t\b|[Bb]ack\b)(?:my|mum|mom|dad|him|her|them|his|their|our|the (?:landlord|doctor|dentist|school|office|boss|team|plumber|bank)|\d|\+|[A-Z][a-z]+)`;
 const REACH_VERB = new RegExp(String.raw`\b(?:[Tt]ext|[Ss][Mm][Ss]|[Ee]-?mail|[Mm]essage|[Dd][Mm]|[Cc]all|[Pp]hone|[Dd]ial|[Rr]ing|[Tt]ell|[Rr]eply to|[Rr]espond to)\s+${WHO}`);
-const SEND_MESSAGE = /\b(?:send|write|draft)\s+(?:a |an |my |the )?(?:quick |short )?(?:text|sms|e-?mail|message)\b/i;
+const SEND_MESSAGE = /\b(?:send|write|draft)\b[^.]{0,30}\b(?:text|sms|e-?mails?|messages?|follow[- ]?up)\b|\bby (?:e-?mail|text)\b|\bwrite back\b|\be-?mail it to\b|\blet (?:my \w+|him|her|them|[A-Z][a-z]+) know\b|\b(?:answer|respond to|reply to)\b[^.]{0,40}\b(?:e-?mails?|messages?|complaint|client|customer|urgent)\b/i;
 function reachesSomeone(message: string): boolean {
   return SEND_MESSAGE.test(message) || REACH_VERB.test(message);
 }
@@ -60,12 +60,12 @@ let builtInToolIds: Set<string> | undefined;
 const isBuiltInTool = (name: string): boolean => (builtInToolIds ??= new Set((require('./registry') as typeof import('./registry')).AVAILABLE_TOOLS.map((t) => t.id))).has(name);
 
 const TRIGGERS: Record<string, RegExp> = {
-  manage_document: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?|spreadsheet|excel|word|powerpoint|save|write|edit|create|attachment|attached)\b/i,
+  manage_document: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?|spreadsheet|excel|word|powerpoint|save|write|edit|create|attachment|attached)\b|\b(slides?|deck|workbook|sheet|template|letter|resume|report|log|append|export|store)\b/i,
   activate_skill: /./, // the model chooses from the enabled skill catalog for this task
-  web_search: { test: (message: string) => ASKS_FACT.test(message) || mustUseWebResearch(message) } as unknown as RegExp,
+  web_search: { test: (message: string) => ASKS_FACT.test(message) || mustUseWebResearch(message) || /\b(online|reviews|contact (info|details)|openings)\b/i.test(message) } as unknown as RegExp,
   agent_reach: /\b(agent ?reach|reddit|xiaohongshu|bilibili|v2ex|linkedin|xueqiu|xiaoyuzhou|youtube|instagram|twitter|facebook|boss|github)\b/i,
   read_url: /\b(http|www\.|\.com|\.org|link|url|article|page|website|site)\b/i,
-  calculator: /(?:\d[\d,.]*\s*(?:[+\-*/×÷^%]|percent\b)|\b(?:calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|square root|root of)\b|\d\s*[x×]\s*\d)/i,
+  calculator: /(?:\d[\d,.]*\s*(?:[+\-*/×÷^%]|percent\b)|\b(?:calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|divided|multiplied|tip|convert|squared|square root|root of)\b|\d\s*[x×]\s*\d)|\badd\s+[\d.,]+\s+(and|to|plus)\s+[\d.,]+/i,
   random_number: /\b(random|randomly|coin ?flip|flip a coin|heads or tails|pick a (?:random )?(?:number|name|item|one|card|letter)|lucky number|lottery|shuffle|generate (?:a |an )?(?:random )?(?:number|code|pin|password)|draw (?:a |one )(?:random )?(?:number|card|name))\b/i,
   roll_dice: /\b(dice|\d*d\d+|roll (?:a |the |two |three |four |five |some )?(?:die|dice|\d*d\d+)|roll for|roll me)\b/i,
   study_math: /\b(mean|median|standard deviation|variance|t-?test|p-?value|regression|correlation|sample size|margin of error|convert|present value|future value|annuity|amortiz\w*|interest|compound|loan|mortgage|days (between|until)|how many days|npv|irr|solve|equation|quadratic|factor\w*|gcd|lcm|prime|permutation|combination|percent\w*|fraction|area|perimeter|volume|circumference|hypotenuse|pythag\w*|calculate|compute)\b/i,
@@ -73,7 +73,7 @@ const TRIGGERS: Record<string, RegExp> = {
   test_hypothesis: /\b(hypothes\w*|correlat\w*|does .{3,80}\b(affect|predict|cause|relate|influence|impact)\b|is .{3,80}\b(linked|related|correlated) (to|with))\b/i,
   public_data: /\b(exchange rate|currency|convert [\d.,]+ ?[a-z]{3}\b|inflation|unemployment|gdp|interest rates?|treasury|public holidays?|bank holidays?|federal register|regulation|crypto|bitcoin|earthquakes?|define|definition of|research papers?|stack overflow|hacker news|github repositor\w*)\b/i,
   science_data: /\b(element|periodic table|atomic (mass|number|weight)|molar|mole|moles|molecul\w*|formula|ph of|acid|chemistry|chemical|avogadro|speed of light|gravitational|planck|boltzmann)\b/i,
-  study_helpers: /\b(study plan|exam|rubric|apa|mla|reference list|references|citation|cite|literature (review|matrix)|dissertation|syllabus|schedule my studying|readab\w*|reading level|grade level|word count|essay|paragraph|grammar|proofread)\b/i,
+  study_helpers: /\b(study plan|exam|rubric|apa|mla|reference list|references|citation|cite|literature (review|matrix)|dissertation|syllabus|schedule my studying|readab\w*|reading level|grade level|word count|essay|paragraph|grammar|proofread)\b|\b(study (notes|guide)|flash ?cards|quiz)\b/i,
   find_image: /\b(picture|pictures|image|images|photo|photos|diagram|map of|illustrat\w*|what does .* look like|looks? like|anatomy|parts of (a|an|the)|structure of|label(l)?ed)\b/i,
   get_current_datetime: /\b(time|date|day|today|tomorrow|yesterday|week|month|year|now|when|o'clock|deadline|age|old|\d{1,2}\s*(?:am|pm))\b/i,
   get_device_info: /\b(battery|storage|memory|ram|device|phone|space|charging|free)\b/i,
@@ -88,7 +88,7 @@ const TRIGGERS: Record<string, RegExp> = {
   step_plan: /\b(plan|steps?|step by step|first|then|next|break (it )?down|roadmap|approach)\b/i,
   build_gate_plan: /\b(gate|build|check|verify|before (a )?(push|commit|release)|ready to)\b/i,
   draft_coding_rule: /\b(rule|always|never|coding rule|instruction)\b/i,
-  list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b/i,
+  list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b|\b(pdfs?|spreadsheets?)\b/i,
   read_file: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?)\b/i,
   read_attached_document: /\b(attachment|attached|document|pdf|word|spreadsheet|excel|workbook|file|statement|transaction|ledger|deposit|withdrawal|payment|account|reconcil\w*|balance|closing|page|section|earlier|later|beginning|ending|last|first|specific|find|search|look for|locate)\b/i,
   write_file: /\b(write|save|create|make|edit|file|document|markdown|csv|note|export|draft)\b/i,
@@ -103,17 +103,17 @@ const TRIGGERS: Record<string, RegExp> = {
   youtube_transcript: /\b(youtube|youtu\.be|video transcript|transcript of (the|this) video|notes from (the|this) video)\b/i,
   statement_to_csv: /\b(bank statement|statement to csv|convert .{0,30}statement|statement.{0,20}(csv|spreadsheet)|reconcile)\b/i,
   game_sheet: /\b(character sheet|hit points|\bhp\b|inventory|my (items|allies)|text adventure|tabletop|dungeon|campaign)\b/i,
-  build_mini_app: /\b(mini[- ]?app|prototype|little (app|tool|page)|small (app|tool|page)|build me (an? )?(app|tool|page|calculator|tracker))\b/i,
-  people_crm: /\b(keep in touch|check in|follow up|contact|client|clients|crm|catch up|reach out|who (should|do) i)\b/i,
+  build_mini_app: /\b(mini[- ]?app|prototype|little (app|tool|page)|small (app|tool|page)|build me (an? )?(app|tool|page|calculator|tracker))\b|\b(build|make|create)\b[^.]{0,40}\b(app|tool|tracker)\b/i,
+  people_crm: /\b(keep in touch|check in|follow up|contact|client|clients|crm|catch up|reach out|who (should|do) i)\b|\b(contacts|contacted|customers)\b|\b(remind me who|last (talk|spoke|saw|met))\b/i,
   query_database: /\b(database|databases|sqlite|sql|table|tables|query|records|\.db)\b/i,
   run_shell: /\b(command|powershell|terminal|shell|run|install|npm|git|build|compile|script|folder|directory|tests?|pip|dotnet|cargo)\b/i,
   create_web_page: /\b(web ?page|website|html|landing|site|page)\b/i,
   open_file: /\b(open|show|view|display)\b/i,
-  calendar_events: /\b(calendar|event|events|meeting|schedule|agenda|appointment|busy|free|plans|week|tomorrow|today)\b/i,
+  calendar_events: /\b(calendar|event|events|meeting|schedule|agenda|appointment|busy|free|plans|week|tomorrow|today)\b|\b(anything|what'?s|what is)\b[^.]{0,20}\b(on )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,
   calendar_helper: /\b(calendar|holiday|holidays|weekday|week number|month grid|date range|days (between|until|from)|add days|next holiday|mother'?s day|father'?s day|thanksgiving|christmas|easter|black friday|cyber monday|small business saturday|giving tuesday|secretary'?s day|administrative professionals|boss'?s day|donut day|pi day|earth day|bank holiday|observance|perpetual)\b/i,
-  business_playbook: /\b(business|start(?:ing)? a business|entrepreneur|small business|social media|marketing|instagram|tiktok|facebook|linkedin|youtube|pinterest|threads|reddit|subreddit|subreddits|facebook groups?|posting (?:time|times|schedule|calendar)|content calendar|bookkeeping|taxes|tax|procurement|purchasing|vendor|finances?|cash flow|management|planning|problem solving|swot|okr|pricing|sales|startup)\b/i,
+  business_playbook: /\b(business|start(?:ing)? a business|entrepreneur|small business|social media|marketing|instagram|tiktok|facebook|linkedin|youtube|pinterest|threads|reddit|subreddit|subreddits|facebook groups?|posting (?:time|times|schedule|calendar)|content calendar|bookkeeping|taxes|tax|procurement|purchasing|vendor|finances?|cash flow|management|planning|problem solving|swot|okr|pricing|sales|startup)\b|\b(price|prices|charg(e|ing)|okrs?|customers?|brand(ing)?|logo|market(ing)?|product launch|hir(e|ing)|employees?|insurance)\b/i,
   business_desk: /\b(repurpose|variants?|utm|campaign link|tracking link|proposal|discovery call|onboarding|check[- ]?in template|client template|weekly (pipeline )?review|pipeline review|monthly snapshot|campaign review|after[- ]campaign|follow[- ]?ups?)\b/i,
-  add_calendar_event: /\b(calendar|event|meeting|appointment|schedule|remind|reminder|book|add)\b/i,
+  add_calendar_event: /\b(calendar|event|meeting|appointment|schedule|remind|reminder|book|add)\b|\b(lunch|dinner|block (out )?(\w+ )?(hours?|time)|pencil in|note it down)\b/i,
   edit_calendar_event: /\b(calendar|event|meeting|appointment|schedule|move|reschedule|change|cancel|update|edit)\b/i,
   my_location: /\b(where am i|location|gps|near|nearby|how far|direction|which way|camp|car|waypoint|coordinates|altitude)\b/i,
   learned_knowledge: /./, // kept whenever it is switched on: only the talk chat with a learning AI switches it on
@@ -125,11 +125,11 @@ const TRIGGERS: Record<string, RegExp> = {
   make_music: /\b(music|song|tune|melody|compose|composer|instrumental|soundtrack|beat|jingle|lullaby|ambient|jazz|lo-?fi|play me|background (music|sound))\b/i,
   list_maps: /\b(maps?|map files?|offline maps?|\.map|mapsforge)\b/i,
   map_places: /\b(near|nearby|nearest|closest|around here|around me|close by|hospital|clinic|pharmacy|gas station|fuel|cafe|coffee|restaurant|campground|campsite|trailhead|peak|shelter|water source|store|shop|where is|find a|is there a)\b/i,
-  remember: /\b(remember|don't forget|keep in mind|my name|i am|i'm|i like|i prefer|i live|i work|allergic|birthday)\b/i,
+  remember: /\b(remember|don't forget|keep in mind|my name|i am|i'm|i like|i prefer|i live|i work|allergic|birthday)\b|\b(for future reference|from now on|note that i)\b/i,
   work_in_steps: { test: severalParts } as RegExp,
   ask_specialist: { test: (m: string) => require('../agentConsult').specialistRelevant(m) } as unknown as RegExp,
   make_helper: /\b(make|build|create|set up|write)\b.{0,30}\b(helper|multi-?step|workflow|template|reusable|repeatable)\b|\b(helper|multi-?step)\b.{0,20}\b(for|that|which)\b/i,
-  schedule_task: /\b(remind|reminder|schedule|every (day|morning|evening|night|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|daily|weekly|each (day|morning|week)|tomorrow at|at \d|alarm|notify)\b/i,
+  schedule_task: /\b(remind|reminder|schedule|every (day|morning|evening|night|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|daily|weekly|each (day|morning|week)|tomorrow at|at \d|alarm|notify)\b|\b(reminders|ping me|when it'?s \d)\b/i,
   draft_message: { test: reachesSomeone } as RegExp,
   ask_person: /\b(ask me|check with me|which (one|do you)|do you want|should i|would you like|prefer)\b/i,
   read_receipt: /\b(receipt|invoice|bill|total|vendor|paid|tax|purchase)\b/i,
@@ -231,7 +231,7 @@ export function relevantTools(message: string, enabled: string[], opts: { used?:
     if (used.has(tool)) return true;
     if (forceKeep.has(tool)) return true;
     // A coding chat always has the tools it works with, so short follow-ups like "continue" still work.
-    if (opts.codingChat && (tool === 'coding_task' || tool === 'coding_tasks' || tool === 'search_code')) return true;
+    if (opts.codingChat && ['coding_task', 'coding_tasks', 'search_code', 'run_code', 'run_checks', 'run_shell'].includes(tool)) return true;
     // A game-master chat rolls the dice for story actions, so its own tools stay on offer for every message.
     if (opts.gameChat && (tool === 'roll_dice' || tool === 'remember')) return true;
     if (tool === 'manage_document' && opts.chatHasAttachments) return true;
