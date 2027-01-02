@@ -30,7 +30,7 @@ const ToolsSentCollapsibleInner: React.FC<ToolsSentCollapsibleProps> = ({ names,
   if (!names?.length) return null;
   return (
     <View testID="tools-sent-collapsible" style={styles.systemInfoContainer}>
-      <TouchableOpacity style={styles.toolStatusRow} onPress={toggle} activeOpacity={0.6}>
+      <TouchableOpacity style={styles.toolStatusRow} onPress={toggle} activeOpacity={0.6} accessibilityLabel={`${expanded ? "Hide" : "Show"} tools sent in request, ${names.length} tools`}>
         <Icon name="tool" size={13} color={colors.textMuted} />
         <Text style={styles.toolStatusText} numberOfLines={1}>
           Tools sent in request ({names.length})

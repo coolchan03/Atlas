@@ -13,7 +13,7 @@ export function ProjectChips({ value, onChange, colors, testID = 'project-chips'
         const on = p.id === value;
         return (
           <TouchableOpacity key={p.id || 'none'} onPress={() => onChange(p.id)} accessibilityRole="radio" accessibilityState={{ selected: on }} testID={`${testID}-${p.id || 'none'}`}
-            style={[styles.chip, { backgroundColor: on ? colors.primary : colors.surface }]}>
+            style={[styles.chip, { backgroundColor: on ? colors.primary : colors.surface }]} accessibilityLabel={p.name}>
             <Text numberOfLines={1} style={{ color: on ? colors.background : colors.text }}>{p.name}</Text>
           </TouchableOpacity>
         );
@@ -24,5 +24,5 @@ export function ProjectChips({ value, onChange, colors, testID = 'project-chips'
 
 const styles = StyleSheet.create({
   row: { marginBottom: SPACING.xs },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8, maxWidth: 220 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8, maxWidth: 220, minHeight: 44, justifyContent: 'center' as const },
 });

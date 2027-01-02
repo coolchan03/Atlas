@@ -182,6 +182,17 @@ describe('StorageSettingsScreen', () => {
     expect(mockGoBack).toHaveBeenCalled();
   });
 
+  it('shows an error when storage usage cannot be read', async () => {
+    const { modelManager } = require('../../../src/services');
+    (modelManager.getStorageUsed as jest.Mock).mockRejectedValueOnce(new Error('disk read failed'));
+    const view = render(<StorageSettingsScreen />);
+    await act(async () => {
+      await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
+    });
+    expect(view.getByTestId('storage-load-error')).toBeTruthy();
+    expect(view.getByText(/Could not read storage use/)).toBeTruthy();
+  });
+
   it('shows storage info sections', () => {
     const { getByText } = render(<StorageSettingsScreen />);
     expect(getByText('Storage Usage')).toBeTruthy();
@@ -533,8 +544,9 @@ describe('StorageSettingsScreen', () => {
       await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
     });
 
-    // Should still render without crashing
-    expect(result.getByText('No orphaned files found')).toBeTruthy();
+    // The scan failure is shown plainly, with the refresh button still available.
+    expect(result.getByText(/Could not check for orphaned files/)).toBeTruthy();
+    expect(result.getByTestId('orphaned-refresh')).toBeTruthy();
   });
 
   it('clears all stale downloads when confirmed', () => {

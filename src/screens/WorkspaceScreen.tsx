@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -34,7 +34,7 @@ export const WorkspaceScreen: React.FC = () => {
   const phone = usePhone();
   const bar = useBarItems();
   const { projectsOnly, twoPane, tabs, showProjects, showAgents } = workspaceMode(phone && bar.includes('agents'), wide, section);
-  if (showAgents && !agentsSeen) setAgentsSeen(true);
+  useEffect(() => { if (showAgents && !agentsSeen) setAgentsSeen(true); }, [showAgents, agentsSeen]);
   const { onPhoneTabs, projectsAccessory, agentsAccessory } = workspaceAccessories({
     phone, tabs, section, setSection, colors,
     extras: projectsOnly ? (
@@ -97,7 +97,8 @@ const WorkspaceTabs: React.FC<{ section: WorkspaceSection; onPick: (s: Workspace
     <View style={[staticStyles.h5, { backgroundColor: colors.background }]}>
       {(['projects', 'agents'] as const).map(key => (
         <TouchableOpacity key={key} testID={`workspace-${key}`}
-          accessibilityRole="tab" accessibilityState={{ selected: section === key }}
+          accessibilityRole="tab" accessibilityLabel={key === 'projects' ? 'Projects' : 'Agents & pals'}
+          accessibilityState={{ selected: section === key }}
           onPress={() => onPick(key)}
           style={[staticStyles.h6, { backgroundColor: section === key ? colors.primary : colors.surface, borderColor: section === key ? colors.primary : colors.border }]}>
           <Text style={[staticStyles.h7, { color: section === key ? colors.background : colors.text }]}>
@@ -115,7 +116,7 @@ const staticStyles = StyleSheet.create({
   h3: { flex: 1 },
   h4: { flex: 1 },
   h5: { flexDirection: 'row', paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, paddingBottom: SPACING.xs, gap: SPACING.sm },
-  h6: { width: 180, alignItems: 'center', paddingVertical: SPACING.md, borderRadius: 10, borderWidth: 1 },
+  h6: { width: 180, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center', paddingVertical: SPACING.md, borderRadius: 10, borderWidth: 1 },
   h7: { ...TYPOGRAPHY.body },
   h8: { flex: 1 },
   hidden: { display: 'none' },

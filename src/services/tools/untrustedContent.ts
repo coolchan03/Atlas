@@ -116,7 +116,7 @@ export function isUntrustedResultTool(name: string): boolean {
 }
 
 const MCP_LOCAL_ACTIONS = new Set(['save', 'create', 'update', 'delete', 'remove', 'send', 'post', 'append', 'write', 'set']);
-const BROWSER_STEP_TOOLS = new Set(['browse_click', 'browse_type', 'browse_key', 'browse_autofill']);
+const BROWSER_STEP_TOOLS = new Set(['browse_click', 'browse_click_text', 'browse_type', 'browse_fill', 'browse_key', 'browse_autofill', 'browse_wait']);
 
 /**
  * True when this call can bring text written outside this chat into the model's context (S1-02). Action-aware

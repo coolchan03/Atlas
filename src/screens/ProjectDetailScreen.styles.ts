@@ -177,6 +177,18 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
   },
+  chatMain: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+  },
+  chatMore: {
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    marginLeft: SPACING.xs,
+  },
   chatIcon: {
     width: 28,
     height: 28,

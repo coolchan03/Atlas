@@ -1,14 +1,16 @@
 {
+  "version": "0.615",
   "changelog": [
-    "Version 0.612. The full list of changes since build 666 is the 0.612 and 0.611 entries in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
+    "Version 0.615. The full list of changes is the 0.615 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
   ],
   "knownIssues": [
-    "Screens were opened in a Chromium browser, but not every button was tried.",
-    "The tested-device record below is from version 0.0.604, not from this version.",
+    "No browser smoke run is recorded for this version.",
+    "No web device or browser run is recorded for 0.615 yet. The 0.0.604 record is kept under historicalTestedDevices only and does not satisfy the stable release gate.",
     "Agent mode and some device features are not in the web app."
   ],
   "migrations": [],
-  "testedDevices": [
+  "testedDevices": [],
+  "historicalTestedDevices": [
     {
       "platform": "web",
       "device": "Chromium headless via Playwright on GitHub Actions ubuntu-latest",
@@ -25,16 +27,13 @@
   ],
   "checks": {
     "typecheck": "pass",
-    "lint": "pass",
-    "unitTests": "pass",
-    "integrationTests": "pass",
-    "deviceTests": "pass"
+    "lint": "not-run",
+    "unitTests": "not-run",
+    "integrationTests": "not-run",
+    "deviceTests": "not-run"
   },
   "rollback": {
-    "artifacts": [
-      "GitHub Actions artifact atlas-web (id 17791699062, 72,164,267 bytes) from run 51644006274 (0.0.603 stable web build at b8f925c1b5b4fa56fbb2c35cf205fdec66400afe)",
-      "Saved GitHub Pages deployment artifact github-pages (id 17791594379) and bundle assets/index-D6M7W7lu.js from run 51644006274"
-    ],
-    "notes": "Redeploy the saved atlas-web artifact from run 51644006274 or dispatch Build Atlas web (PWA) at b8f925c1b5b4fa56fbb2c35cf205fdec66400afe with deploy=true and preview=false; Core Audit runs 1344 and 1345 succeeded at that commit. No stored-data migration is added in 0.0.604; browser chats and settings stay in local storage and remain compatible with 0.0.603."
+    "artifacts": [],
+    "notes": "No artifact is recorded for a 0.615 release yet. Before a stable publish, record the previous published build links for rollback. No data migration is added in 0.615; saved chats and settings stay compatible with the previous release."
   }
 }

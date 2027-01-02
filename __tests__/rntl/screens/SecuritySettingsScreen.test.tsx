@@ -12,7 +12,7 @@
  */
 
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, act } from '@testing-library/react-native';
 
 // Navigation is globally mocked in jest.setup.ts
 const mockGoBack = jest.fn();
@@ -35,7 +35,7 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const mockSetEnabled = jest.fn();
-const mockRemovePassphrase = jest.fn(() => Promise.resolve());
+const mockRemovePassphrase: jest.Mock<Promise<boolean>, []> = jest.fn(async () => true);
 
 let mockAuthEnabled = false;
 
@@ -54,7 +54,7 @@ jest.mock('../../../src/stores', () => ({
 
 jest.mock('../../../src/services', () => ({
   authService: {
-    removePassphrase: mockRemovePassphrase,
+    removePassphrase: (...args: any[]) => (mockRemovePassphrase as any)(...args),
   },
 }));
 
@@ -133,13 +133,16 @@ jest.mock('../../../src/components/AnimatedListItem', () => ({
 
 // Mock PassphraseSetupScreen
 jest.mock('../../../src/screens/PassphraseSetupScreen', () => ({
-  PassphraseSetupScreen: ({ onComplete, onCancel, isChanging }: any) => {
+  PassphraseSetupScreen: ({ onComplete, onCancel, isChanging, onSuccess }: any) => {
     const { View, Text, TouchableOpacity } = require('react-native');
     return (
       <View testID="passphrase-setup">
         <Text>{isChanging ? 'Change Passphrase' : 'Set Passphrase'}</Text>
         <TouchableOpacity testID="passphrase-complete" onPress={onComplete}>
           <Text>Complete</Text>
+        </TouchableOpacity>
+        <TouchableOpacity testID="passphrase-success" onPress={() => { onSuccess?.('Passphrase lock enabled'); onComplete(); }}>
+          <Text>Success</Text>
         </TouchableOpacity>
         <TouchableOpacity testID="passphrase-cancel" onPress={onCancel}>
           <Text>Cancel Setup</Text>
@@ -285,6 +288,32 @@ describe('SecuritySettingsScreen', () => {
       expect(mockRemovePassphrase).not.toHaveBeenCalled();
       expect(mockSetEnabled).not.toHaveBeenCalled();
     });
+
+    it('shows a busy state while removing the passphrase and ignores a second toggle', async () => {
+      let resolveRemoval: (removed: boolean) => void = (removed) => { void removed; };
+      mockRemovePassphrase.mockImplementationOnce(() => new Promise<boolean>((resolve) => { resolveRemoval = resolve; }));
+      const { getAllByRole, getByTestId, queryByTestId } = render(<SecuritySettingsScreen />);
+      const switches = getAllByRole('switch');
+
+      fireEvent(switches[0], 'valueChange', false);
+      await act(async () => { fireEvent.press(getByTestId('alert-button-Disable')); });
+
+      expect(mockRemovePassphrase).toHaveBeenCalledTimes(1);
+      expect(getByTestId('security-removing')).toBeTruthy();
+      expect(getAllByRole('switch')[0].props.disabled).toBe(true);
+      expect(getAllByRole('switch')[0].props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+
+      // A second toggle while removal is pending must not start another removal.
+      fireEvent(getAllByRole('switch')[0], 'valueChange', false);
+      expect(mockRemovePassphrase).toHaveBeenCalledTimes(1);
+      expect(queryByTestId('custom-alert')).toBeNull();
+
+      await act(async () => { resolveRemoval(true); });
+      expect(mockSetEnabled).toHaveBeenCalledWith(false);
+      expect(getAllByRole('switch')[0].props.disabled).toBe(false);
+      expect(String(getByTestId('security-notice').props.children)).toMatch(/disabled/i);
+      expect(queryByTestId('security-removing')).toBeNull();
+    });
   });
 
   // ============================================================================
@@ -347,6 +376,14 @@ describe('SecuritySettingsScreen', () => {
 
       // Cancel setup
       fireEvent.press(getByTestId('passphrase-cancel'));
+    });
+
+    it('shows the success message from passphrase setup after the modal closes', () => {
+      const { getAllByRole, queryByTestId, getByTestId } = render(<SecuritySettingsScreen />);
+      fireEvent(getAllByRole('switch')[0], 'valueChange', true);
+      fireEvent.press(getByTestId('passphrase-success'));
+      expect(queryByTestId('security-notice')).toBeTruthy();
+      expect(String(getByTestId('security-notice').props.children)).toBe('Passphrase lock enabled');
     });
   });
 });

@@ -48,6 +48,7 @@ export const BUSINESS_TOOL_SPECS: ToolDefinition[] = [
       niche: { type: 'string', description: 'Topic, industry or offer, for social_calendar, calendar_csv and find_communities' },
       location: { type: 'string', description: 'City, state or country for local calendars and community searches' },
       audience: { type: 'string', description: 'Who the business serves' },
+      voice: { type: 'string', description: 'For social_calendar and calendar_csv: brand voice the drafts should follow, for example friendly and plain-spoken' },
       goal: { type: 'string', description: 'Measurable goal for the calendar, for example 10 booked calls or 50 email sign-ups' },
       region: { type: 'string', description: 'Holiday region for seasonal hooks: all, global, US, UK, CA, AU, IN, CN, JP, KR, MX, BR, DE, FR, ES, IT' },
       timezone: { type: 'string', description: 'Time zone for local_time values, for example America/Chicago or local time' },
@@ -79,6 +80,8 @@ function parseDate(value: unknown, label: string): string | undefined {
   const text = String(value).trim();
   if (text.toLowerCase() === 'today') return localTodayIso();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`${label} must be a real date in YYYY-MM-DD form.`);
+  const ms = Date.parse(`${text}T00:00:00Z`);
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== text) throw new Error(`${label} must be a real date in YYYY-MM-DD form.`);
   return text;
 }
 
@@ -200,10 +203,12 @@ export function runBusinessTool(_name: string, args: Record<string, unknown>, pr
       objective: textArg(args.objective),
       niche: textArg(args.niche) ?? (profile.services[0] ?? ''),
       audience: textArg(args.audience) ?? (profile.idealClients[0] ?? ''),
+      voice: textArg(args.voice) ?? textArg(args.brand_voice) ?? profile.brandVoice,
       goal: textArg(args.goal) ?? textArg(args.objective) ?? (profile.goals[0] ?? ''),
       region: textArg(args.region) ?? 'all',
       timezone: textArg(args.timezone) ?? (profile.timezone || undefined),
       accountAnalytics: textArg(args.analytics) ?? (profile.analyticsNotes || undefined),
+      profile,
     });
   }
   if (action === 'calendar_csv') {
@@ -216,6 +221,7 @@ export function runBusinessTool(_name: string, args: Record<string, unknown>, pr
       pillars: pillarsArg(args.pillars),
       objective: textArg(args.objective) ?? textArg(args.goal),
       audience: textArg(args.audience),
+      voice: textArg(args.voice) ?? textArg(args.brand_voice),
       niche: textArg(args.niche),
       region: textArg(args.region) ?? 'all',
       timezone: textArg(args.timezone),

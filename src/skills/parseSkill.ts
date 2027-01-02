@@ -86,7 +86,7 @@ function readHeader(lines: string[]): Record<string, string> {
 }
 
 /** A skill's name as a command: lower case, letters, digits and hyphens. */
-export const skillSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+export const skillSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64).replace(/-+$/g, '');
 
 /** Programs listed in the skill's metadata (requires.bins) or used in shell code blocks. */
 function neededPrograms(header: Record<string, string>, body: string): string[] {

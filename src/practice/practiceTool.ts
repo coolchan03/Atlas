@@ -23,20 +23,26 @@ function clientAction(action: string, args: Record<string, unknown>, scope: { cl
   const { client: c, projectId } = scope;
   const { put } = usePractice.getState();
   if (action === 'deadline') {
+    const what = str(args.what);
+    if (!what) throw new Error('Missing required parameter: what');
     const due = parseDay(str(args.date));
-    if (due === null) throw new Error('date must be YYYY-MM-DD');
+    if (due === null) throw new Error('date must be a real date in YYYY-MM-DD form');
     const repeat = REPEATS.find((r) => r.id === str(args.repeat))?.id;
     if (str(args.repeat) && !repeat) throw new Error(`repeat must be one of ${REPEATS.map((r) => r.id).join(', ')}`);
-    put(addDeadline(c, str(args.what), { due, repeat: repeat === 'once' ? undefined : repeat }), projectId);
+    put(addDeadline(c, what, { due, repeat: repeat === 'once' ? undefined : repeat }), projectId);
     // Phone reminders never show a PIN-protected project's clients (see remindableClients), so do not promise one there.
     const reminder = projectId && useProjectStore.getState().getProject(projectId)?.pinVerifier
       ? 'This project has a PIN, so it shows in Atlantis but sends no phone reminder.'
       : 'A reminder comes three days before and on the day.';
-    return `Deadline for ${c.name} saved: ${str(args.what)} on ${str(args.date)}. ${reminder}`;
+    return `Deadline for ${c.name} saved: ${what} on ${str(args.date)}. ${reminder}`;
   }
   if (action === 'time') {
-    put(logTime(c, { minutes: Math.round(Number(args.minutes)), note: str(args.what) }), projectId);
-    return `Logged ${duration(Math.round(Number(args.minutes)))} for ${c.name}.`;
+    const minutes = Number(args.minutes);
+    if (!Number.isFinite(minutes) || Math.round(minutes) < 1) throw new Error('minutes must be a positive number of minutes');
+    const what = str(args.what);
+    if (!what) throw new Error('Missing required parameter: what');
+    put(logTime(c, { minutes: Math.round(minutes), note: what }), projectId);
+    return `Logged ${duration(Math.round(minutes))} for ${c.name}.`;
   }
   if (action === 'stage') {
     const stage = str(args.stage) as ClientStage;
@@ -53,11 +59,17 @@ function clientAction(action: string, args: Record<string, unknown>, scope: { cl
 
 /** A dated post or task in the business calendar; the phone calendar is not touched. */
 function planAction(args: Record<string, unknown>, projectId?: string): string {
+  const what = str(args.what);
+  if (!what) throw new Error('Missing required parameter: what');
+  const kindArg = str(args.kind) || 'task';
+  if (kindArg !== 'post' && kindArg !== 'task') throw new Error('kind must be post or task');
+  const date = str(args.date);
+  if (parseDay(date) === null) throw new Error('date must be a real date in YYYY-MM-DD form');
   const { records = [] } = usePractice.getState().getWorkspace(projectId);
-  const kind = str(args.kind) === 'post' ? 'post' as const : 'admin' as const;
-  const next = saveRecord(records, { kind, title: str(args.what), due: str(args.date), status: '', fields: {} });
+  const kind = kindArg === 'post' ? 'post' as const : 'admin' as const;
+  const next = saveRecord(records, { kind, title: what, due: date, status: '', fields: {} });
   usePractice.getState().setRecords(next, projectId);
-  return `Saved "${str(args.what)}" in the business calendar${str(args.date) ? ` for ${str(args.date)}` : ''}. Nothing was added to the phone calendar.`;
+  return `Saved "${what}" in the business calendar for ${date}. Nothing was added to the phone calendar.`;
 }
 
 /** One of the person's own or the built-in templates, so the model writes in their layout. */

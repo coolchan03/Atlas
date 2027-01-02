@@ -109,6 +109,19 @@ describe('already-paired sync recovery', () => {
     expect(sync).toHaveBeenCalledTimes(2);
   });
 
+  it('reports a background sync failure and clears the old error when retry starts', async () => {
+    const peers = jest.fn()
+      .mockRejectedValueOnce(new Error('local sync runtime stopped'))
+      .mockResolvedValue([]);
+    const s = load({ peers });
+    armed(s);
+    await expect(s.syncAll()).rejects.toThrow('local sync runtime stopped');
+    expect(s.getStatus().lastError).toBe('local sync runtime stopped');
+    await s.retrySync();
+    expect(s.getStatus().lastError).toBeUndefined();
+    expect(peers).toHaveBeenCalledTimes(2);
+  });
+
   it('does not retry forever and reports a useful error when the paired device cannot be found', async () => {
     const sync = jest.fn().mockRejectedValue(new Error('connect ECONNREFUSED 192.168.1.50:47839'));
     const rediscover = jest.fn(async () => false);

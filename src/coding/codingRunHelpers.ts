@@ -100,6 +100,13 @@ export function failedCodingRunReply(input: FailedRunInput): string | null {
     const before = saved.length ? ` Written before that: ${saved.join(', ')}.` : ' Nothing was written.';
     return `Stopped: ${error.message} was not written, because the write was declined or not answered in time.${before}`;
   }
+  const message = error instanceof Error ? error.message : String(error);
+  if (/person stopped the agent|run was cancelled|run was cancelled by/i.test(message)) {
+    const saved = [...new Set(written.map((file) => file.path))];
+    const kept = saved.length ? ` Files written before the stop were kept: ${saved.join(', ')}.` : ' No files were written.';
+    note(`Stopped: ${message}`);
+    return `Stopped: ${message}${kept}`;
+  }
   return null;
 }
 

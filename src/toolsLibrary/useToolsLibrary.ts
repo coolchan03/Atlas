@@ -35,8 +35,22 @@ export function useToolsLibrary() {
   return { items, allItems, hidden, favorites, recent, instances };
 }
 
+/** Browser agent tools work together: a chat scoped to one press or wait tool cannot open a page on its own. */
+export const BROWSER_CHAT_TOOLS: readonly string[] = [
+  'browse_open', 'browse_read', 'browse_click', 'browse_click_text', 'browse_type', 'browse_fill',
+  'browse_wait', 'browse_scroll', 'browse_back', 'browse_key', 'browse_tabs', 'browse_resume', 'browse_autofill',
+];
+
+/** Tools a chat started from this one tool needs so the task can actually finish. */
+export function scopedToolsForTool(toolId: string): string[] {
+  return BROWSER_CHAT_TOOLS.includes(toolId) ? [...BROWSER_CHAT_TOOLS] : [toolId];
+}
+
 /** AI tools that also have a screen of their own to use by hand: tapping one opens it. */
 export const TOOL_SCREENS: Record<string, [route: string, params?: object]> = {
+  browse_open: ['Browser'], browse_read: ['Browser'], browse_click: ['Browser'], browse_click_text: ['Browser'],
+  browse_type: ['Browser'], browse_fill: ['Browser'], browse_wait: ['Browser'], browse_scroll: ['Browser'],
+  browse_back: ['Browser'], browse_key: ['Browser'], browse_tabs: ['Browser'], browse_resume: ['Browser'], browse_autofill: ['Browser'],
   science_data: ['AnalysisTools', { method: 'element' }],
   study_math: ['AnalysisTools', { method: 'units' }],
   analysis: ['AnalysisTools'],
@@ -57,12 +71,16 @@ export const TOOL_SCREENS: Record<string, [route: string, params?: object]> = {
   how_to: ['HowTo'],
 };
 
-/** Starts a chat with one AI tool added for that chat. */
+/** Starts a chat with the needed AI tools added for that chat. */
 export function chatWithTool(item: LibraryItem): void {
   const toolId = item.id.replace(/^tool:/, '');
   // A keyed tool cannot start a chat until its key is saved; send the person to Tools to add the key.
   if (toolKeyRequirement(toolId) && !isToolKeyReady(toolId)) return go('Tools');
-  go('Chat', { starter: `Use the ${item.title} tool: `, scopedTools: [toolId] });
+  const browser = BROWSER_CHAT_TOOLS.includes(toolId);
+  go('Chat', {
+    starter: browser ? 'Use the browser to help me: ' : `Use the ${item.title} tool: `,
+    scopedTools: scopedToolsForTool(toolId),
+  });
 }
 
 /**

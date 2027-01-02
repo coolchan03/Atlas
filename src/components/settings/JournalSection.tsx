@@ -61,7 +61,7 @@ export function JournalSection() {
       <Text style={[TYPOGRAPHY.bodySmall, { color: colors.textSecondary }]}>Tracked words or phrases</Text>
       <View style={s.row}>
         <TextInput value={term} onChangeText={setTerm} placeholder="sleep, anxious, gym" placeholderTextColor={colors.textSecondary}
-          style={[s.input, { color: colors.text, borderColor: colors.border }]} testID="journal-track-input" onSubmitEditing={() => { addTracked(term); setTerm(''); }} />
+          style={[s.input, { color: colors.text, borderColor: colors.border }]} testID="journal-track-input" onSubmitEditing={() => { addTracked(term); setTerm(''); }}  accessibilityLabel="Tracked words or phrases" />
         <Button title="Track" disabled={!term.trim()} onPress={() => { addTracked(term); setTerm(''); }} testID="journal-track-add" />
       </View>
       {tracked.map(t => (

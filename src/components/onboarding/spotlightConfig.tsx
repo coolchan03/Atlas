@@ -17,7 +17,7 @@ const Tooltip: React.FC<TooltipProps> = ({ title, description, stop }) => {
     <View style={[styles.tooltip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Text style={[styles.tooltipTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.tooltipDescription, { color: colors.textSecondary }]}>{description}</Text>
-      <TouchableOpacity style={[styles.tooltipButton, { backgroundColor: colors.primary }]} onPress={stop}>
+      <TouchableOpacity style={[styles.tooltipButton, { backgroundColor: colors.primary }]} onPress={stop} accessibilityLabel="Got it, close the tip">
         <Text style={[styles.tooltipButtonText, { color: colors.background }]}>Got it</Text>
         <Icon name="check" size={12} color={colors.background} />
       </TouchableOpacity>

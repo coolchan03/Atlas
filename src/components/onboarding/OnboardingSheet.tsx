@@ -72,8 +72,7 @@ const ChecklistRow: React.FC<ChecklistRowProps> = ({
         style={[styles.row, step.disabled && styles.disabled]}
         activeOpacity={isDisabled ? 1 : theme.itemPressedOpacity}
         onPress={isDisabled ? undefined : onPress}
-        disabled={isDisabled}
-      >
+        disabled={isDisabled} accessibilityLabel={`${step.title}${step.subtitle ? `. ${step.subtitle}` : ""}${step.completed ? ", completed" : ""}`}>
         {/* Checkbox */}
         <Animated.View
           style={[

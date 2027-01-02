@@ -21,8 +21,7 @@ export function ThinkingBlock({
       <TouchableOpacity
         testID="thinking-block-toggle"
         style={styles.thinkingHeader}
-        onPress={onToggle}
-      >
+        onPress={onToggle} accessibilityLabel={`${showThinking ? "Hide" : "Show"} thought process`}>
         <View style={styles.thinkingHeaderIconBox}>
           <Text style={styles.thinkingHeaderIconText}>
             {(() => {

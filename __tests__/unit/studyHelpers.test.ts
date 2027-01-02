@@ -2,6 +2,7 @@ import { apaInText, apaReference, quoteAppears, referenceList, sourceStatus, ver
 import { behind, buildPlan, planEvents, todaysTarget } from '../../src/study/planner';
 import { checkDraft, parseRubric, rubricSummary } from '../../src/study/rubric';
 import { gaps, matrixMarkdown, referenceListApa } from '../../src/study/literature';
+import { studyHelpers } from '../../src/study/helperTool';
 
 describe('citations', () => {
   const text = 'Assets equal liabilities plus equity.  A company with “$500 of assets” has equity.';
@@ -40,6 +41,8 @@ describe('planner', () => {
   it('refuses impossible dates', () => {
     expect(() => buildPlan([{ name: 'A', date: '2026-11-01', topics: ['x'] }], '2026-11-05')).toThrow(/not after/);
     expect(() => buildPlan([{ name: 'A', date: '2026-11-07', topics: ['a', 'b'] }], '2026-11-05')).toThrow(/Not enough days/);
+    expect(() => buildPlan([{ name: 'A', date: '2026-02-30', topics: ['x'] }], '2026-01-01')).toThrow(/Not a real date/);
+    expect(() => buildPlan([{ name: 'A', date: '2026-12-20', topics: ['x'] }], '2026-02-30')).toThrow(/Not a real date/);
   });
 });
 
@@ -63,7 +66,6 @@ describe('literature', () => {
   });
 });
 
-import { studyHelpers } from '../../src/study/helperTool';
 describe('study helper tool', () => {
   it('runs each action and refuses bad input clearly', () => {
     const plan = JSON.parse(studyHelpers({ action: 'plan', today: '2026-11-05', exams: JSON.stringify([{ name: 'REG', date: '2026-12-20', topics: ['Basis', 'Gains'] }]) }));
@@ -72,6 +74,15 @@ describe('study helper tool', () => {
     expect(JSON.parse(studyHelpers({ action: 'apa', source: '{"author":"Lee, K.","year":"2022","title":"Audit quality"}' })).reference).toBe('Lee, K. (2022). Audit quality.');
     expect(() => studyHelpers({ action: 'apa', source: '{nope' })).toThrow(/valid JSON/);
     expect(() => studyHelpers({ action: 'x' })).toThrow(/action must be/);
+  });
+});
+
+describe('study helpers tool', () => {
+  it('accepts done topics as a JSON list string and exposes text statistics', () => {
+    const base = { action: 'plan', exams: JSON.stringify([{ name: 'Math', date: '2026-06-10', topics: ['A', 'B', 'C'] }]), today: '2026-06-01' };
+    expect(studyHelpers({ ...base, done_topics: '["A"]' })).toBe(studyHelpers({ ...base, done_topics: ['A'] }));
+    expect(() => studyHelpers({ ...base, done_topics: '{"A":true}' })).toThrow(/JSON list/);
+    expect(JSON.parse(studyHelpers({ action: 'text_stats', text: 'This is a simple test. It has two sentences.' })).words).toBe(9);
   });
 });
 

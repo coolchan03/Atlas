@@ -17,7 +17,7 @@ const id = (): string => `${Date.now().toString(36)}${Math.random().toString(36)
 interface TripState {
   trips: Trip[];
   activeId: string | null;
-  start: (name: string, language: string, currency: string) => string;
+  start: (name: string, language: string, currency: string, home?: string) => string;
   select: (id: string) => void;
   update: (id: string, patch: Partial<Pick<Trip, 'name' | 'language' | 'currency' | 'home'>>) => void;
   remove: (id: string) => void;
@@ -32,8 +32,9 @@ const edit = (trips: Trip[], tripId: string, fn: (t: Trip) => Trip): Trip[] => t
 
 export const useTrips = create<TripState>()(persist((set) => ({
   trips: [], activeId: null,
-  start: (name, language, currency) => {
-    const trip: Trip = { id: id(), name: name.trim().slice(0, 40) || 'My trip', language, currency, home: 'USD', phrases: [], packing: STARTER_PACKING.map((text, i) => ({ id: `p${i}`, text, done: false })) };
+  // eslint-disable-next-line max-params -- trip order is name, language, currency, home; keeping them positional matches call sites.
+  start: (name, language, currency, home = 'USD') => {
+    const trip: Trip = { id: id(), name: name.trim().slice(0, 40) || 'My trip', language, currency, home: home || 'USD', phrases: [], packing: STARTER_PACKING.map((text, i) => ({ id: `p${i}`, text, done: false })) };
     set((s) => ({ trips: [trip, ...s.trips].slice(0, 20), activeId: trip.id }));
     return trip.id;
   },

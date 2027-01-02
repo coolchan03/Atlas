@@ -58,6 +58,6 @@ export const ConnectButton: React.FC<{ title?: string; color?: string }> = ({ ti
 };
 
 const styles = StyleSheet.create({
-  button: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
+  button: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   list: { padding: SPACING.lg, gap: SPACING.sm },
 });

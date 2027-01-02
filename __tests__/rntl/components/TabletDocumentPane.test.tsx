@@ -25,6 +25,8 @@ describe('TabletDocumentPane on the chat screen', () => {
     expect(screen.queryByTestId('pane-1')).toBeNull();
 
     fireEvent.press(screen.getByTestId('tablet-document-toggle'));
+    expect(screen.getByTestId('tablet-document-toggle').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByLabelText('Make document reader narrower').props.accessibilityRole).toBe('button');
     expect(screen.getByTestId('pane-layout')).toBeTruthy();
     expect(screen.getByTestId('pane-0')).toBeTruthy();
     expect(screen.getByTestId('pane-1')).toBeTruthy();
@@ -32,8 +34,12 @@ describe('TabletDocumentPane on the chat screen', () => {
     expect(screen.getByText('chat-body')).toBeTruthy();
 
     await waitFor(() => expect(screen.getByText('Current Progress.md')).toBeTruthy());
+    expect(screen.getByLabelText('Read Current Progress.md').props.accessibilityRole).toBe('button');
     fireEvent.press(screen.getByText('Current Progress.md'));
     await waitFor(() => expect(screen.getByText('Trail notes from the shared document')).toBeTruthy());
+    expect(screen.getByText('Project documents').props.accessibilityRole).toBe('header');
+    expect(screen.getByLabelText('Previous page').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByLabelText('Next page').props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it('keeps a single pane on a phone width with no document reader', () => {

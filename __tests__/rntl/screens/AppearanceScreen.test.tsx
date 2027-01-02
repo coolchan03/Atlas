@@ -142,4 +142,42 @@ describe('AppearanceScreen effects and motion', () => {
     fireEvent.press(view.getByTestId('motion-system'));
     expect(useAppStore.getState().settings.appearance?.motion).toBeUndefined();
   });
+
+  it('updates the live preview near the top as style, font, text size, shape, density and chat layout change', () => {
+    useAppStore.setState({ themeMode: 'light', settings: { ...useAppStore.getState().settings, appearance: undefined, aiStyle: undefined } });
+    const view = render(<AppearanceScreen />);
+    const styleOf = (testID: string) => StyleSheet.flatten(view.getByTestId(testID).props.style) as Record<string, any>;
+    expect(view.getByText('Live preview')).toBeTruthy();
+    expect(view.getByTestId('theme-preview')).toBeTruthy();
+
+    fireEvent.press(view.getByTestId('skin-ios'));
+    expect(styleOf('theme-preview-button').borderColor).toBe('#007AFF');
+    expect(styleOf('theme-preview-reply').backgroundColor).toBeTruthy();
+
+    fireEvent.press(view.getByTestId('fold-colors'));
+    fireEvent.press(view.getByTestId('font-classic'));
+    expect(styleOf('theme-preview-bar-title').fontFamily).toBe('serif');
+    const normalSize = styleOf('theme-preview-reply-text').fontSize as number;
+    fireEvent.press(view.getByTestId('text-size-xlarge'));
+    expect(styleOf('theme-preview-reply-text').fontSize as number).toBeGreaterThan(normalSize);
+    fireEvent.press(view.getByTestId('effects-false'));
+    expect(styleOf('theme-preview-card').boxShadow).toBeUndefined();
+    fireEvent.press(view.getByTestId('decorations-false'));
+    expect(view.queryByTestId('theme-preview-decoration')).toBeNull();
+
+    fireEvent.press(view.getByTestId('fold-shape'));
+    fireEvent.press(view.getByTestId('corner-radius-pills'));
+    expect(styleOf('theme-preview-button').borderRadius).toBe(999);
+
+    fireEvent.press(view.getByTestId('fold-workspace'));
+    const comfortablePadding = styleOf('theme-preview-card').padding as number;
+    fireEvent.press(view.getByTestId('density-compact'));
+    expect(styleOf('theme-preview-card').padding as number).toBeLessThan(comfortablePadding);
+
+    fireEvent.press(view.getByTestId('fold-chat'));
+    fireEvent.press(view.getByTestId('chat-layout-clean'));
+    expect(styleOf('theme-preview-reply').backgroundColor).toBeUndefined();
+    fireEvent.press(view.getByTestId('chat-layout-bubbles'));
+    expect(styleOf('theme-preview-reply').backgroundColor).toBeTruthy();
+  });
 });

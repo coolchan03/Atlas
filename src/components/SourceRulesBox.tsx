@@ -34,7 +34,7 @@ export const SourceRulesFields: React.FC<{ value: SourceSetup; onChange: (patch:
       </Text>
       <View style={styles.chips}>
         {PROFILE_CHOICES.map((c) => (
-          <TouchableOpacity key={c.id} disabled={disabled} onPress={() => update({ profileId: c.id })} accessibilityRole="radio" accessibilityState={{ selected: choice === c.id }} testID={`profile-${c.id}`}
+          <TouchableOpacity key={c.id} disabled={disabled} onPress={() => update({ profileId: c.id })} accessibilityRole="radio" accessibilityLabel={c.name} accessibilityState={{ selected: choice === c.id, disabled: !!disabled }} testID={`profile-${c.id}`}
             style={[styles.chip, { borderColor: choice === c.id ? colors.primary : colors.border }]}>
             <Text style={{ color: choice === c.id ? colors.primary : colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{c.name}</Text>
           </TouchableOpacity>
@@ -43,21 +43,22 @@ export const SourceRulesFields: React.FC<{ value: SourceSetup; onChange: (patch:
       {choice === 'custom' && (
         <>
           <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.meta }}>One line per kind of source, highest first: Name | words that show a document is this kind | edition (a newer one replaces an older) or dated 30 (true as of its date, stale after 30 days). Then sites: and rules: lines.</Text>
-          <TextInput value={custom} editable={!disabled} onChangeText={(v) => { setCustom(v.slice(0, 4000)); update({ customProfile: v.slice(0, 4000) }); }} multiline testID="profile-custom-text" placeholder={EXAMPLE} placeholderTextColor={colors.textMuted}
+          <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>Custom source profile</Text>
+          <TextInput value={custom} editable={!disabled} onChangeText={(v) => { setCustom(v.slice(0, 4000)); update({ customProfile: v.slice(0, 4000) }); }} multiline testID="profile-custom-text" placeholder={EXAMPLE} placeholderTextColor={colors.textMuted} accessibilityLabel="Custom source profile"
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
           {problems.map((p) => <Text key={p} style={{ color: colors.error, ...TYPOGRAPHY.meta }} testID="profile-problem">{p}</Text>)}
         </>
       )}
       <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>Your own rules for reading these documents (optional)</Text>
-      <TextInput value={rules} editable={!disabled} onChangeText={(v) => { setRules(v); update({ sourceRules: v.slice(0, 4000) }); }} multiline testID="source-rules-input" placeholder="For example: a filing outranks news about it; treat anything older than a week as stale" placeholderTextColor={colors.textMuted}
+      <TextInput value={rules} editable={!disabled} onChangeText={(v) => { setRules(v); update({ sourceRules: v.slice(0, 4000) }); }} multiline testID="source-rules-input" placeholder="For example: a filing outranks news about it; treat anything older than a week as stale" placeholderTextColor={colors.textMuted} accessibilityLabel="Your own rules for reading these documents (optional)"
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
       <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>How to use each document (optional)</Text>
       <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.meta }}>Write one sentence per document, in your own words. Atlantis reads which document each sentence names. It understands: the most up to date, only the general rules, all of it, and leave it out. A document you name is marked that way whenever the AI reads it.</Text>
-      <TextInput value={guide} editable={!disabled} onChangeText={(v) => { setGuide(v); update({ sourceGuide: v.slice(0, 4000) }); }} multiline testID="source-guide-input"
+      <TextInput value={guide} editable={!disabled} onChangeText={(v) => { setGuide(v); update({ sourceGuide: v.slice(0, 4000) }); }} multiline testID="source-guide-input" accessibilityLabel="How to use each document (optional)"
         placeholder={GUIDE_EXAMPLE} placeholderTextColor={colors.textMuted}
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
       {names.length > 0 && !!guide.trim() && <GuideReadBack guide={guide} names={names} />}
-      <TouchableOpacity onPress={() => setShowDefault(!showDefault)} accessibilityRole="button" testID="source-rules-default">
+      <TouchableOpacity onPress={() => setShowDefault(!showDefault)} accessibilityRole="button" accessibilityLabel={showDefault ? 'Hide the rules in use' : 'Show the rules in use'} accessibilityState={{ expanded: showDefault }} testID="source-rules-default">
         <Text style={{ color: colors.primary, ...TYPOGRAPHY.meta }}>{showDefault ? 'Hide the rules in use' : 'Show the rules in use'}</Text>
       </TouchableOpacity>
       {showDefault && <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }} testID="source-rules-default-text">{active ? rulesIn(active, rules) : rules.trim() || 'No field chosen, and none recognised from the documents, so no ranking is applied.'}</Text>}
@@ -88,6 +89,6 @@ export const SourceRulesBox: React.FC<{ projectId: string; names?: string[] }> =
 const styles = StyleSheet.create({
   box: { gap: SPACING.xs, paddingVertical: SPACING.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  chip: { borderWidth: 1, borderRadius: SPACING.sm, paddingVertical: SPACING.xs, paddingHorizontal: SPACING.md },
+  chip: { borderWidth: 1, borderRadius: SPACING.sm, paddingVertical: SPACING.xs, paddingHorizontal: SPACING.md, minHeight: 44, justifyContent: 'center' as const },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.md, minHeight: 90, textAlignVertical: 'top' },
 });

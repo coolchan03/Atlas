@@ -8,6 +8,7 @@ import {
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { Button } from '../components/Button';
 import { useNavigation } from '@react-navigation/native';
@@ -16,6 +17,8 @@ import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
+import { useMotionReduced } from '../design/motion';
 import { useAuthStore } from '../stores';
 import { authService } from '../services';
 import { PassphraseSetupScreen } from './PassphraseSetupScreen';
@@ -27,16 +30,41 @@ export const SecuritySettingsScreen: React.FC = () => {
   const navigation = useNavigation();
   const [showPassphraseSetup, setShowPassphraseSetup] = useState(false);
   const [isChangingPassphrase, setIsChangingPassphrase] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const { colors } = useTheme();
+  const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
+  const still = useMotionReduced();
 
   const {
     isEnabled: authEnabled,
     setEnabled: setAuthEnabled,
   } = useAuthStore();
 
+  const disablePassphrase = async () => {
+    if (isRemoving) return;
+    setIsRemoving(true);
+    setNotice(null);
+    try {
+      const removed = await authService.removePassphrase();
+      if (removed) {
+        setAuthEnabled(false);
+        setNotice('Passphrase lock disabled.');
+      } else {
+        setAlertState(showAlert('Could not disable lock', 'The secure passphrase could not be removed. The app lock remains enabled.'));
+      }
+    } catch {
+      setAlertState(showAlert('Could not disable lock', 'Secure storage was unavailable. The app lock remains enabled.'));
+    } finally {
+      setIsRemoving(false);
+    }
+  };
+
   const handleTogglePassphrase = async () => {
+    if (isRemoving) return;
+    setNotice(null);
     if (authEnabled) {
       setAlertState(showAlert(
         'Disable Passphrase Lock',
@@ -48,12 +76,7 @@ export const SecuritySettingsScreen: React.FC = () => {
             style: 'destructive',
             onPress: () => {
               setAlertState(hideAlert());
-              authService.removePassphrase().then((removed) => {
-                if (removed) setAuthEnabled(false);
-                else setAlertState(showAlert('Could not disable lock', 'The secure passphrase could not be removed. The app lock remains enabled.'));
-              }).catch(() => {
-                setAlertState(showAlert('Could not disable lock', 'Secure storage was unavailable. The app lock remains enabled.'));
-              });
+              void disablePassphrase();
             },
           },
         ]
@@ -65,6 +88,8 @@ export const SecuritySettingsScreen: React.FC = () => {
   };
 
   const handleChangePassphrase = () => {
+    if (isRemoving) return;
+    setNotice(null);
     setIsChangingPassphrase(true);
     setShowPassphraseSetup(true);
   };
@@ -72,7 +97,7 @@ export const SecuritySettingsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back"
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" testID="security-back"
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -81,7 +106,7 @@ export const SecuritySettingsScreen: React.FC = () => {
         <Text style={styles.title}>Security</Text>
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <Card style={styles.section}>
           <Text style={styles.sectionTitle}>App Lock</Text>
           <View style={styles.settingRow}>
@@ -91,17 +116,23 @@ export const SecuritySettingsScreen: React.FC = () => {
             </View>
             <Switch accessibilityLabel="Passphrase Lock"
               value={authEnabled}
+              disabled={isRemoving}
+              accessibilityState={{ checked: authEnabled, disabled: isRemoving, busy: isRemoving }}
               onValueChange={handleTogglePassphrase}
               trackColor={{ false: colors.surfaceLight, true: `${colors.primary  }80` }}
               thumbColor={authEnabled ? colors.primary : colors.textMuted}
             />
           </View>
 
+          {isRemoving && <Text style={[styles.statusText, { color: colors.textSecondary }]} testID="security-removing" accessibilityLiveRegion="polite">Removing passphrase…</Text>}
+          {!!notice && <Text style={[styles.statusText, { color: colors.success }]} testID="security-notice" accessibilityRole="alert">{notice}</Text>}
+
           {authEnabled && (
             <Button
               title="Change Passphrase"
               variant="primary"
               size="medium"
+              disabled={isRemoving}
               onPress={handleChangePassphrase}
               icon={<Icon name="edit-2" size={16} color={colors.primary} />}
               style={{ alignSelf: 'flex-start' as const, marginTop: SPACING.lg }}
@@ -135,13 +166,14 @@ export const SecuritySettingsScreen: React.FC = () => {
 
       <Modal
         visible={showPassphraseSetup}
-        animationType="slide"
+        animationType={still ? 'none' : 'slide'}
         onRequestClose={() => setShowPassphraseSetup(false)}
       >
         <PassphraseSetupScreen
           isChanging={isChangingPassphrase}
           onComplete={() => setShowPassphraseSetup(false)}
           onCancel={() => setShowPassphraseSetup(false)}
+          onSuccess={(message) => setNotice(message)}
         />
       </Modal>
       <CustomAlert
@@ -173,7 +205,10 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     gap: SPACING.md,
   },
   backButton: {
-    padding: SPACING.xs,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   title: {
     ...TYPOGRAPHY.h2,
@@ -213,8 +248,12 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   settingHint: {
     ...TYPOGRAPHY.bodySmall,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
     lineHeight: 18,
+  },
+  statusText: {
+    ...TYPOGRAPHY.bodySmall,
+    marginTop: SPACING.sm,
   },
   infoCard: {
     flexDirection: 'row' as const,

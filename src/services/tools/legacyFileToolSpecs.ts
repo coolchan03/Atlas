@@ -12,9 +12,9 @@ export const LEGACY_FILE_TOOL_SPECS: ToolDefinition[] = [
   },
   {
     id: 'write_file', name: 'write_file', displayName: 'Write file', hidden: true,
-    description: 'Create or change a text, Markdown, HTML or CSV file in the project work folder.', icon: 'edit',
+    description: 'Create or change a text, Markdown, HTML or CSV file. On the phone and web app this is in the project work folder. In the Windows app a full drive path is also allowed in your Downloads folder, the work folder or a folder you picked.', icon: 'edit',
     parameters: {
-      path: { type: 'string', description: 'File path', required: true },
+      path: { type: 'string', description: 'File path, for example note.txt, or on Windows C:\\Users\\You\\Downloads\\note.txt', required: true },
       content: { type: 'string', description: 'Full file content', required: true },
       append: { type: 'boolean', description: 'true to add to the end instead of replacing' },
     },

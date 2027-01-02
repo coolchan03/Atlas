@@ -7,6 +7,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const connectedProjects = require('./connectedProjects.cjs');
+const protectedPaths = require('./protectedPaths.cjs');
 const allowed = new Map();
 
 let root = '';
@@ -14,8 +15,10 @@ const writers = new Map();
 let writerSeq = 1;
 
 function init(dataRoot) {
+  protectedPaths.assertNotProtected(dataRoot);
   fs.mkdirSync(dataRoot, { recursive: true });
   root = fs.realpathSync(dataRoot);
+  protectedPaths.assertNotProtected(root);
 }
 const hasStream = (p) => {
   const s = String(p || '');
@@ -43,8 +46,10 @@ function real(virtual) {
   if (m) {
     const abs = path.win32.normalize(`${m[1]}:${m[2] || '\\'}`);
     if (hasStream(abs) || isDevice(abs)) throw Object.assign(new Error('Alternate data streams and device paths are not allowed.'), { code: 'EACCES' });
+    protectedPaths.assertNotProtected(abs);
     if (!isAllowed(abs)) throw Object.assign(new Error(`Access to ${abs} has not been granted`), { code: 'EACCES' });
     const realAbs = canonicalPath(abs);
+    protectedPaths.assertNotProtected(realAbs);
     connectedProjects.assertFileAccess(realAbs, { tool: 'file' });
     return realAbs;
   }
@@ -53,6 +58,7 @@ function real(virtual) {
   // Other absolute paths are virtual paths under the data folder (for example "/escape/x" is tested for symlink escapes).
   if (path.isAbsolute(virtual) && !p.startsWith('/atlas')) {
     const onDisk = canonicalPath(p);
+    protectedPaths.assertNotProtected(onDisk);
     connectedProjects.assertFileAccess(onDisk, { tool: 'file' });
     if (fs.existsSync(onDisk)) {
       if (isWithin(root, onDisk) || allowedHas(p)) { connectedProjects.assertFileAccess(onDisk, { tool: 'file' }); return onDisk; }
@@ -101,13 +107,17 @@ const isAllowed = (abs) => {
   return [...allowed].some(([grant, directory]) => samePath(grant, target) || (directory && isWithin(grant, target)));
 };
 function allow(absPath) {
+  protectedPaths.assertNotProtected(absPath);
   const canonical = canonicalPath(absPath);
+  protectedPaths.assertNotProtected(canonical);
   allowed.set(canonical, fs.statSync(canonical).isDirectory());
 }
 /** Allows one folder and everything under it, but not the folder around it. */
 function allowFolder(dir) {
+  protectedPaths.assertNotProtected(dir);
   let canonical;
   try { canonical = canonicalPath(String(dir)); } catch { throw new Error('That folder was not found.'); }
+  protectedPaths.assertNotProtected(canonical);
   if (!fs.existsSync(canonical) || !fs.statSync(canonical).isDirectory()) throw new Error('That folder was not found.');
   allowed.set(canonical, true);
   return canonical;

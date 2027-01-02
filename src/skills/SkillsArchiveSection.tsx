@@ -4,12 +4,14 @@ import { Alert, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } fro
 import { SPACING, TYPOGRAPHY, FONT_SIZE } from '../constants';
 import { useTheme } from '../theme';
 import { useSkills } from './skillsStore';
+import { SKILL_RETENTION_LIMITS } from './skillsRetention';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
 export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) => {
   const { skills, archived, retention, lastArchiveNotice, restore, deleteArchived, clearArchive, setRetention, exportData, importData, dismissArchiveNotice } = useSkills();
-  const [limitText, setLimitText] = useState(String(retention.maxActive));
+  const [limitDraft, setLimitDraft] = useState<string | null>(null);
+  const limitText = limitDraft ?? String(retention.maxActive);
   const [showArchive, setShowArchive] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState('');
@@ -17,15 +19,18 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
 
   const applyLimit = () => {
     const value = Number(limitText.trim());
-    if (!Number.isFinite(value) || value < 1) {
-      Alert.alert('Enter a whole number', 'The active limit must be 1 or more. Extra skills move to Archive; none are deleted.');
+    if (!Number.isInteger(value) || value < SKILL_RETENTION_LIMITS.min || value > SKILL_RETENTION_LIMITS.max) {
+      Alert.alert('Enter a whole number', `The active limit must be a whole number from ${SKILL_RETENTION_LIMITS.min} to ${SKILL_RETENTION_LIMITS.max}. Extra skills move to Archive; none are deleted.`);
       return;
     }
     setRetention({ maxActive: value });
+    setLimitDraft(null);
     Alert.alert('Limit saved', 'If the active list is over the new limit, the oldest skills move to Archive. Nothing is deleted.');
   };
   const exportAll = () => {
-    void Share.share({ title: 'Atlantis skills export', message: exportData() }).catch(() => undefined);
+    void Share.share({ title: 'Atlantis skills export', message: exportData() }).catch((error) => {
+      Alert.alert('Could not share the export', error instanceof Error ? error.message : String(error));
+    });
   };
   const applyImport = () => {
     const result = importData(importText);
@@ -33,7 +38,8 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
       setImportNotice(`Import failed: ${result.error || 'The text is not a valid skills export.'}`);
       return;
     }
-    setImportNotice(`Imported ${result.imported} skill${result.imported === 1 ? '' : 's'}${result.skipped ? `, skipped ${result.skipped}` : ''}.`);
+    const skipped = result.skipped ? `, skipped ${result.skipped}` : '';
+    setImportNotice(`Imported ${result.imported} skill${result.imported === 1 ? '' : 's'}${skipped}.`);
     setImportText('');
     setShowImport(false);
   };
@@ -55,7 +61,7 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
 
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="skills-retention">
-      <Text style={[styles.title, { color: colors.text }]}>Kept skills and Archive</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Kept skills and Archive</Text>
       <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skills-retention-summary">
         {skills.length} installed, {archived.length} archived. Active limit: {retention.maxActive}. Overflow moves to Archive; nothing is deleted.
       </Text>
@@ -70,7 +76,7 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
       <View style={styles.row}>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>Active limit</Text>
         <TextInput
-          value={limitText} onChangeText={setLimitText} keyboardType="number-pad" testID="skills-retention-limit"
+          value={limitText} onChangeText={setLimitDraft} keyboardType="number-pad" testID="skills-retention-limit"
           accessibilityLabel="Active skill limit" style={[styles.input, { color: colors.text, borderColor: colors.border }]}
         />
         <TouchableOpacity style={styles.button} onPress={applyLimit} accessibilityRole="button" testID="skills-retention-apply">
@@ -101,6 +107,7 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
           <Text style={[styles.meta, { color: colors.textSecondary }]}>Paste the JSON from "Export all skills". Existing skills with the same name are replaced; nothing is deleted.
           </Text>
           <TextInput value={importText} onChangeText={setImportText} multiline autoCapitalize="none"
+            accessibilityLabel="Skills export JSON"
             placeholder="Paste skills export JSON here" placeholderTextColor={colors.textMuted}
             style={[styles.importInput, { color: colors.text, borderColor: colors.border }]} testID="skills-import-input" />
           <TouchableOpacity style={styles.button} onPress={applyImport} disabled={!importText.trim()} accessibilityRole="button"

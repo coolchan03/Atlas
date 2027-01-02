@@ -11,7 +11,7 @@ import { useSchedule } from '../../../schedule/store';
 import { Alert, TouchableOpacity } from 'react-native';
 import { swipeHandlers } from '../../../utils/swipe';
 import { useHomeHidden } from '../homeHidden';
-import { FONT_SIZE } from '../../../constants';
+import { FONT_SIZE, SPACING } from '../../../constants';
 
 /**
  * "Pick up where you left off" for the two things Home does not already resume: your next Learn square and today's
@@ -32,6 +32,7 @@ export const ContinueCard: React.FC<{ navigation: any }> = ({ navigation }) => {
   const row = ({ icon, title, meta, onPress, testID, dismissible }: { icon: string; title: string; meta: string; onPress: () => void; testID: string; dismissible?: boolean }) => (
     <View key={testID} {...(dismissible ? swipeAway : {})}>
     <AnimatedPressable style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]} onPress={onPress} hapticType="selection" testID={testID}
+      accessibilityRole="button" accessibilityHint={dismissible ? 'Press and hold, or swipe sideways, to hide' : undefined}
       onLongPress={dismissible ? askHide : undefined}>
       <Icon name={icon} size={18} color={colors.primary} />
       <View style={styles.text}>
@@ -46,7 +47,7 @@ export const ContinueCard: React.FC<{ navigation: any }> = ({ navigation }) => {
     <View style={styles.wrap} testID="home-continue">
       {!!next && !hidden && row({ icon: 'book', title: `Continue ${next.language}: ${next.title}`, meta: 'Next square on your board. Press and hold, or swipe, to hide', onPress: () => navigation.navigate('Language'), testID: 'home-continue-learn', dismissible: true })}
       {!!next && hidden && (
-        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-learn-show" accessibilityRole="button">
+        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-learn-show" accessibilityRole="button" accessibilityLabel={"Show “Continue learning” again"} >
           <Text style={[styles.meta, { color: colors.textMuted }]}>Show “Continue learning” again</Text>
         </TouchableOpacity>
       )}
@@ -62,9 +63,9 @@ export const ContinueCard: React.FC<{ navigation: any }> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  wrap: { gap: 8, marginBottom: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, borderWidth: 1 },
+  wrap: { gap: SPACING.sm, marginBottom: SPACING.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md + SPACING.xxs, borderRadius: 12, borderWidth: 1 },
   text: { flex: 1 },
   title: { fontSize: FONT_SIZE.bodyLarge },
-  meta: { fontSize: FONT_SIZE.small, marginTop: 2 },
+  meta: { fontSize: FONT_SIZE.small, marginTop: SPACING.xxs },
 });

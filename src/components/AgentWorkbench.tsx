@@ -8,6 +8,7 @@ import { agentSettings, uniqueMemories } from '../configuration/checkpoints';
 import { AgentLabPanel } from './AgentLabPanel';
 import { ConfigurationCheckpoints } from './ConfigurationCheckpoints';
 import { FONT_SIZE, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useRoleRunState, roleRunner } from '../roles/roleStore';
 import { buildAgentWorkbench, type WorkbenchRun } from '../roles/runWorkbench';
 import { useTeamStore } from '../teams/store';
@@ -56,8 +57,8 @@ function AgentRunWorkbench({ agentId }: { agentId: string }) {
 
   return (
     <View style={styles.panel} testID="agent-workbench-runs">
-      <Text style={[styles.title, { color: colors.text }]}>Active work</Text>
-      {!!error && <Text style={[styles.line, { color: colors.error }]}>{error}</Text>}
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Active work</Text>
+      {!!error && <Text accessibilityRole="alert" testID="workbench-error" style={[styles.line, { color: colors.error }]}>{error}</Text>}
       {views.map((view) => (
         <View key={view.id} testID={`workbench-run-${view.id}`} style={[styles.runCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.runTitle, { color: colors.text }]}>{view.title}</Text>
@@ -80,17 +81,17 @@ function AgentRunWorkbench({ agentId }: { agentId: string }) {
           ))}
           <View style={styles.buttons}>
             {view.canPause && (
-              <TouchableOpacity testID={`workbench-pause-${view.id}`} disabled={!!busy} onPress={() => onAction(view, 'pause')} style={[styles.action, { borderColor: colors.border }]}>
+              <TouchableOpacity testID={`workbench-pause-${view.id}`} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`Pause ${view.title}`} accessibilityState={{ disabled: !!busy, busy: busy === `${view.id}-pause` }} onPress={() => onAction(view, 'pause')} style={[styles.action, { borderColor: colors.border }]}>
                 <Text style={[styles.actionText, { color: colors.text }]}>{busy === `${view.id}-pause` ? 'Stopping...' : 'Pause'}</Text>
               </TouchableOpacity>
             )}
             {view.canResume && (
-              <TouchableOpacity testID={`workbench-resume-${view.id}`} disabled={!!busy} onPress={() => onAction(view, 'resume')} style={[styles.action, { borderColor: colors.border }]}>
+              <TouchableOpacity testID={`workbench-resume-${view.id}`} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`Resume ${view.title}`} accessibilityState={{ disabled: !!busy, busy: busy === `${view.id}-resume` }} onPress={() => onAction(view, 'resume')} style={[styles.action, { borderColor: colors.border }]}>
                 <Text style={[styles.actionText, { color: colors.primary }]}>{busy === `${view.id}-resume` ? 'Resuming...' : 'Resume'}</Text>
               </TouchableOpacity>
             )}
             {view.canRetry && (
-              <TouchableOpacity testID={`workbench-retry-${view.id}`} disabled={!!busy} onPress={() => onAction(view, 'retry')} style={[styles.action, { borderColor: colors.border }]}>
+              <TouchableOpacity testID={`workbench-retry-${view.id}`} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`Retry ${view.title}`} accessibilityState={{ disabled: !!busy, busy: busy === `${view.id}-retry` }} onPress={() => onAction(view, 'retry')} style={[styles.action, { borderColor: colors.border }]}>
                 <Text style={[styles.actionText, { color: colors.primary }]}>{busy === `${view.id}-retry` ? 'Starting...' : 'Retry'}</Text>
               </TouchableOpacity>
             )}
@@ -122,12 +123,12 @@ export function AgentWorkbench({ agentId, onRestore }: { agentId: string; onRest
     }} />
     <AgentLabPanel agentId={agentId} />
     {!!agent.memories?.length && <View style={styles.panel}>
-      <Text style={[styles.title, { color: colors.text }]}>Remembered about you</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Remembered about you</Text>
       <Text style={{ color: colors.textSecondary }}>Edit a memory, delete it, or consolidate exact duplicates.</Text>
-      <TouchableOpacity onPress={() => update(agentId, { memories: uniqueMemories(read().memories ?? []) })}><Text style={{ color: colors.primary }}>Consolidate duplicates</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => update(agentId, { memories: uniqueMemories(read().memories ?? []) })} accessibilityRole="button" accessibilityLabel="Consolidate duplicate memories" style={styles.consolidate}><Text style={{ color: colors.primary }}>Consolidate duplicates</Text></TouchableOpacity>
       {agent.memories.map((m, i) => <View key={`${i}-${m}`} style={styles.row}>
         <TextInput defaultValue={m} multiline style={[styles.memory, { color: colors.text }]} onEndEditing={e => changeMemory(i, m, e.nativeEvent.text)} accessibilityLabel={`Edit memory ${i + 1}`} />
-        <TouchableOpacity style={styles.delete} accessibilityLabel={`Delete memory ${i + 1}`} onPress={() => changeMemory(i, m, '')}><Icon name="x" size={16} color={colors.error} /></TouchableOpacity>
+        <TouchableOpacity style={styles.delete} accessibilityRole="button" accessibilityLabel={`Delete memory ${i + 1}`} onPress={() => changeMemory(i, m, '')}><Icon name="x" size={16} color={colors.error} /></TouchableOpacity>
       </View>)}
     </View>}
   </View>;
@@ -137,12 +138,13 @@ const styles = StyleSheet.create({
   title: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   memory: { flex: 1, fontSize: FONT_SIZE.subtitle },
-  delete: { padding: 8 },
+  delete: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  consolidate: { minHeight: SIZES.touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
   runCard: { borderWidth: 1, borderRadius: 8, padding: SPACING.sm, gap: 2 },
   runTitle: { fontSize: FONT_SIZE.compact, fontWeight: '400' },
   state: { fontSize: FONT_SIZE.compact },
   line: { fontSize: FONT_SIZE.compact },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs },
-  action: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
+  action: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   actionText: { fontSize: FONT_SIZE.compact },
 });

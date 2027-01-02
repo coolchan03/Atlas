@@ -158,19 +158,26 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   assert.strictEqual(r.enabled, true);
   hostScreenEnabled = true;
 
-  // A request without renderer trust fields goes through the host grant; the screen layer gets a private host mark.
+  // Read-only screen actions run for the trusted window while screen control is on, without a grant prompt each time.
+  calls.length = 0;
   r = await handlers['ext:screen:look'](trusted, {});
-  assert.strictEqual(calls.length, 1);
-  assert.strictEqual(calls[0].action, 'screen:look');
-  assert.strictEqual(calls[0].senderId, 4);
-  assert.equal('approved' in calls[0].params, false);
-  assert.equal('enabled' in calls[0].params, false);
-  assert.match(r.__err.message, /only works in the Windows app/);
-
+  assert.strictEqual(calls.length, 0, 'a look does not ask for a host grant while screen control is on');
+  // The look reaches the screen layer, never the approval step: on a Windows host it returns a look; elsewhere it
+  // fails with the plain "Windows app only" error. Either way there is no approval denial or grant request.
+  if (process.platform === 'win32') {
+    assert.ok(r && !r.__err && typeof r.observationId === 'string', 'a Windows look returns the screen look');
+  } else {
+    assert.strictEqual(r.__err && r.__err.message, 'This only works in the Windows app.');
+    assert.strictEqual(r.__err && r.__err.code, undefined);
+  }
   allow = false;
+  r = await handlers['ext:screen:wait'](trusted, { seconds: 0 });
+  assert.deepStrictEqual(r, { seconds: 0 }, 'a wait runs without a host grant');
+  assert.strictEqual(calls.length, 0);
   r = await handlers['ext:screen:look'](trusted, {});
-  assert.match(r.__err.message, /did not allow/);
-  assert.strictEqual(r.__err.code, 'APPROVAL_DENIED');
+  if (process.platform === 'win32') assert.ok(r && !r.__err && typeof r.observationId === 'string');
+  else assert.strictEqual(r.__err && r.__err.message, 'This only works in the Windows app.', 'a look still reaches the screen layer even when later action grants would be denied');
+  assert.strictEqual(calls.length, 0);
   r = await handlers['ext:file:open'](trusted, { path: '/atlas/notes.txt', approved: true });
   assert.match(r.__err.message, /did not allow/);
   assert.strictEqual(opened.length, 0, 'denied file:open never opens the file');
@@ -216,13 +223,16 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   assert.match(r.__err.message, /Only the Atlantis window/);
   assert.strictEqual(opened.length, 1);
 
-  // The other action channels are in the grant table.
-  for (const channel of ['ext:screen:click', 'ext:screen:type', 'ext:screen:key', 'ext:screen:scroll', 'ext:screen:drag', 'ext:screen:launch', 'ext:screen:focus', 'ext:screen:wait', 'ext:mail:send', 'ext:vscode:open']) {
+  // Action channels stay in the grant table; look and wait are read-only screen actions.
+  for (const channel of ['ext:screen:look', 'ext:screen:wait', 'ext:screen:click', 'ext:screen:type', 'ext:screen:key', 'ext:screen:scroll', 'ext:screen:drag', 'ext:screen:launch', 'ext:screen:focus', 'ext:mail:send', 'ext:vscode:open']) {
     assert.ok(handlers[channel], `registered: ${channel}`);
   }
-  for (const action of ['screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag', 'screen:launch', 'screen:focus', 'screen:wait', 'screen:frame', 'file:open', 'mail:send', 'vscode:open']) {
+  for (const action of ['screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag', 'screen:launch', 'screen:focus', 'screen:frame', 'file:open', 'mail:send', 'vscode:open']) {
     assert.ok(extras.HOST_APPROVAL_ACTIONS[action], `needs a grant: ${action}`);
   }
+  assert.strictEqual(extras.HOST_APPROVAL_ACTIONS['screen:look'], undefined);
+  assert.strictEqual(extras.HOST_APPROVAL_ACTIONS['screen:wait'], undefined);
+  assert.ok(extras.SCREEN_READ_ACTIONS.has('screen:look') && extras.SCREEN_READ_ACTIONS.has('screen:wait'));
   extras.stopAll();
 
   // Every IPC channel registered in main is wrapped: an untrusted sender cannot invoke or send to any of them.
@@ -272,13 +282,26 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   } catch { /* symlink creation may need extra rights on Windows */ }
   fs.rmSync(folderTmp, { recursive: true, force: true });
 
+  // Downloads may be opened without a dialog, in its real or virtual drive form; every other folder still needs a pick.
+  const userFolders = require('../lib/userFolders.cjs');
+  assert.strictEqual(userFolders.isDownloadsFolder('/C:/Users/Sam/Downloads', 'C:\\Users\\Sam\\Downloads', 'win32'), true);
+  assert.strictEqual(userFolders.isDownloadsFolder('c:\\users\\sam\\downloads\\', 'C:\\Users\\Sam\\Downloads', 'win32'), true);
+  assert.strictEqual(userFolders.isDownloadsFolder('C:\\Users\\Sam\\Downloads\\sub', 'C:\\Users\\Sam\\Downloads', 'win32'), false);
+  assert.strictEqual(userFolders.isDownloadsFolder('C:\\Users\\Sam\\Documents', 'C:\\Users\\Sam\\Downloads', 'win32'), false);
+  assert.strictEqual(userFolders.isDownloadsFolder('C:\\Users\\Sam\\Downloads\\..\\Secret', 'C:\\Users\\Sam\\Downloads', 'win32'), false);
+  assert.strictEqual(userFolders.isDownloadsFolder('/home/sam/Downloads', '/home/sam/Downloads', 'linux'), true);
+  assert.strictEqual(userFolders.toRealPath('/C:/Users/Sam/Downloads', 'win32'), 'C:\\Users\\Sam\\Downloads');
+
   // Static checks: the IPC endpoints go through grants and never copy a renderer approval.
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
   const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.cjs'), 'utf8');
   const extrasSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'extras.cjs'), 'utf8');
   assert.match(main, /protectIpc\(ipcMain, isTrustedSender\)/);
   assert.match(main, /trustedFolders\.remember\(diskfs\.allowFolder/);
-  assert.match(main, /trustedFolders\.includes\(dir\)/);
+  assert.match(main, /const realDir = userFolders\.toRealPath\(dir\);[\s\S]{0,300}trustedFolders\.includes\(realDir\)/);
+  assert.match(main, /userFolders\.isDownloadsFolder\(realDir, app\.getPath\('downloads'\)\)/);
+  assert.match(main, /diskfs\.allowFolder\(realDir\)/);
+  assert.match(main, /trustedFolders\.remember\(folder\)/);
   assert.match(main, /const pickedDb = \(file\) =>/);
   assert.match(main, /rendererSecretKey = \(k\) =>/);
   assert.match(main, /path\.basename\(String\(fileName/);

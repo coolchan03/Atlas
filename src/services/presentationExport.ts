@@ -4,6 +4,8 @@ import RNFS from 'react-native-fs';
 import { zip } from 'react-native-zip-archive';
 import { basicLayouts, cleanPresentationSlides, type PresentationSlide, type PresentationTemplate } from './presentationTemplates';
 import { titleGeometry } from './presentationLayout';
+import { generatePdfBytes } from './presentationPdf';
+import { shareItem } from '../utils/shareItem';
 
 export type PresentationFormat = 'pptx' | 'pdf';
 export interface ExportedPresentation { uri: string; mime: string; name: string }
@@ -190,20 +192,74 @@ function sanitizedName(name: string): string {
   const printable = name.trim().split('').filter(ch => ch.charCodeAt(0) >= 32).join('');
   return (printable.replace(/[<>:"/\\|?*]/g, '_').slice(0,70) || 'Atlantis Presentation');
 }
+/** The native exporter when this build and platform have one (Android, the Windows app and the web build). */
 function nativeExporter(): any {
-  if (Platform.OS !== 'android' || !NativeModules.AtlasPresentationExporter) {
-    throw new Error('Presentation exporting requires the Atlantis Android app.');
-  }
-  return NativeModules.AtlasPresentationExporter;
+  const modules = NativeModules as Record<string, any> | undefined;
+  const exporter = modules?.AtlasPresentationExporter;
+  return exporter && typeof exporter === 'object' ? exporter : null;
 }
+
+/** Base64 of bytes, without assuming Buffer or btoa exists on the device. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    out += alphabet[a >> 2] + alphabet[((a & 3) << 4) | (b >> 4)] +
+      (i + 1 < bytes.length ? alphabet[((b & 15) << 2) | (c >> 6)] : '=') +
+      (i + 2 < bytes.length ? alphabet[c & 63] : '=');
+  }
+  return out;
+}
+
+interface SavedExport { uri: string; name: string }
+
+/** Keeps the export as a real file in the app's exports folder when no native publisher can save it. */
+async function saveLocally(source: string, name: string): Promise<SavedExport> {
+  const dir = RNFS.DocumentDirectoryPath + '/exports';
+  await RNFS.mkdir(dir);
+  let finalName = name;
+  let target = dir + '/' + finalName;
+  const exists = typeof (RNFS as any).exists === 'function' ? await RNFS.exists(target).catch(() => false) : false;
+  if (exists) {
+    const dot = name.lastIndexOf('.');
+    finalName = dot > 0 ? name.slice(0, dot) + '-' + Date.now() + name.slice(dot) : name + '-' + Date.now();
+    target = dir + '/' + finalName;
+  }
+  const fs = RNFS as any;
+  if (typeof fs.copyFile === 'function') await fs.copyFile(source, target);
+  else await RNFS.writeFile(target, await RNFS.readFile(source, 'base64'), 'base64');
+  return { uri: 'file://' + target, name: finalName };
+}
+
 export async function exportPresentation(slides: PresentationSlide[], t: PresentationTemplate, filename: string,
   format: PresentationFormat): Promise<ExportedPresentation> {
   const safe = cleanPresentationSlides(slides);
   if (!safe.length) throw new Error('Add a slide first.');
   const name = sanitizedName(filename) + '.' + format;
+  const exporter = nativeExporter();
   if (format === 'pdf') {
-    const uri = await nativeExporter().exportPdf(basicLayouts(safe), t, name);
-    return { uri, mime: PDF_MIME, name };
+    // Android keeps its native PDF writer so the file lands in Downloads / Atlas.
+    if (Platform.OS === 'android' && typeof exporter?.exportPdf === 'function') {
+      const uri = await exporter.exportPdf(basicLayouts(safe), t, name);
+      return { uri, mime: PDF_MIME, name };
+    }
+    const bytes = await generatePdfBytes(safe, t);
+    const temp = RNFS.CachesDirectoryPath + '/atlas-presentation-' + Date.now() + '.pdf';
+    try {
+      await RNFS.writeFile(temp, bytesToBase64(bytes), 'base64');
+      // The web/Windows native publisher copies the bytes before returning. Android's publisher accepts only PPTX.
+      if (Platform.OS !== 'android' && typeof exporter?.publishFile === 'function') {
+        const uri: string = await exporter.publishFile(temp, name, PDF_MIME);
+        return { uri, mime: PDF_MIME, name };
+      }
+      const saved = await saveLocally(temp, name);
+      return { uri: saved.uri, mime: PDF_MIME, name: saved.name };
+    } finally {
+      await RNFS.unlink(temp).catch(() => undefined);
+    }
   }
   const temp = RNFS.CachesDirectoryPath + '/atlas-presentation-' + Date.now();
   const archive = temp + '.pptx';
@@ -216,13 +272,25 @@ export async function exportPresentation(slides: PresentationSlide[], t: Present
       await RNFS.writeFile(absolute, content, 'utf8');
     }
     await zip(temp, archive);
-    const uri: string = await nativeExporter().publishFile(archive, name, PPTX_MIME);
-    return { uri, mime: PPTX_MIME, name };
+    if (typeof exporter?.publishFile === 'function') {
+      const uri: string = await exporter.publishFile(archive, name, PPTX_MIME);
+      return { uri, mime: PPTX_MIME, name };
+    }
+    const saved = await saveLocally(archive, name);
+    return { uri: saved.uri, mime: PPTX_MIME, name: saved.name };
   } finally {
     await RNFS.unlink(archive).catch(() => undefined);
     await RNFS.unlink(temp).catch(() => undefined);
   }
 }
 export async function sharePresentation(file: ExportedPresentation): Promise<void> {
-  await nativeExporter().shareUri(file.uri, file.mime);
+  const exporter = nativeExporter();
+  if (typeof exporter?.shareUri === 'function') {
+    await exporter.shareUri(file.uri, file.mime);
+    return;
+  }
+  const path = file.uri.startsWith('file://') ? file.uri.slice('file://'.length) : file.uri;
+  if (!path.startsWith('/')) throw new Error('Export the presentation again before sharing it.');
+  const opened = await shareItem({ title: file.name, file: path });
+  if (!opened) throw new Error('The share sheet could not be opened on this device.');
 }

@@ -67,11 +67,11 @@ export function AtlasSurvival() {
       : finished ? <Text style={[{ color:colors.text }, uiStyles.status]}>You made it to rescue. You survived!</Text>
       : <>
         <Text style={[{ color:colors.text }, uiStyles.title]}>{scenarios[day].story}</Text>
-        {scenarios[day].options.map((choice,i)=><TouchableOpacity key={i} onPress={()=>choose(choice)} style={[uiStyles.card, { borderColor:colors.border }, uiStyles.box, { backgroundColor:colors.surface }]}>
+        {scenarios[day].options.map((choice,i)=><TouchableOpacity key={i} onPress={()=>choose(choice)} style={[uiStyles.card, { borderColor:colors.border }, uiStyles.box, { backgroundColor:colors.surface }]} accessibilityLabel={choice.label}>
           <Text style={{ color:colors.text }}>{choice.label}</Text>
           <Text style={[{ color:colors.textSecondary }, uiStyles.stats]}>Food {choice.food>=0?'+':''}{choice.food} · Water {choice.water>=0?'+':''}{choice.water} · Warmth {choice.warmth>=0?'+':''}{choice.warmth}</Text>
         </TouchableOpacity>)}
       </>}
-    <TouchableOpacity onPress={restart} style={[uiStyles.card, { backgroundColor:colors.surface }, uiStyles.restartBox]}><Text style={[{ color:colors.text }, uiStyles.centeredText]}>Restart survival challenge</Text></TouchableOpacity>
+    <TouchableOpacity onPress={restart} style={[uiStyles.card, { backgroundColor:colors.surface }, uiStyles.restartBox]} accessibilityLabel="Restart survival challenge"><Text style={[{ color:colors.text }, uiStyles.centeredText]}>Restart survival challenge</Text></TouchableOpacity>
   </View>;
 }

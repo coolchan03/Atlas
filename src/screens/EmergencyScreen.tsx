@@ -166,13 +166,15 @@ export const EmergencyScreen: React.FC = () => {
     return (
       <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
         <View style={[uiStyles.headerRow, { backgroundColor: bar(zc) }]}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setOpen(null); }} style={uiStyles.padTight}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={() => { stop(); setOpen(null); }} style={uiStyles.padTight}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
           <Text style={uiStyles.headerTitle} numberOfLines={2}>{open.title}</Text>
-          <TouchableOpacity onPress={() => setSize((s) => Math.max(14, s - 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlText}>A-</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSize((s) => Math.min(30, s + 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlTextLarge}>A+</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Smaller text" hitSlop={8} onPress={() => setSize((s) => Math.max(14, s - 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlText}>A-</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Larger text" hitSlop={8} onPress={() => setSize((s) => Math.min(30, s + 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlTextLarge}>A+</Text></TouchableOpacity>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={uiStyles.pageContent}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={speaking ? 'Stop reading' : 'Read aloud'}
             onPress={() => (speaking ? stop() : speak(open.body.replace(/\*\*/g, '').replace(/^## /gm, ''), 'emergency-card'))}
             style={[uiStyles.chipButton, { borderColor: zc }, uiStyles.chipButtonPadded]}
           >
@@ -190,19 +192,19 @@ export const EmergencyScreen: React.FC = () => {
   return (
     <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={[uiStyles.headerRow, { backgroundColor: bar(HUE.red600) }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.padTight}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={() => navigation.goBack()} style={uiStyles.padTight}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
         <Text style={uiStyles.screenTitle}>Emergency</Text>
-        <TouchableOpacity onPress={() => setNight(!night)} style={uiStyles.padSmall} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={() => setNight(!night)} style={uiStyles.padSmall} accessibilityLabel="Red night mode" accessibilityState={{ selected: night }}><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
         <ConnectButton />
       </View>
       <AtlasGames visible={gamesOpen} onClose={() => setGamesOpen(false)} />
       <AtlasEmergencyTools visible={toolsOpen} onClose={() => setToolsOpen(false)} />
       <ScrollView contentContainerStyle={uiStyles.wideContent} keyboardShouldPersistTaps="handled">
-        <TouchableOpacity onPress={() => setToolsOpen(true)} accessibilityRole="button" style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]}>
+        <TouchableOpacity onPress={() => setToolsOpen(true)} accessibilityRole="button" style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]} accessibilityLabel={"Emergency tools"} >
           <Icon name="tool" size={23} color={colors.primary} />
           <View style={uiStyles.sectionHeaderText}><Text style={[{ color: colors.text }, uiStyles.cardHeading]}>Emergency tools</Text><Text style={{ color: colors.textSecondary }}>SOS signal · daylight left · kit checklists · survival drills</Text></View>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setGamesOpen(true)} style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Offline Arcade games" onPress={() => setGamesOpen(true)} style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]}>
           <Icon name="grid" size={23} color={colors.primary} />
           <View style={uiStyles.sectionHeaderText}><Text style={[{ color: colors.text }, uiStyles.cardHeading]}>Offline Arcade</Text><Text style={{ color: colors.textSecondary }}>Standalone games · no model or internet needed</Text></View>
         </TouchableOpacity>
@@ -214,6 +216,9 @@ export const EmergencyScreen: React.FC = () => {
           onChangeText={setQ}
           placeholder="Search: bleeding, snake, water, fever..."
           placeholderTextColor={colors.textMuted}
+          accessibilityLabel="Search emergency cards"
+          autoCorrect={false}
+          returnKeyType="search"
           style={[{ backgroundColor: colors.surface, color: colors.text }, uiStyles.input]}
         />
         <View style={uiStyles.chipWrap}>
@@ -222,6 +227,8 @@ export const EmergencyScreen: React.FC = () => {
             return (
               <View key={c.file} style={[{ width: `${100 / cols}%` }, uiStyles.padTight]}>
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`${c.title}. ${c.zone}`}
                   onPress={() => setOpen(c)}
                   style={[{ backgroundColor: night ? BACKGROUNDCOLOR_1E0202 : zc, borderWidth: night ? BORDERWIDTH_1 : BORDERWIDTH_0 }, uiStyles.cardRow]}
                 >
@@ -235,14 +242,14 @@ export const EmergencyScreen: React.FC = () => {
             );
           })}
         </View>
-        <TouchableOpacity onPress={() => navigation.navigate('SurvivalManual')} style={uiStyles.callout}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open the full Survival Manual" onPress={() => navigation.navigate('SurvivalManual')} style={uiStyles.callout}>
           <Icon name="book-open" size={22} color={HUE.lime800} />
           <Text style={[{ color: colors.text }, uiStyles.calloutTitle]}>Full Survival Manual (water, fire, shelter, food, plants, first aid...)</Text>
           <Icon name="chevron-right" size={20} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={uiStyles.actionRow}>
           {[{ label: 'Map & my location', icon: 'map', to: 'Maps' }, { label: 'Phrases', icon: 'globe', to: 'Phrases' }].map((b) => (
-            <TouchableOpacity key={b.to} onPress={() => navigation.navigate(b.to)} style={[uiStyles.actionButton, { borderColor: night ? BORDERCOLOR_5A0E0E : BORDERCOLOR_0F766E }, uiStyles.rowCenter]}>
+            <TouchableOpacity key={b.to} accessibilityRole="button" accessibilityLabel={b.label} onPress={() => navigation.navigate(b.to)} style={[uiStyles.actionButton, { borderColor: night ? BORDERCOLOR_5A0E0E : BORDERCOLOR_0F766E }, uiStyles.rowCenter]}>
               <Icon name={b.icon} size={20} color={night ? NIGHT.accent : HUE.teal700} />
               <Text style={[{ color: colors.text }, uiStyles.actionLabel]}>{b.label}</Text>
             </TouchableOpacity>

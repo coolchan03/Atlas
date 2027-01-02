@@ -62,6 +62,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     description: 'What the model may use: tools, web search, skills, hooks and remote runtimes.',
     items: [
       { icon: 'grid', title: 'Tools library', desc: 'Every mini app, AI tool, skill and agent in one library, with favorites and pins', screen: 'ToolsLibrary', keywords: 'tools library apps widgets mini apps ai tools skills agents favorites pins' },
+      { icon: 'layers', title: 'Studio & team hub', desc: 'Live artifact editor, the Memory hub and local shared spaces', screen: 'PowerHub', keywords: 'studio team hub artifacts documents sheets slides dashboards memory entries shared spaces roles invitations comments activity' },
       { icon: 'search', title: 'Model tools & web search', desc: 'Choose the tools the model may use and set the web search provider (SearXNG, DuckDuckGo, Exa, Parallel, Tavily)', screen: 'Tools', keywords: 'tools allowed tools default tools web search provider searxng duckduckgo exa parallel tavily calculator x search' },
       { icon: 'zap', title: 'Skills', desc: 'Instructions that change how the model thinks and writes: import, switch on or off, call with /name', screen: 'Skills', keywords: 'skills instructions writing thinking prompt skill.md slash command' },
       { icon: 'anchor', title: 'Hooks', desc: 'Shell commands that run before or after tool calls and when chats start or end', screen: 'Hooks' },
@@ -140,7 +141,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     items: [
       { icon: 'trending-up', title: 'Market Research starter', desc: 'Read about the Market Research starter project, hide it, or restore it later', screen: 'MarketResearchStarter', keywords: 'market research starter project template hypothesis lab statistics paper only hide restore' },
       { icon: 'eye', title: 'Show AI usage details', desc: 'Show or hide token counts, speed, reply time, backend and test details in chat', screen: 'UsageDetails', keywords: 'showGenerationDetails show generation details tokens tok/s speed reply time backend gpu npu probes context diagnostics performance normal chat clean' },
-      { icon: 'check-circle', title: 'Diagnostics & self-check', desc: 'Test what works, check engines, tools, storage and database integrity, copy redacted details', screen: 'SelfCheck', keywords: 'diagnostics integrity memory export checks recent failures copy details self check' },
+      { icon: 'check-circle', title: 'Diagnostics & self-check', desc: 'Test what works, check engines, tools, storage and database integrity, copy redacted details', screen: 'SelfCheck', keywords: 'diagnostics integrity memory export checks recent failures copy details self check release check checklist smoke test evidence' },
       { icon: 'clipboard', title: 'Tool activity', desc: 'Which tools agents ran, when, and what they returned', screen: 'ToolAudit' },
     ],
   },

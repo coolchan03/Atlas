@@ -24,35 +24,35 @@ export function ReadAloudWidget({ openReader }: { openReader: () => void }) {
       <Text style={[w.detail, { color: colors.textSecondary }]}>{detail}</Text>
       {!source.document && (
         <TextInput testID="widget-read-text" value={source.typed} onChangeText={source.setTyped} multiline numberOfLines={3} textAlignVertical="top"
-          placeholder="Paste text to read" placeholderTextColor={colors.textMuted}
+          placeholder="Paste text to read" accessibilityLabel="Text to read aloud" placeholderTextColor={colors.textMuted}
           style={[w.input, { color: colors.text, borderColor: colors.border }]} />
       )}
       <ReadVoiceChooser />
       <View style={w.actions}>
         {reading && (
-          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-toggle" onPress={readAloud.pause} accessibilityLabel="Pause reading">
+          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-toggle" onPress={readAloud.pause} accessibilityRole="button" accessibilityLabel="Pause reading">
             <Icon name="pause-circle" size={29} color={colors.primary} />
           </TouchableOpacity>
         )}
         {paused && (
-          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-resume" onPress={readAloud.play} accessibilityLabel="Resume reading">
+          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-resume" onPress={readAloud.play} accessibilityRole="button" accessibilityLabel="Resume reading">
             <Icon name="play-circle" size={29} color={colors.primary} />
           </TouchableOpacity>
         )}
         {!reading && !paused && (
-          <TouchableOpacity testID="widget-read-start" onPress={source.play} disabled={!canRead} accessibilityLabel="Read aloud">
+          <TouchableOpacity testID="widget-read-start" onPress={source.play} disabled={!canRead} accessibilityRole="button" accessibilityLabel="Read aloud" accessibilityState={{ disabled: !canRead }}>
             <Text style={{ color: canRead ? colors.primary : colors.textMuted }}>Read</Text>
           </TouchableOpacity>
         )}
         {(reading || paused) && (
-          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-stop" onPress={readAloud.stop} accessibilityLabel="Stop reading">
+          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-stop" onPress={readAloud.stop} accessibilityRole="button" accessibilityLabel="Stop reading">
             <Icon name="square" size={23} color={colors.text} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity testID="widget-read-document" onPress={source.openDocument} accessibilityLabel="Open a document to read">
+        <TouchableOpacity testID="widget-read-document" onPress={source.openDocument} accessibilityRole="button" accessibilityLabel="Open a document to read">
           <Text style={{ color: colors.primary }}>Open document</Text>
         </TouchableOpacity>
-        <TouchableOpacity testID="widget-read-open" onPress={openReader} accessibilityLabel="Open Read aloud" style={w.pushRight}>
+        <TouchableOpacity testID="widget-read-open" onPress={openReader} accessibilityRole="button" accessibilityLabel="Open Read aloud" style={w.pushRight}>
           <Text style={{ color: colors.primary }}>More</Text>
         </TouchableOpacity>
       </View>

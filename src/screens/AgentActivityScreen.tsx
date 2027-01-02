@@ -4,6 +4,7 @@ import { useLayoutClass } from '../hooks/useLayoutClass';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { useNavigation } from '@react-navigation/native';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
@@ -17,10 +18,16 @@ const LABEL: Record<string, string> = {
   browse_open: 'Opened a page',
   browse_read: 'Read a page',
   browse_click: 'Pressed a button',
+  browse_click_text: 'Pressed a link or button by its words',
   browse_type: 'Typed into a field',
+  browse_fill: 'Filled a field by its label',
+  browse_wait: 'Waited for the page',
   browse_scroll: 'Scrolled a page',
   browse_back: 'Went back a page',
   browse_key: 'Pressed a key on a page',
+  move_file: 'Moved a file or folder',
+  copy_file: 'Copied a file or folder',
+  create_folder: 'Made a folder',
   run_code: 'Ran code',
   check_page: 'Checked a page',
   scheduled_read: 'Read a page for a schedule',
@@ -44,6 +51,7 @@ const STATUS_TEXT: Record<ActivityStatus, string> = { done: 'Done', declined: 'Y
 export const AgentActivityScreen: React.FC = () => {
   const { twoPane } = useLayoutClass();
   const { colors } = useTheme();
+  const navigation = useNavigation() as unknown as { navigate: (route: string, params?: object) => void };
   const entries = useSyncExternalStore(agentActivity.subscribe, agentActivity.snapshot);
 
   return (
@@ -52,10 +60,10 @@ export const AgentActivityScreen: React.FC = () => {
         title="Agent activity"
         right={entries.length > 0 ? (
           <View style={styles.actions}>
-            <TouchableOpacity onPress={() => Share.share({ title: 'Atlantis agent activity', message: formatActivity(entries) })} accessibilityRole="button" accessibilityLabel="Export activity" testID="activity-export">
+            <TouchableOpacity style={styles.tap} onPress={() => { void Share.share({ title: 'Atlantis agent activity', message: formatActivity(entries) }).catch(() => undefined); }} accessibilityRole="button" accessibilityLabel="Export activity" testID="activity-export">
               <Text style={[styles.action, { color: colors.primary }]}>Export</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => agentActivity.clear()} accessibilityRole="button" accessibilityLabel="Clear activity" testID="activity-clear">
+            <TouchableOpacity style={styles.tap} onPress={() => agentActivity.clear()} accessibilityRole="button" accessibilityLabel="Clear activity" testID="activity-clear">
               <Text style={[styles.action, { color: colors.primary }]}>Clear</Text>
             </TouchableOpacity>
           </View>
@@ -77,7 +85,8 @@ export const AgentActivityScreen: React.FC = () => {
           </>
         )}
         {entries.length === 0 && (
-          <EmptyState icon="activity" title="Nothing yet" body="When the agent opens a page or runs code, it shows here." testID="activity-empty" />
+          <EmptyState icon="activity" title="Nothing yet" body="When the agent opens a page or runs code, it shows here."
+            action={{ label: 'Open Chats', onPress: () => navigation.navigate('Main', { screen: 'ChatsTab' }) }} testID="activity-empty" />
         )}
         {entries.map((e) => <ActivityRow key={e.id} entry={e} />)}
       </ScrollView>
@@ -118,7 +127,7 @@ const ChangesSection: React.FC = () => {
         <View key={run} style={styles.suite} testID={`run-${run}`}>
           <View style={styles.rowTop}>
             <Text style={[styles.description, { color: colors.text }]}>{`Coding run: ${entries.filter((e) => e.run === run).length} file(s)`}</Text>
-            <TouchableOpacity onPress={() => undoWholeRun(run)} accessibilityRole="button" accessibilityLabel="Undo this coding run" testID={`undo-run-${run}`}>
+            <TouchableOpacity style={styles.tap} onPress={() => undoWholeRun(run)} accessibilityRole="button" accessibilityLabel="Undo this coding run" testID={`undo-run-${run}`}>
               <Text style={[styles.action, { color: colors.primary }]}>Undo this run</Text>
             </TouchableOpacity>
           </View>
@@ -130,10 +139,10 @@ const ChangesSection: React.FC = () => {
           <View style={styles.rowTop}>
             <Text style={[styles.description, { color: colors.text }]} numberOfLines={2}>{`${e.note}: ${e.path}`}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity onPress={() => toggleChanges(e.id)} accessibilityRole="button" accessibilityLabel={`Show the lines changed in ${e.path}`} testID={`changes-${e.id}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => toggleChanges(e.id)} accessibilityRole="button" accessibilityLabel={`Show the lines changed in ${e.path}`} testID={`changes-${e.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>{shown[e.id] !== undefined ? 'Hide changes' : 'Show changes'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => undo(e.id)} accessibilityRole="button" accessibilityLabel={`Undo change to ${e.path}`} testID={`undo-${e.id}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => undo(e.id)} accessibilityRole="button" accessibilityLabel={`Undo change to ${e.path}`} testID={`undo-${e.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Undo</Text>
               </TouchableOpacity>
             </View>
@@ -166,10 +175,10 @@ const SuitesSection: React.FC = () => {
           <View style={styles.rowTop}>
             <Text style={[styles.description, { color: colors.text }]}>{name}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity onPress={() => run(name)} accessibilityRole="button" accessibilityLabel={`Run suite ${name}`} testID={`suite-run-${name}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => run(name)} accessibilityRole="button" accessibilityLabel={`Run suite ${name}`} testID={`suite-run-${name}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Run</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => useTestSuites.getState().remove(name)} accessibilityRole="button" accessibilityLabel={`Delete suite ${name}`} testID={`suite-delete-${name}`}>
+              <TouchableOpacity style={styles.tap} onPress={() => useTestSuites.getState().remove(name)} accessibilityRole="button" accessibilityLabel={`Delete suite ${name}`} testID={`suite-delete-${name}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Delete</Text>
               </TouchableOpacity>
             </View>
@@ -200,7 +209,7 @@ const ActivityRow: React.FC<{ entry: ActivityEntry }> = ({ entry }) => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   description: { ...TYPOGRAPHY.bodySmall, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm },
-  list: { padding: SPACING.lg, gap: SPACING.sm },
+  list: { padding: SPACING.lg, gap: SPACING.sm, width: '100%' as const, maxWidth: 920, alignSelf: 'center' as const },
   row: { borderWidth: 1, padding: SPACING.md, gap: SPACING.xs },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { ...TYPOGRAPHY.h3 },
@@ -209,7 +218,8 @@ const styles = StyleSheet.create({
   suite: { gap: SPACING.xs, paddingTop: SPACING.xs },
   action: { ...TYPOGRAPHY.bodySmall },
   diff: { ...TYPOGRAPHY.meta, fontFamily: 'monospace' },
-  twoPane: { flexDirection: 'row' as const, gap: 16 },
+  tap: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
+  twoPane: { flexDirection: 'row' as const, gap: SPACING.lg },
   paneHalf: { flex: 1 },
 });
 

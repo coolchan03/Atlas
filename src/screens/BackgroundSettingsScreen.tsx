@@ -6,8 +6,10 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useAppStore } from '../stores/appStore';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { whatToTry } from '../utils/whatToTry';
 import { shownOnly } from '../platform/featureSupport';
 import { ConnectButton } from '../connect/ConnectButton';
@@ -27,6 +29,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(920);
   const screenBackgrounds = useAppStore((s) => s.settings.screenBackgrounds) ?? {};
   const updateSettings = useAppStore((s) => s.updateSettings);
   const [selected, setSelected] = useState<string | null>(null);
@@ -66,14 +69,14 @@ export const BackgroundSettingsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" testID="background-back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Background images</Text>
         <View style={styles.backButton} />
         <ConnectButton />
       </View>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <Text style={styles.sectionLabel}>SCREENS</Text>
         <View style={styles.list}>
           {shownOnly(SCREENS, (s) => s.key).map((s) => {
@@ -81,6 +84,10 @@ export const BackgroundSettingsScreen: React.FC = () => {
             return (
               <TouchableOpacity
                 key={s.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Background image for ${s.label}`}
+                accessibilityState={{ expanded: selected === s.key }}
+                testID={`background-screen-${s.key}`}
                 style={[styles.row, selected === s.key && styles.rowSelected]}
                 onPress={() => setSelected(s.key === selected ? null : s.key)}>
                 <Icon name="image" size={18} color={hasBg ? colors.primary : colors.textMuted} />
@@ -95,7 +102,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
         {selected && bg !== null && (
           <View style={styles.editor}>
             <Text style={styles.sectionLabel}>CONFIGURE – {SCREENS.find((s) => s.key === selected)?.label?.toUpperCase()}</Text>
-            <TouchableOpacity style={styles.pickBtn} onPress={pickImage}>
+            <TouchableOpacity style={styles.pickBtn} accessibilityRole="button" accessibilityLabel={bg.uri ? 'Change image' : 'Pick an image'} onPress={pickImage}>
               <Icon name="image" size={18} color={colors.text} />
               <Text style={styles.pickBtnText}>{bg.uri ? 'Change image' : 'Pick an image'}</Text>
             </TouchableOpacity>
@@ -105,6 +112,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
                   <Text style={styles.sliderLabel}>Blur</Text>
                   <Slider
                     style={styles.slider}
+                    accessibilityLabel="Background blur"
                     minimumValue={0}
                     maximumValue={20}
                     step={1}
@@ -120,6 +128,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
                   <Text style={styles.sliderLabel}>Dimming</Text>
                   <Slider
                     style={styles.slider}
+                    accessibilityLabel="Background dimming"
                     minimumValue={0}
                     maximumValue={0.85}
                     step={0.05}
@@ -131,7 +140,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
                   />
                   <Text style={styles.sliderValue}>{Math.round((bg.dim ?? 0) * 100)}%</Text>
                 </View>
-                <TouchableOpacity style={styles.clearBtn} onPress={clearBg}>
+                <TouchableOpacity style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Remove background" onPress={clearBg}>
                   <Icon name="trash-2" size={16} color={colors.error} />
                   <Text style={[styles.clearBtnText, { color: colors.error }]}>Remove background</Text>
                 </TouchableOpacity>
@@ -155,30 +164,31 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface, ...shadows.small,
   },
-  backButton: { width: 40, alignItems: 'center' as const },
+  backButton: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   scrollView: { flex: 1 },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
   sectionLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs, marginTop: SPACING.md },
   list: { backgroundColor: colors.surface, borderRadius: 10, ...shadows.small, overflow: 'hidden' as const },
   row: {
-    flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10,
-    paddingHorizontal: SPACING.md, paddingVertical: 14,
+    flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm + SPACING.xxs,
+    paddingHorizontal: SPACING.md, paddingVertical: SPACING.md + SPACING.xxs,
+    minHeight: SIZES.touchTarget,
     borderBottomWidth: 1, borderBottomColor: colors.border,
   },
   rowSelected: { backgroundColor: colors.surfaceLight },
   rowLabel: { flex: 1, ...TYPOGRAPHY.body, color: colors.text },
   editor: { marginTop: SPACING.lg, backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, ...shadows.small },
   pickBtn: {
-    flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8,
+    flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, minHeight: SIZES.touchTarget,
     backgroundColor: colors.surfaceLight, borderRadius: 8, padding: SPACING.md, marginBottom: SPACING.md,
   },
   pickBtnText: { ...TYPOGRAPHY.body, color: colors.text },
-  sliderRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginBottom: SPACING.sm },
+  sliderRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, marginBottom: SPACING.sm },
   sliderLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, width: 60 },
   slider: { flex: 1 },
   sliderValue: { ...TYPOGRAPHY.meta, color: colors.textSecondary, width: 32, textAlign: 'right' as const },
-  clearBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginTop: SPACING.sm },
+  clearBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, marginTop: SPACING.sm, minHeight: SIZES.touchTarget },
   clearBtnText: { ...TYPOGRAPHY.body },
   note: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.xl, textAlign: 'center' as const },
 });

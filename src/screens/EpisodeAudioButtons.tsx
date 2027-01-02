@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } fr
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { exportEpisodeAudio, type EpisodeAudio, type EpisodeAudioOpts } from '../atlasVoice/briefingAudio';
 import { audioFor } from '../atlasVoice/episodeAudioStore';
 import type { CastLine } from '../atlasVoice/podcastAudio';
@@ -22,13 +23,17 @@ export const EpisodeAudioReady: React.FC<{ audio: EpisodeAudio; title: string }>
       if (name) Alert.alert('Saved', name);
     } catch (e) { Alert.alert('Could not save the file', String((e as Error)?.message || e)); }
   };
+  const share = async () => {
+    try { await shareItem({ title, file: audio.path }); }
+    catch (e) { Alert.alert('Could not share the audio', String((e as Error)?.message || e)); }
+  };
   return (
     <>
-      <TouchableOpacity accessibilityRole="button" testID="share-briefing-audio" onPress={() => { void shareItem({ title, file: audio.path }); }} style={styles.action}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share audio" testID="share-briefing-audio" onPress={() => { void share(); }} style={styles.action}>
         <Icon name="share-2" size={18} color={colors.primary} />
         <Text style={[styles.label, { color: colors.primary }]}>Share audio</Text>
       </TouchableOpacity>
-      <TouchableOpacity accessibilityRole="button" testID="keep-briefing-audio" onPress={() => { void save(); }} style={styles.action}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save audio to phone" testID="keep-briefing-audio" onPress={() => { void save(); }} style={styles.action}>
         <Icon name="download" size={18} color={colors.primary} />
         <Text style={[styles.label, { color: colors.primary }]}>Save to phone</Text>
       </TouchableOpacity>
@@ -46,7 +51,7 @@ export const EpisodeAudioButtons: React.FC<{ audioKey: string; items: CastLine[]
   // A file made earlier for this show (for example by a scheduled briefing) is offered straight away.
   useEffect(() => {
     let live = true;
-    void audioFor(audioKey).then((a) => { if (live && a) setMade(a); });
+    void audioFor(audioKey).then((a) => { if (live && a) setMade(a); }).catch(() => undefined);
     return () => { live = false; };
   }, [audioKey]);
 
@@ -65,7 +70,7 @@ export const EpisodeAudioButtons: React.FC<{ audioKey: string; items: CastLine[]
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <TouchableOpacity accessibilityRole="button" testID="export-briefing-audio" disabled={working} onPress={() => { void make(); }} style={[styles.action, working && styles.dim]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={made ? 'Make the audio again' : 'Save as audio file'} accessibilityState={{ disabled: working, busy: working }} testID="export-briefing-audio" disabled={working} onPress={() => { void make(); }} style={[styles.action, working && styles.dim]}>
           {working ? <ActivityIndicator color={colors.primary} /> : <Icon name="headphones" size={18} color={colors.primary} />}
           <Text style={[styles.label, { color: colors.primary }]}>{made ? 'Make the audio again' : 'Save as audio file'}</Text>
         </TouchableOpacity>
@@ -81,7 +86,7 @@ export const EpisodeAudioButtons: React.FC<{ audioKey: string; items: CastLine[]
 const styles = StyleSheet.create({
   wrap: { marginTop: SPACING.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  action: { flexDirection: 'row', alignItems: 'center', marginRight: SPACING.lg, paddingVertical: SPACING.sm },
+  action: { flexDirection: 'row', alignItems: 'center', marginRight: SPACING.lg, paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget },
   dim: { opacity: 0.6 },
   label: { ...TYPOGRAPHY.body, marginLeft: SPACING.sm },
   meta: { ...TYPOGRAPHY.bodySmall },

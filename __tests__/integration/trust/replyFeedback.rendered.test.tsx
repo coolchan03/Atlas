@@ -39,6 +39,7 @@ it('saves "Wrong" from the reply menu to the review list, and only an approval a
   await rtl.act(async () => { rtl.fireEvent.press(screen.getByTestId(`feedback-approve-${saved[0].id}`)); });
   expect(useReplyFeedback.getState().rules).toHaveLength(1);
   expect(screen.getByTestId('feedback-empty')).toBeTruthy();
+  expect(screen.getAllByText('Open Chats').length).toBeGreaterThan(0);
 
   // Falsify: a reject that lands after the approval (a double tap) cannot undo it.
   useReplyFeedback.getState().reject(saved[0].id);

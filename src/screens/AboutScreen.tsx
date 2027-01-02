@@ -98,7 +98,7 @@ export const AboutScreen: React.FC = () => {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>About</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>About</Text>
         <View style={styles.backButton} />
       </View>
 
@@ -121,7 +121,7 @@ export const AboutScreen: React.FC = () => {
         <View style={styles.heroSection}>
           <View style={staticStyles.appIcon}><AtlantisMark size={72} variant="tile" /></View>
           <Text style={styles.appName}>Atlantis</Text>
-          <TouchableOpacity activeOpacity={1} onPress={onVersionTap} accessible={false} testID="about-version-tap">
+          <TouchableOpacity activeOpacity={1} onPress={onVersionTap} accessible={false} testID="about-version-tap" accessibilityLabel={"Version"} >
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>
@@ -195,6 +195,9 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.xxl,
+    width: '100%' as const,
+    maxWidth: 920,
+    alignSelf: 'center' as const,
   },
   heroSection: {
     alignItems: 'center' as const,
@@ -249,7 +252,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, color: colors.text },
-  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
+  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: SPACING.xxs },
   stampSection: {
     width: '100%' as const,
     marginTop: SPACING.md,
@@ -258,7 +261,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderColor: colors.border,
     borderRadius: 8,
     backgroundColor: colors.surface,
-    gap: 2,
+    gap: SPACING.xxs,
   },
   stampHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, marginBottom: SPACING.xs },
   stampTitle: { ...TYPOGRAPHY.bodySmall, color: colors.text },

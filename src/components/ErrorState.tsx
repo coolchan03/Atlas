@@ -10,6 +10,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { classifyError, formatStageTrace, type ErrorCategory } from '../design/errorUx';
 import { toneColorKey } from '../design/system';
 
@@ -46,12 +47,12 @@ export const ErrorState: React.FC<ErrorStateProps> = ({ message, retry, category
       {!!trace && <Text style={[styles.trace, { color: colors.textMuted }]}>{`Stage: ${trace}`}</Text>}
       {!!details && <Text style={[styles.details, { color: colors.textMuted }]}>{details}</Text>}
       {retry && (
-        <TouchableOpacity onPress={retry.onPress} disabled={retry.disabled} accessibilityRole="button" style={[styles.button, { borderColor: colors.error }]}>
+        <TouchableOpacity onPress={retry.onPress} disabled={retry.disabled} accessibilityRole="button" accessibilityLabel={retry.label ?? 'Try again'} accessibilityState={{ disabled: !!retry.disabled }} style={[styles.button, { borderColor: colors.error }, retry.disabled && styles.buttonDisabled]}>
           <Text style={[styles.buttonText, { color: colors.error }]}>{retry.label ?? 'Try again'}</Text>
         </TouchableOpacity>
       )}
       {actions.map((action) => (
-        <TouchableOpacity key={action.label} onPress={action.onPress} disabled={action.disabled} accessibilityRole="button" style={[styles.button, { borderColor: colors.border }]}>
+        <TouchableOpacity key={action.label} onPress={action.onPress} disabled={action.disabled} accessibilityRole="button" accessibilityLabel={action.label} accessibilityState={{ disabled: !!action.disabled }} style={[styles.button, { borderColor: colors.border }, action.disabled && styles.buttonDisabled]}>
           <Text style={[styles.buttonText, { color: colors.text }]}>{action.label}</Text>
         </TouchableOpacity>
       ))}
@@ -66,6 +67,7 @@ const styles = StyleSheet.create({
   hint: { ...TYPOGRAPHY.bodySmall, textAlign: 'center' },
   trace: { ...TYPOGRAPHY.meta },
   details: { ...TYPOGRAPHY.meta, textAlign: 'center' },
-  button: { marginTop: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg, borderWidth: 1, borderRadius: 4, minHeight: 44, justifyContent: 'center' },
+  button: { marginTop: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg, borderWidth: 1, borderRadius: 4, minHeight: SIZES.touchTarget, justifyContent: 'center' },
+  buttonDisabled: { opacity: 0.5 },
   buttonText: { ...TYPOGRAPHY.label },
 });

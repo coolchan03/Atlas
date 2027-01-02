@@ -6,6 +6,7 @@ import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from './Button';
 import logger from '../utils/logger';
+import { shareErrorReport } from '../atlasTools/supportReport';
 
 interface Props {
   children: React.ReactNode;
@@ -15,6 +16,7 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  errorMessage: string;
 }
 
 /**
@@ -22,7 +24,7 @@ interface State {
  * function component so it can use the theme hooks (a class boundary can't).
  * Uses only design tokens + the shared Button — nothing here may itself throw.
  */
-function ErrorFallback({ onReset, onBack }: { onReset: () => void; onBack?: () => void }) {
+function ErrorFallback({ onReset, onBack, errorMessage }: { onReset: () => void; onBack?: () => void; errorMessage: string }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
@@ -35,6 +37,7 @@ function ErrorFallback({ onReset, onBack }: { onReset: () => void; onBack?: () =
           : 'The app hit an unexpected error. Your chats and models are saved on your device.'}
       </Text>
       <Button title="Try Again" onPress={onReset} variant="primary" testID="error-boundary-retry" />
+      <Button title="Share details" onPress={() => { void shareErrorReport('Atlantis screen error', new Error(errorMessage || 'Unknown error')); }} variant="ghost" testID="error-boundary-share" />
       {onBack ? <Button title="Go back" onPress={onBack} variant="ghost" testID="error-boundary-back" /> : null}
     </View>
   );
@@ -48,10 +51,10 @@ function ErrorFallback({ onReset, onBack }: { onReset: () => void; onBack?: () =
  * change the behavior of a working path.
  */
 export class ErrorBoundary extends React.Component<Props, State> {
-  state: State = { hasError: false };
+  state: State = { hasError: false, errorMessage: '' };
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, errorMessage: String(error?.message ?? 'Unknown error') };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
@@ -59,12 +62,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   reset = () => {
-    this.setState({ hasError: false });
+    this.setState({ hasError: false, errorMessage: '' });
   };
 
   render() {
     if (this.state.hasError) {
-      return <ErrorFallback onReset={this.reset} onBack={this.props.onBack} />;
+      return <ErrorFallback onReset={this.reset} onBack={this.props.onBack} errorMessage={this.state.errorMessage} />;
     }
     return this.props.children;
   }

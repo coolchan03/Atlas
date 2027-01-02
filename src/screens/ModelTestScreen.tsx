@@ -3,6 +3,7 @@ import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, ActivityIndicator, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
@@ -94,6 +95,7 @@ const speedWords = (tps: number) => {
 
 /** Runs a model through a quick check: will it fit, does it load, how fast it writes and reads, what it can do. */
 const TextModelTestScreen: React.FC = () => {
+  const wide = useWideLayout(1000);
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { colors } = useTheme();
@@ -328,21 +330,21 @@ const TextModelTestScreen: React.FC = () => {
     <SafeAreaView style={[uiStyles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={uiStyles.header}>
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={uiStyles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
-        <Text style={[{ color: colors.text }, uiStyles.title]}>Test model</Text>
+        <Text style={[{ color: colors.text }, uiStyles.title]} accessibilityRole="header">Test model</Text>
         <ConnectButton />
       </View>
-      <ScrollView contentContainerStyle={uiStyles.content}>
+      <ScrollView contentContainerStyle={[uiStyles.content, wide.column]}>
         {!model ? <EmptyState icon="cpu" title="This model is not on this device" body="It may have been deleted. Open My models to test another one." action={{ label: 'Go back', onPress: () => navigation.goBack() }} testID="model-test-missing" /> : (
           <>
             <View style={card}>
               <Text style={[{ color: colors.text }, uiStyles.name]}>{model.name}</Text>
               <Text style={[{ color: colors.textMuted }, uiStyles.meta]}>{model.fileName} · {hardwareService.formatModelSize(model)}</Text>
               <Text style={[{ color: colors.textSecondary }, uiStyles.sectionTop]}>Checks whether this model fits, loads, how fast it writes and reads, and what it can do. Takes about a minute. The model stays loaded afterwards.</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: running }} onPress={() => startTest()} disabled={running} style={[uiStyles.blockTop, { backgroundColor: running ? colors.border : colors.primary }, uiStyles.primaryButton]}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={running ? 'Test running' : verdict ? 'Test again' : 'Start test'} accessibilityState={{ disabled: running, busy: running }} onPress={() => startTest()} disabled={running} style={[uiStyles.blockTop, { backgroundColor: running ? colors.border : colors.primary }, uiStyles.primaryButton]}>
                 {running ? <ActivityIndicator color={ON_COLOR} /> : <Text style={uiStyles.primaryButtonText}>{verdict ? 'Test again' : 'Start test'}</Text>}
               </TouchableOpacity>
               {canForce && !running && (
-                <TouchableOpacity accessibilityRole="button" testID="model-test-load-anyway" onPress={() => startTest(true)} style={[uiStyles.outlineButton, { borderColor: colors.error }, uiStyles.buttonInner]}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Load anyway, may close other apps" testID="model-test-load-anyway" onPress={() => startTest(true)} style={[uiStyles.outlineButton, { borderColor: colors.error }, uiStyles.buttonInner]}>
                   <Text style={{ color: colors.error }}>Load anyway</Text>
                   <Text style={[{ color: colors.textMuted }, uiStyles.meta]}>May close other apps or crash if memory runs out</Text>
                 </TouchableOpacity>
@@ -359,11 +361,11 @@ const TextModelTestScreen: React.FC = () => {
                     accessibilityLabel="Also time batch sizes with a long prompt"
                     trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={deepTune ? colors.primary : colors.textMuted} />
                 </View>
-                <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: running || tuneBusy }} onPress={findBest} disabled={running || tuneBusy} testID="model-tune-start" style={[uiStyles.actionButton, { backgroundColor: tuneBusy ? colors.border : colors.primary }, uiStyles.actionButtonShape]}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={tuneBusy ? 'Trying settings' : 'Try settings to find the best'} accessibilityState={{ disabled: running || tuneBusy }} onPress={findBest} disabled={running || tuneBusy} testID="model-tune-start" style={[uiStyles.actionButton, { backgroundColor: tuneBusy ? colors.border : colors.primary }, uiStyles.actionButtonShape]}>
                   <Text style={[buttonText, { color: WHITE }]}>{tuneBusy ? `Trying ${tune?.step ?? 1} of ${tune?.steps ?? '...'}: ${tune?.label ?? ''}` : tuned ? 'Find again' : 'Find the best settings'}</Text>
                 </TouchableOpacity>
                 {tuneBusy && (
-                  <TouchableOpacity accessibilityRole="button" onPress={cancelTuning} style={[uiStyles.sectionTop, uiStyles.inlineAction]} testID="model-tune-cancel"><Text style={{ color: colors.error }}>Stop and keep my settings</Text></TouchableOpacity>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stop and keep my settings" onPress={cancelTuning} style={[uiStyles.sectionTop, uiStyles.inlineAction]} testID="model-tune-cancel"><Text style={{ color: colors.error }}>Stop and keep my settings</Text></TouchableOpacity>
                 )}
                 {!!tuneError && <Text style={[{ color: colors.error }, uiStyles.sectionTop]}>{tuneError}</Text>}
                 {tuned?.results.map((r) => (
@@ -383,6 +385,8 @@ const TextModelTestScreen: React.FC = () => {
                     </Text>
                     {tuned?.results.filter((r) => !r.error && r.tps > 0 && r.option.id !== localProfile.configId).map((r) => (
                       <TouchableOpacity key={r.option.id} testID={`model-local-profile-prefer-${r.option.id}`} accessibilityRole="button"
+                        accessibilityLabel={`Prefer ${r.option.label} next time`}
+                        style={uiStyles.inlineAction}
                         onPress={() => { const next = useLocalProfiles.getState().setOverride(localProfileKey, r.option.id); if (next) setLocalProfile(next); }}>
                         <Text style={{ color: colors.primary }}>Prefer {r.option.label} next time</Text>
                       </TouchableOpacity>
@@ -407,17 +411,17 @@ const TextModelTestScreen: React.FC = () => {
               <View style={[card, [uiStyles.cardBorder, { borderColor: verdict.good ? colors.success ?? HUE.moss : BORDERCOLOR_D4A017 }]]}>
                 <Text style={[{ color: colors.text }, uiStyles.sectionTitle]}>{verdict.text}</Text>
                 {!!faster && !running && (
-                  <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: 'text', initialSearchQuery: `${model.name.replace(/[-_. ]?(i?q\d[\w]*|f16|bf16|gguf)$/gi, '').trim()}` } })} style={uiStyles.actionButton} testID="model-test-find-faster">
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={faster} onPress={() => navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: 'text', initialSearchQuery: `${model.name.replace(/[-_. ]?(i?q\d[\w]*|f16|bf16|gguf)$/gi, '').trim()}` } })} style={uiStyles.actionButton} testID="model-test-find-faster">
                     <Text style={{ color: colors.primary }}>{faster} {/NPU/.test(faster) ? 'Get the NPU version' : 'Find it'}</Text>
                   </TouchableOpacity>
                 )}
                 {!!verdict && !verdict.good && tps0(verdict) && !running && (
-                  <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: 'text' } })} style={uiStyles.actionButton}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Browse smaller models" onPress={() => navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: 'text' } })} style={uiStyles.actionButton}>
                     <Text style={{ color: colors.primary }}>Browse smaller models</Text>
                   </TouchableOpacity>
                 )}
                 {!!prevId && !running && (
-                  <TouchableOpacity accessibilityRole="button" onPress={goBackToPrev} style={uiStyles.actionButton}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Switch back to ${prevName || 'the previous model'}`} onPress={goBackToPrev} style={uiStyles.actionButton}>
                     <Text style={{ color: colors.primary }}>Switch back to {prevName || 'the previous model'}</Text>
                   </TouchableOpacity>
                 )}

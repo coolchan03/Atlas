@@ -19,9 +19,13 @@ it('opens a team chat in a project and files the team answer there', async () =>
   const { useTeamStore } = require('../../../src/teams/store');
 
   const teamId = teamForPreset('business-round-table', 'p1');
-  const opened = openTeamChat(teamId, 'p1');
+  const opened = openTeamChat(teamId); // the team's own project is used when none is passed
   const team = useTeamStore.getState().teams.find((t: any) => t.id === teamId);
-  h.boundary.llama!.scriptCompletion({ text: 'Start with one monthly package.' });
+  // Take-turns review team: the first member writes the answer, then the reviewer returns a clean JSON verdict.
+  h.boundary.llama!.scriptCompletions([
+    { text: 'Start with one monthly package.' },
+    { text: JSON.stringify({ resolved: [], findings: [] }) },
+  ]);
   // The screen is held on for the whole run, not only while a member is writing.
   const { screenAwakeReasons } = require('../../../src/atlasTools/runtimePower');
   let heldDuringRun: string[] = [];

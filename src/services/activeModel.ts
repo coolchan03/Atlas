@@ -84,8 +84,9 @@ export function listActiveModels(): string[] {
 }
 
 function liteRTInput(messages: Message[]): { system: string; history: Array<{ role: 'user' | 'assistant'; content: string }>; prompt: string } | null {
-  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
-  const turns = messages.filter((m) => m.role === 'user' || m.role === 'assistant');
+  const single = require('./promptComposer').finalizeModelRequest(messages, { provider: 'litert-active' }).messages as Message[];
+  const system = single.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const turns = single.filter((m) => m.role === 'user' || m.role === 'assistant');
   let lastUser = -1;
   for (let i = turns.length - 1; i >= 0; i--) {
     if (turns[i].role === 'user') {

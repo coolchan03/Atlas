@@ -17,7 +17,7 @@ const READ_TOOLS = new Set([
   'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'check_writing_style', 'review_skill', 'triage_log', 'invoice_total', 'check_docs_drift',
   'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'draft_coding_rule', 'step_plan', 'build_gate_plan',
   'delegate_task',
-  'list_checkpoints', 'checkpoint_diff', 'browse_resume',
+  'list_checkpoints', 'checkpoint_diff', 'browse_resume', 'screen_look', 'screen_wait',
 ]);
 
 /** Local code and page writes. They save files in the project work folder, so they run without a prompt. */
@@ -27,11 +27,11 @@ const EDIT_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 
 const EXECUTE_TOOLS = new Set(['run_code', 'run_checks', 'check_page', 'run_shell', 'debug_code', 'ssh_exec', 'ssh_transfer']);
 
 export const NETWORK_TOOLS = new Set([
-  'web_search', 'agent_reach', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'browse_tabs', 'find_image', 'public_data', 'science_data', 'drug_label',
+  'web_search', 'agent_reach', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'browse_tabs', 'browse_wait', 'find_image', 'public_data', 'science_data', 'drug_label',
   'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript', 'x_search', 'test_hypothesis',
 ]);
 
-export const SEND_TOOLS = new Set(['browse_click', 'browse_type', 'browse_key']);
+export const SEND_TOOLS = new Set(['browse_click', 'browse_click_text', 'browse_type', 'browse_fill', 'browse_key']);
 
 /** GitHub changes ask every time; GitHub reads (list, read, repos, prs, runs, status, download) run free like other lookups. */
 const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)/;

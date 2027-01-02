@@ -26,6 +26,8 @@ function finishProject(): void {
   clearTimeout(pending.timer);
   const { project } = pending;
   pending = null;
+  // The Undo window has ended: remove the project's records that live outside the project object as well as its documents.
+  require('./projectCleanup').cleanupProjectRecords(project.id);
   ragService.deleteProjectDocuments(project.id).catch((err) => logger.error(`Failed to delete RAG documents for project ${project.id}`, err));
   emit();
 }

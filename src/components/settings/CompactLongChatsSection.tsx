@@ -64,7 +64,7 @@ export function CompactLongChatsSection() {
       {candidates?.map(c => {
         const blocked = !!c.refusal && c.refusal !== 'therapy-needs-yes';
         return (
-          <TouchableOpacity key={c.id} disabled={blocked || busy} onPress={() => toggle(c)} testID={`compact-row-${c.id}`} style={s.row}>
+          <TouchableOpacity key={c.id} disabled={blocked || busy} onPress={() => toggle(c)} testID={`compact-row-${c.id}`} style={s.row} accessibilityLabel={`${selected.has(c.id) ? "Deselect" : "Select"} ${c.title} for compaction`}>
             <Text style={[TYPOGRAPHY.body, { color: blocked ? colors.textMuted : colors.text }]}>
               {selected.has(c.id) ? '[x] ' : '[ ] '}{c.title} ({c.pending} messages, {Math.round(c.chars / 1000)} thousand characters)
             </Text>

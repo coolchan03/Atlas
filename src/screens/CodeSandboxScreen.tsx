@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clipboard, ScrollView, Text, TextInput, View } from 'react-native';
+import { Clipboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import RNFS from 'react-native-fs';
 import { pick, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { useTheme, useThemedStyles, type ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { ErrorState } from '../components/ErrorState';
 import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import { useScreenGuard } from '../platform/actionReadiness';
@@ -33,10 +34,20 @@ import { runKeyHandler } from '../utils/runKey';
 
 const STARTER_CODE = 'console.log("hello from the sandbox");';
 const NO_ENGINE: SandboxRuntimeStatus = { javascript: true, python: false, typescript: false };
+const errorMessage = (error: unknown, fallback: string): string =>
+  (error instanceof Error && error.message ? error.message : fallback);
+
+const inlineStyles = StyleSheet.create({ note: { ...TYPOGRAPHY.meta } });
+
+/** A small inline error with alert semantics, used for load and delete failures. */
+const InlineError: React.FC<{ testID: string; message: string; color: string }> = ({ testID, message, color }) => (
+  message ? <Text accessibilityRole="alert" testID={testID} style={[inlineStyles.note, { color }]}>{message}</Text> : null
+);
 
 /** Runs code in the sandbox on this device: JavaScript always, downloaded engines only when already installed. */
 export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
+  const wide = useWideLayout(1000);
   const styles = useThemedStyles(createStyles);
   const [code, setCode] = useState(STARTER_CODE);
   const [stdin, setStdin] = useState('');
@@ -49,6 +60,8 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   const [snippets, setSnippets] = useState<SandboxSnippet[]>([]);
   const [snippetName, setSnippetName] = useState('');
   const [snippetNotice, setSnippetNotice] = useState('');
+  const [snippetsError, setSnippetsError] = useState('');
+  const [runtimeError, setRuntimeError] = useState('');
   const suites = useTestSuites((state) => state.suites);
   const online = useSandboxBackends((state) => state.onlineCompilers);
   const suiteNames = Object.keys(suites);
@@ -60,13 +73,16 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   useEffect(() => {
     let active = true;
-    void getSandboxRuntimeStatus().then((status) => { if (active) setRuntime(status); }).catch(() => undefined);
-    void listSnippets().then((saved) => { if (active) setSnippets(saved); }).catch(() => undefined);
+    void getSandboxRuntimeStatus().then((status) => { if (active) { setRuntime(status); setRuntimeError(''); } })
+      .catch(() => { if (active) setRuntimeError('Could not check the sandbox runtimes on this device.'); });
+    void listSnippets().then((saved) => { if (active) { setSnippets(saved); setSnippetsError(''); } })
+      .catch(() => { if (active) setSnippetsError('Could not load saved snippets.'); });
     return () => { active = false; };
   }, []);
 
   const refreshSnippets = async (): Promise<void> => {
-    try { setSnippets(await listSnippets()); } catch { setSnippets([]); }
+    try { setSnippets(await listSnippets()); setSnippetsError(''); }
+    catch { setSnippets([]); setSnippetsError('Could not load saved snippets.'); }
   };
 
   const chooseLanguage = (next: PlaygroundLanguage): void => {
@@ -76,6 +92,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   };
 
   const run = async (): Promise<void> => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setOutput(null);
@@ -92,6 +109,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   };
 
   const runSuite = async (name: string): Promise<void> => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setOutput(null);
@@ -149,11 +167,15 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   };
 
   const saveCurrentSnippet = async (): Promise<void> => {
-    const result = await saveSnippet({ name: snippetName, language, code, input: stdin });
-    if (!result.ok) { setSnippetNotice(result.error); return; }
-    setSnippetName('');
-    setSnippetNotice(`Saved "${result.snippet.name}" on this device.`);
-    await refreshSnippets();
+    try {
+      const result = await saveSnippet({ name: snippetName, language, code, input: stdin });
+      if (!result.ok) { setSnippetNotice(result.error); return; }
+      setSnippetName('');
+      setSnippetNotice(`Saved "${result.snippet.name}" on this device.`);
+      await refreshSnippets();
+    } catch (e) {
+      setSnippetNotice(errorMessage(e, 'Could not save the snippet.'));
+    }
   };
 
   const loadSnippet = (snippet: SandboxSnippet): void => {
@@ -170,8 +192,12 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   };
 
   const removeSnippet = async (id: string): Promise<void> => {
-    await deleteSnippet(id);
-    await refreshSnippets();
+    try {
+      await deleteSnippet(id);
+      await refreshSnippets();
+    } catch (e) {
+      setSnippetNotice(errorMessage(e, 'Could not delete the snippet.'));
+    }
   };
 
   if (screenGuard.checked && !screenGuard.allowed) {
@@ -187,7 +213,8 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   return (
     <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Code sandbox" />}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} testID="code-sandbox-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, wide.column]} testID="code-sandbox-screen">
+        <InlineError testID="code-sandbox-runtime-error" message={runtimeError} color={colors.error} />
         <RuntimeNotes runtime={runtime} onOpenSettings={() => go('SandboxBackend')} />
         <LanguagePicker runtime={runtime} online={online} value={language} onChange={chooseLanguage} />
         <TextInput
@@ -232,7 +259,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
         <ActionGateNotice message={runGate.notice} testID="code-sandbox-run-gate" />
         {output !== null && (
           <View style={styles.box} testID="code-sandbox-output">
-            <Text style={styles.output} selectable>{output}</Text>
+            <Text style={styles.output} selectable accessibilityLiveRegion="polite">{output}</Text>
             <CopyButton text={output} label="Copy output" testID="code-sandbox-copy-output" />
           </View>
         )}
@@ -255,7 +282,8 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
             />
             <Button title="Save snippet" variant="secondary" size="small" onPress={() => { void saveCurrentSnippet(); }} testID="code-sandbox-snippet-save" />
           </View>
-          {snippetNotice ? <Text testID="code-sandbox-snippet-notice" style={[styles.note, { color: colors.textSecondary }]}>{snippetNotice}</Text> : null}
+          {snippetNotice ? <Text accessibilityLiveRegion="polite" testID="code-sandbox-snippet-notice" style={[styles.note, { color: colors.textSecondary }]}>{snippetNotice}</Text> : null}
+          <InlineError testID="code-sandbox-snippets-error" message={snippetsError} color={colors.error} />
           <SnippetList snippets={snippets} onLoad={loadSnippet} onDelete={(id) => { void removeSnippet(id); }} />
         </View>
         {suiteNames.length > 0 ? (

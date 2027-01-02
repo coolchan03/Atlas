@@ -1,7 +1,7 @@
 /** MCP servers flow into the tool loop as a tool extension: names, schemas, approval class, execution and store refresh. */
 import { _clearExtensionsForTesting, getToolExtensions } from '../../../src/services/tools/extensions';
 import { _clearScreensForTesting } from '../../../src/navigation/screenRegistry';
-import { registerMcpToolExtension } from '../../../src/mcp/toolExtension';
+import { mcpToolUsesToken, registerMcpToolExtension } from '../../../src/mcp/toolExtension';
 import { classifyTool, needsApproval } from '../../../src/services/tools/toolPolicy';
 import { isMcpEnabled } from '../../../src/services/mcpContextBoost';
 import { useMcpStore } from '../../../src/stores/mcpStore';
@@ -53,6 +53,13 @@ describe('MCP tool extension', () => {
     expect(ext.canHandle('mcp__home_notes__list_notes')).toBe(true);
     expect(ext.canHandle('mcp__off__anything')).toBe(false);
     expect(isMcpEnabled()).toBe(true);
+  });
+
+  it('keeps token protection for a project-scoped server tool', () => {
+    useMcpStore.setState({ servers: [server({ projectId: 'p1' })] });
+    expect(mcpToolUsesToken('mcp__home_notes__list_notes')).toBe(true);
+    expect(mcpToolUsesToken('mcp__home_notes__list_notes', 'p1')).toBe(true);
+    expect(mcpToolUsesToken('mcp__home_notes__list_notes', 'other')).toBe(true);
   });
 
   it('offers resources and prompts as tools too, and runs them through the same gate', async () => {

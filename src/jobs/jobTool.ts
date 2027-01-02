@@ -234,7 +234,19 @@ function pipelineForTool(): string {
 }
 const when = (v: unknown): number | undefined => {
   const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : undefined;
+  if (!m) return undefined;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d.getTime() : undefined;
+};
+
+/** A local date and time, e.g. 2026-12-18T14:00 (seconds optional). */
+const whenDateTime = (v: unknown): number | undefined => {
+  const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return undefined;
+  const [year, month, day, hour, minute, second] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0)];
+  if (hour > 23 || minute > 59 || second > 59) return undefined;
+  const d = new Date(year, month - 1, day, hour, minute, second);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d.getTime() : undefined;
 };
 
 /** The one job whose company or title contains the words given, or null when none or several match. */
@@ -262,7 +274,7 @@ function jobAction(action: string, args: Record<string, unknown>, job: Job): str
     const stage = str(args.stage).toLowerCase() as JobStage;
     if (!JOB_STAGES.some((s) => s.id === stage)) throw new Error(`stage must be one of ${JOB_STAGES.map((s) => s.id).join(', ')}`);
     if (stage === 'applied' && !hasSubmissionEvidence(job)) {
-      throw new Error('Moving to applied needs a recorded submission with a real confirmation identifier. After the person submits in the browser, use application_step with step submitted and the confirmation from the site. Atlantis does not submit applications by itself.');
+      throw new Error('Moving to applied needs a recorded submission with a real confirmation identifier. After the person submits in the browser, use application_step with step submitted and the confirmation from the site. Automatic submission is allowed only through auto_apply with explicit standing authorization, accepted site rules and a passed readiness check.');
     }
     store.stage(job.id, stage);
     return `Moved ${job.title} at ${job.company} to ${stage}.`;
@@ -274,8 +286,8 @@ function jobAction(action: string, args: Record<string, unknown>, job: Job): str
     return `Follow-up for ${job.company} set for ${args.date}.`;
   }
   if (action === 'interview') {
-    const at = Date.parse(str(args.date));
-    if (Number.isNaN(at)) throw new Error('date must be a date and time, e.g. 2026-12-18T14:00');
+    const at = whenDateTime(args.date);
+    if (at === undefined) throw new Error('date must be a date and time, e.g. 2026-12-18T14:00');
     store.update(job.id, { interviewAt: at, stage: 'interview' });
     return `Interview with ${job.company} saved. A reminder comes that morning.`;
   }

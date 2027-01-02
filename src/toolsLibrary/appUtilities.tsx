@@ -33,6 +33,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'SyncConflict', title: 'Sync conflict resolution', description: 'Compare two versions side by side and choose which to keep or merge', icon: 'git-merge', category: 'system' },
   { route: 'ModelCompare', title: 'Compare models', description: 'Run the same fixed prompts on two local models and compare speed, memory and errors', icon: 'columns', category: 'system' },
   { route: 'ConnectionsAutomation', title: 'Connections & automation', description: 'MCP servers, APIs and hooks in one place, grouped by what they need', icon: 'plug', category: 'system' },
+  { route: 'PowerHub', title: 'Studio & team hub', description: 'Live artifact editor, the Memory hub and local shared spaces in one hub', icon: 'layers', category: 'system' },
   { route: 'DownloadManager', title: 'Downloads', description: 'Model and file downloads in progress', icon: 'download', category: 'system' },
   { route: 'Telegram', title: 'Telegram', description: 'Reach Atlantis from your phone and approve actions there', icon: 'send', category: 'system' },
   { route: 'Channels', title: 'Chat channels', description: 'Answer from Discord, Slack, WhatsApp and Signal with plain text', icon: 'message-square', category: 'system' },
@@ -65,7 +66,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'WidgetStudio', title: 'Widgets', description: 'Make an in-app widget; design home-screen widgets on Android', icon: 'layout', category: 'coding' },
   { route: 'GitHub', title: 'GitHub', description: 'Connect a token, choose the repos Atlantis may use, and see the how-to steps', icon: 'github', category: 'coding' },
   // Finance and calculations
-  { route: 'AnalysisTools', title: 'Analysis tools', description: 'Periodic table, science and maths calculators, decisions, forecasting, simulation, statistics and econometrics', icon: 'bar-chart-2', category: 'finance' },
+  { route: 'AnalysisTools', title: 'Analysis tools', description: 'Science methods across chemistry, physics, astronomy, biology, meteorology and earth science, plus maths calculators, decisions, forecasting, simulation, statistics and econometrics', icon: 'bar-chart-2', category: 'finance' },
   { route: 'Formula', title: 'Formula helper', description: 'Try a spreadsheet formula on your rows', icon: 'percent', category: 'finance' },
   { route: 'FieldCalc', title: 'Field calculator', description: 'Distances, water, fuel and unit conversions offline', icon: 'hash', category: 'finance' },
   { route: 'Currency', title: 'Currency', description: 'Convert money with saved rates, offline', icon: 'dollar-sign', category: 'finance' },
@@ -119,7 +120,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'GameSheets', title: 'Game sheets and dice', description: 'Tabletop character sheets and dice rolls. Hidden from the main list by default; the Game Master uses sheets in chat, and you can show this tool under Hidden tools', icon: 'box', category: 'media' },
   { route: 'MusicStudio', title: 'Music Studio', description: 'Pick a style and a small band plays an original tune', icon: 'music', category: 'media' },
   { route: 'PhotoStudio', title: 'Photo studio', description: 'A narrator for any photo, a time machine, and sketch to picture', icon: 'camera', category: 'media' },
-  { route: 'PhotoEditor', title: 'Photo editor', description: 'Change one part of a picture, remove things, crop and adjust', icon: 'edit-3', category: 'media' },
+  { route: 'PhotoEditor', title: 'Photo editor', description: 'Drawing studio with brush, fill, eraser, shapes, layers, pictures and emojis, plus photo retouch and ask-the-model tools', icon: 'edit-3', category: 'media' },
   { route: 'Gallery', title: 'Image gallery', description: 'Pictures you made', icon: 'image', category: 'media' },
   { route: 'Radio', title: 'AI radio', description: 'Endless songs with poems read over them', icon: 'radio', category: 'media' },
 ];

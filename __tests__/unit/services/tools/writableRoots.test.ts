@@ -53,6 +53,23 @@ describe('writable root path checks', () => {
     expect(writablePathRefusal(makeCall('run_shell', { command: 'dir', folder: 'C:/Windows' }, 'proj-1'))).toMatch(/outside this project's writable roots/);
     expect(writablePathRefusal(makeCall('run_shell', { command: 'dir', folder: 'C:/Projects/Books' }, 'proj-1'))).toBeUndefined();
   });
+
+  it('covers the Windows move, copy and make-folder tools for both sides of a change', () => {
+    useWritableRoots.getState().addRoot(scopeForProject('proj-win'), 'C:/Projects/Books');
+    const inside = (name: string, args: Record<string, unknown>) => writablePathRefusal(makeCall(name, args, 'proj-win'));
+    expect(inside('move_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Projects/Books/b.txt' })).toBeUndefined();
+    expect(inside('move_file', { from: 'C:/Windows/a.txt', to: 'C:/Projects/Books/a.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('move_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Windows/a.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('copy_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Projects/Books/b.txt' })).toBeUndefined();
+    // A copy reads its source too, so a source outside the roots is refused even when the copy goes inside.
+    expect(inside('copy_file', { from: 'C:/Windows/a.txt', to: 'C:/Projects/Books/b.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('copy_file', { from: 'C:/Projects/Books/a.txt', to: 'C:/Users/Sam/Desktop/a.txt' })).toMatch(/outside this project's writable roots/);
+    expect(inside('create_folder', { path: 'C:/Projects/Books/Invoices' })).toBeUndefined();
+    expect(inside('create_folder', { path: 'C:/Windows/Invoices' })).toMatch(/outside this project's writable roots/);
+    expect(inside('create_folder', {})).toMatch(/no target path/);
+    expect(inside('pdf_form_fill', { path: 'C:/Projects/Books/form.pdf', output: 'C:/Projects/Books/filled.pdf' })).toBeUndefined();
+    expect(inside('pdf_form_fill', { path: 'C:/Projects/Books/form.pdf', output: 'C:/Windows/filled.pdf' })).toMatch(/outside this project's writable roots/);
+  });
 });
 
 describe('dry-run preview and undo helpers', () => {
@@ -76,6 +93,13 @@ describe('dry-run preview and undo helpers', () => {
     expect(unchanged).toMatch(/no change/);
     const office = await dryRunForCall(makeCall('edit_document', { path: 'a.docx', edits: [{ old: 'a', new: 'b' }] }));
     expect(office).toMatch(/Change preview for a\.docx: 1 edit/);
+    const sheet = await dryRunForCall(makeCall('edit_spreadsheet', { path: 'budget.xlsx', cells: [{ cell: 'B3', value: '=SUM(B1:B2)' }], rows: [{ row: 5, values: ['Rent', 1200] }] }));
+    expect(sheet).toMatch(/Change preview for budget\.xlsx: 2 changes/);
+    expect(sheet).toMatch(/- cell B3: =SUM\(B1:B2\)/);
+    expect(sheet).toMatch(/- row 5: Rent, 1200/);
+    const form = await dryRunForCall(makeCall('pdf_form_fill', { path: 'form.pdf', output: 'filled.pdf', fields: { FullName: 'Jane Doe' } }));
+    expect(form).toMatch(/Change preview for form\.pdf: 1 field/);
+    expect(form).toMatch(/- field FullName: Jane Doe/);
     expect(await dryRunForCall(makeCall('read_file', { path: 'a.txt' }))).toBeUndefined();
     expect(isUndoableTool(makeCall('write_file', {}))).toBe(true);
     expect(isUndoableTool(makeCall('manage_document', { action: 'read' }))).toBe(false);

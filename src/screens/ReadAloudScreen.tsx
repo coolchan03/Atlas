@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
@@ -54,17 +55,17 @@ const Player: React.FC<{ canPlay: boolean; onPlay: () => void }> = ({ canPlay, o
       </Text>
       <PhaseNotice />
       <View style={styles.controls}>
-        <TouchableOpacity style={ICON_BUTTON} onPress={() => readAloud.jump(-1)} disabled={!hasParts} accessibilityLabel="Previous part" testID="read-aloud-prev">
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => readAloud.jump(-1)} disabled={!hasParts} accessibilityRole="button" accessibilityLabel="Previous part" accessibilityState={{ disabled: !hasParts }} testID="read-aloud-prev">
           <Icon name="skip-back" size={22} color={hasParts ? colors.text : colors.textMuted} />
         </TouchableOpacity>
         <TouchableOpacity style={ICON_BUTTON} onPress={reading ? readAloud.pause : onPlay} disabled={!reading && !canPlay} testID={reading ? 'read-aloud-pause' : 'read-aloud-play'}
-          accessibilityLabel={reading ? 'Pause reading' : 'Start reading'}>
+          accessibilityRole="button" accessibilityLabel={reading ? 'Pause reading' : 'Start reading'} accessibilityState={{ disabled: !reading && !canPlay }}>
           <Icon name={reading ? 'pause-circle' : 'play-circle'} size={44} color={reading || canPlay ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
-        <TouchableOpacity style={ICON_BUTTON} onPress={readAloud.stop} disabled={reader.status === 'idle'} accessibilityLabel="Stop reading" testID="read-aloud-stop">
+        <TouchableOpacity style={ICON_BUTTON} onPress={readAloud.stop} disabled={reader.status === 'idle'} accessibilityRole="button" accessibilityLabel="Stop reading" accessibilityState={{ disabled: reader.status === 'idle' }} testID="read-aloud-stop">
           <Icon name="square" size={22} color={reader.status === 'idle' ? colors.textMuted : colors.text} />
         </TouchableOpacity>
-        <TouchableOpacity style={ICON_BUTTON} onPress={() => readAloud.jump(1)} disabled={!hasParts} accessibilityLabel="Next part" testID="read-aloud-next">
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => readAloud.jump(1)} disabled={!hasParts} accessibilityRole="button" accessibilityLabel="Next part" accessibilityState={{ disabled: !hasParts }} testID="read-aloud-next">
           <Icon name="skip-forward" size={22} color={hasParts ? colors.text : colors.textMuted} />
         </TouchableOpacity>
       </View>
@@ -75,6 +76,7 @@ const Player: React.FC<{ canPlay: boolean; onPlay: () => void }> = ({ canPlay, o
 
 /** Paste text or open a document, and Atlas reads it aloud in the chosen voice. */
 export const ReadAloudScreen: React.FC = () => {
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const rate = useAtlasVoiceStore((s) => s.rate);
   const setRate = useAtlasVoiceStore((s) => s.setRate);
@@ -85,7 +87,7 @@ export const ReadAloudScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Read aloud" />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Paste text or open a document and Atlantis reads it to you. The voice runs on this phone; nothing is sent anywhere.
         </Text>
@@ -101,16 +103,17 @@ export const ReadAloudScreen: React.FC = () => {
           </View>
         ) : (
           <TextInput testID="read-aloud-text" value={source.typed} onChangeText={source.setTyped} multiline textAlignVertical="top"
+            accessibilityLabel="Text to read aloud"
             placeholder="Paste or type text to read aloud" placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
         )}
 
         <View style={styles.row}>
-          <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={source.openDocument} disabled={source.opening} testID="read-aloud-open" accessibilityRole="button">
+          <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={source.openDocument} disabled={source.opening} testID="read-aloud-open" accessibilityRole="button" accessibilityLabel="Open a document" accessibilityState={{ disabled: source.opening, busy: source.opening }}>
             {source.opening ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Open a document</Text>}
           </TouchableOpacity>
           {(!!document || !!source.typed) && (
-            <TouchableOpacity style={[styles.action, { borderColor: colors.border }]} onPress={source.clear} testID="read-aloud-clear" accessibilityRole="button">
+            <TouchableOpacity style={[styles.action, { borderColor: colors.border }]} onPress={source.clear} testID="read-aloud-clear" accessibilityRole="button" accessibilityLabel="Clear text">
               <Text style={{ color: colors.text }}>Clear</Text>
             </TouchableOpacity>
           )}
@@ -123,7 +126,7 @@ export const ReadAloudScreen: React.FC = () => {
         <Text style={[styles.label, { color: colors.text }]}>Speed</Text>
         <View style={styles.row}>
           {SPEEDS.map((s) => (
-            <TouchableOpacity key={s} onPress={() => setRate(s)} accessibilityRole="radio" accessibilityState={{ selected: rate === s }}
+            <TouchableOpacity key={s} onPress={() => setRate(s)} accessibilityRole="radio" accessibilityLabel={`${s}x speed`} accessibilityState={{ selected: rate === s }}
               style={[styles.chip, { borderColor: rate === s ? colors.primary : colors.border, backgroundColor: rate === s ? colors.primary : colors.surface }]}>
               <Text style={{ color: rate === s ? colors.background : colors.text }}>{s}x</Text>
             </TouchableOpacity>
@@ -149,8 +152,8 @@ const styles = StyleSheet.create({
   cardText: { flex: 1 },
   cardTitle: { ...TYPOGRAPHY.body },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
-  action: { borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, alignItems: 'center' },
-  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  action: { borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, justifyContent: 'center', minHeight: 48 },
   player: { borderWidth: 1, borderRadius: 12, padding: SPACING.lg, gap: SPACING.md },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4 },

@@ -70,8 +70,10 @@ export const BriefingPaperScreen: React.FC = () => {
 
   useEffect(() => {
     if (!fix) return;
+    let live = true;
     const { fetchWeather } = require('../atlasTools/weather');
-    fetchWeather(fix.lat, fix.lon).then((w: WeatherData | null) => setWeather(w)).catch(() => undefined);
+    fetchWeather(fix.lat, fix.lon).then((w: WeatherData | null) => { if (live) setWeather(w); }).catch(() => undefined);
+    return () => { live = false; };
   }, [fix?.lat, fix?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!briefing) {
@@ -89,7 +91,7 @@ export const BriefingPaperScreen: React.FC = () => {
     <SafeAreaView style={[staticStyles.h9, { backgroundColor: colors.background }]} edges={['top']}>
       {/* Header */}
       <View style={[staticStyles.h10, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={staticStyles.h11}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" hitSlop={10} onPress={() => navigation.goBack()} style={staticStyles.h11}>
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={[staticStyles.h12, { ...TYPOGRAPHY.h3, color: colors.text }]}>Read</Text>
@@ -122,7 +124,14 @@ export const BriefingPaperScreen: React.FC = () => {
             <View key={i} style={[staticStyles.h19, { borderBottomColor: colors.border }]}>
               {/* Headline */}
               {hl ? (
-                <TouchableOpacity onPress={() => hl.url && Linking.openURL(hl.url)} disabled={!hl.url}>
+                <TouchableOpacity
+                  accessibilityRole={hl.url ? 'button' : undefined}
+                  accessibilityState={{ disabled: !hl.url }}
+                  accessibilityLabel={hl.title}
+                  accessibilityHint={hl.url ? 'Opens the story in your browser' : undefined}
+                  onPress={() => { if (hl.url) void Linking.openURL(hl.url).catch(() => undefined); }}
+                  disabled={!hl.url}
+                >
                   <Text style={[staticStyles.h20, { ...TYPOGRAPHY.h3, color: colors.text }]}>{hl.title}</Text>
                   <Text style={[staticStyles.h21, { ...TYPOGRAPHY.meta, color: colors.textMuted }]}>
                     {[hl.source, hl.interest, hl.date && new Date(hl.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
@@ -174,5 +183,5 @@ const staticStyles = StyleSheet.create({
   h23: { lineHeight: 22 },
   h24: { padding: 16 },
   h25: { lineHeight: 22 },
-  h26: { paddingBottom: 60 },
+  h26: { paddingBottom: 60, width: '100%' as const, maxWidth: 920, alignSelf: 'center' as const },
 });

@@ -124,7 +124,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     description: 'Planner, rubric check and references, computed in code from what the person gives. action: plan (exams = JSON [{name,date YYYY-MM-DD,topics[],done[]}] in the order taken, today, done_topics), rubric (rubric text one criterion per line, draft text: lists criteria the draft does not address), apa (source = JSON {author,year,title,publisher,url,page}), matrix (papers = JSON list of {title,author,year,question,method,sample,findings,limitations}), text_stats (text: word and sentence counts, reading ease and grade level, most-used words; use for English and writing help). Never invent author, year or title: leave a field out if unknown.',
     icon: 'book-open',
     parameters: {
-      action: { type: 'string', description: 'plan, rubric, apa or matrix', required: true },
+      action: { type: 'string', description: 'plan, rubric, apa, matrix or text_stats', required: true },
       exams: { type: 'string', description: 'JSON list of exams for plan' },
       today: { type: 'string', description: 'Today as YYYY-MM-DD for plan' },
       done_topics: { type: 'string', description: 'Topics already finished (JSON list)' },
@@ -271,13 +271,13 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'list_files', name: 'list_files', displayName: 'List files',
-    description: 'List files and folders on the phone. Default is the Atlantis workspace folder.', icon: 'folder',
+    description: 'List files and folders. Default is the Atlantis workspace folder. On Windows, a drive path can list your Downloads folder, the work folder or a folder you picked.', icon: 'folder',
     parameters: { path: { type: 'string', description: 'Folder path (optional, relative to the workspace or absolute)' } },
   },
   ...LEGACY_FILE_TOOL_SPECS,
   {
     id: 'create_web_page', name: 'create_web_page', displayName: 'Build web page',
-    description: 'Build a web page or small website (complete HTML with CSS/JS inside) and open it for preview. The user approves first.', icon: 'globe',
+    description: 'Build a one-file web page (complete HTML with CSS/JS inside), save it in the chat workspace, and open it in the protected in-app preview.', icon: 'globe',
     parameters: {
       name: { type: 'string', description: 'Site name', required: true },
       html: { type: 'string', description: 'Complete HTML document', required: true },
@@ -432,7 +432,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'run_code', name: 'run_code', displayName: 'Run code', icon: 'terminal',
-    description: "Run code in an isolated sandbox on the device to test it before you give it to the person: write it, run it, read the error, fix it, run it again. JavaScript, TypeScript, Python, R, Ruby, Lua and SQL run on the device; Rust, Java, Kotlin, Dart, Go, C, C++, C# and Swift are compiled by an online service only if the person turned online compilers on; JSON is parsed; HTML and CSS are checked for structure, not run. Printed output comes back. The program's input (the input text, or a workspace file passed as file) is the variable input in JavaScript and TypeScript, and what input() reads in Python. In JavaScript you also have assert(condition, message) and assertEqual(actual, expected). Python can import the packages that ship with its engine, such as numpy and pandas. To test many JavaScript cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The sandbox has no internet (each engine only downloads itself the first time) and cannot reach the person's files or Atlantis itself; a JavaScript program that runs past 5 seconds is stopped.",
+    description: "Run code in an isolated sandbox on the device to test it before you give it to the person: write it, run it, read the error, fix it, run it again. JavaScript, TypeScript, Python, R, Ruby, Lua and SQL run on the device; Rust, Java, Kotlin, Dart, Go, C, C++, C# and Swift are compiled by an online service only if the person turned online compilers on; JSON is parsed; HTML and CSS are checked for structure, not run. Printed output comes back. The program's input (the input text, or a workspace file passed as file) is the variable input in JavaScript and TypeScript, and what input() reads in Python. In JavaScript you also have assert(condition, message) and assertEqual(actual, expected). Python can import the packages that ship with its engine, such as numpy and pandas. To test many JavaScript cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The sandbox can use the internet (each engine downloads itself the first time), and it cannot reach the person's files or Atlantis itself; a JavaScript program that runs past 5 seconds is stopped.",
     parameters: {
       code: { type: 'string', description: 'The code to run (JavaScript may use await). Leave empty when passing tests.' },
       input: { type: 'string', description: 'Text the program reads as input' },

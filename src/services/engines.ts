@@ -5,6 +5,7 @@ import { liteRTService } from './litert';
 import { providerRegistry } from './providers';
 import { isLiteRTModel, type DownloadedModel, type Message } from '../types';
 import { predictGgufCapabilities, type PredictedGgufCapabilities } from '../utils/ggufCapabilities';
+import { finalizeModelRequest } from './promptComposer';
 
 /** Every text-generation engine, defined ONCE here so callers never hardcode the concrete set. */
 const TEXT_ENGINES = [liteRTService, llmService];
@@ -322,8 +323,9 @@ export async function generateStandalone(
     return content;
   }
   if (getActiveEngineService() === liteRTService) {
-    const system = messages.find(m => m.role === 'system');
-    const lastUser = [...messages].reverse().find(m => m.role === 'user');
+    const single = finalizeModelRequest(messages, { provider: 'litert', tools: 0 }).messages;
+    const system = single.find(m => m.role === 'system');
+    const lastUser = [...single].reverse().find(m => m.role === 'user');
     const systemPrompt = typeof system?.content === 'string' ? system.content : '';
     const userText = typeof lastUser?.content === 'string' ? lastUser.content : '';
     const { settings } = useAppStore.getState();

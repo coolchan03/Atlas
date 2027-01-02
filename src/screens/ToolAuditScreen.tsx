@@ -1,6 +1,9 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { useWideLayout } from '../hooks/useWideLayout';
+import { Button } from '../components/Button';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -38,6 +41,8 @@ function decisionLine(entry: ToolAuditEntry): string {
 
 /** Persisted tool calls on this phone, newest first. Session-only calls stay out of the global history. */
 export const ToolAuditScreen: React.FC = () => {
+  const wide = useWideLayout(1000);
+  const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const entries = useToolAudit((st) => st.entries);
   const visibleEntries = entries.filter((entry) => !entry.ephemeral);
@@ -45,9 +50,12 @@ export const ToolAuditScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="tool-audit-screen">
       <ScreenHeader title="Tool audit" />
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView contentContainerStyle={[styles.list, wide.column]}>
         {visibleEntries.length === 0 ? (
-          <EmptyState icon="tool" title="No tool calls yet" body="Tool calls appear here after Atlantis uses one in a chat." testID="tool-audit-empty" />
+          <View style={styles.emptyWrap}>
+            <EmptyState icon="tool" title="No tool calls yet" body="Tool calls appear here after Atlantis uses one in a chat." testID="tool-audit-empty" />
+            <Button title="Open Chats" variant="outline" size="small" onPress={() => navigation.navigate('Main', { screen: 'ChatsTab' })} testID="tool-audit-open-chats" />
+          </View>
         ) : visibleEntries.map((entry) => (
           <View key={entry.id} style={[styles.row, { borderColor: colors.border }]} testID={`tool-audit-${entry.id}`}>
             <Text style={[styles.title, { color: colors.text }]}>{entry.tool}</Text>
@@ -70,6 +78,7 @@ export const ToolAuditScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { padding: SPACING.lg, gap: SPACING.sm },
+  emptyWrap: { alignItems: 'center' as const, gap: SPACING.sm },
   meta: { ...TYPOGRAPHY.meta },
   row: { borderWidth: 1, padding: SPACING.md, gap: SPACING.xs },
   title: { ...TYPOGRAPHY.h3 },

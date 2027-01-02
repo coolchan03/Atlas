@@ -46,11 +46,14 @@ const ANDROID_SCOPE: Omit<AgentModeScope, 'target'> = {
 
 const WINDOWS_SCOPE: Omit<AgentModeScope, 'target'> = {
   summary:
-    'On Windows, Agent Mode can use this computer with a host grant for screen control, the browser, contained PowerShell commands, files and code. Risky steps ask first, and some sites or apps still need you to take over.',
+    'On Windows, Agent Mode can use this computer with a host grant for screen control, the browser, contained PowerShell commands, files and code. It can move, copy and make folders inside allowed folders, open installed Start menu apps and read a connected mailbox after your yes. Risky steps ask first, and some sites or apps still need you to take over.',
   permitted: [
     'Screen control only after the host grant approves the action',
     'Built-in browser and websites',
     'Contained shell commands with explicit writable roots',
+    'Move, copy and make folders inside the Atlas folder, the work folder and picked folders without overwriting',
+    'Open installed Start menu apps, files and web addresses after approval',
+    'Read email after a mailbox is connected and the step is approved',
     'Files, code and connected tools you authorize',
   ],
   notPermitted: ['Unapproved elevated actions and raw access around protected workspaces'],

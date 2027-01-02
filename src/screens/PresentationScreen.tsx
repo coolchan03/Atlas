@@ -1,12 +1,13 @@
 /* eslint-disable prefer-template, max-params */
 import { pick } from '../utils/pick';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { defaultPresentationSlides, PRESENTATION_TEMPLATES, SLIDE_LAYOUTS, slideHasBullets, cleanPresentationSlides,
   type PresentationSlide, type PresentationStyleId } from '../services/presentationTemplates';
 import { SlidePreview } from '../components/SlidePreview';
@@ -14,6 +15,7 @@ import { templateFonts } from '../services/presentationPreview';
 import { exportPresentation, sharePresentation, type ExportedPresentation, type PresentationFormat } from '../services/presentationExport';
 import { whatToTry } from '../utils/whatToTry';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ConnectButton } from '../connect/ConnectButton';
 import { ICON_BUTTON } from '../constants/touch';
 
@@ -31,6 +33,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
   // Hydrated once from the params the screen opened with; later param changes must not replace what the person is editing.
   const [initialGiven] = useState(given);
   const { colors } = useTheme();
+  const wide = useWideLayout(1000);
   const [slides, setSlides] = useState<PresentationSlide[]>(defaultPresentationSlides);
   const [active, setActive] = useState(0);
   const [styleId, setStyleId] = useState<PresentationStyleId>('minimal');
@@ -103,47 +106,48 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
     try {
       const exported = await exportPresentation(slides, template, name, format);
       setLastExport(exported);
-      Alert.alert('Presentation saved', exported.name + ' is in Downloads / Atlas. You can also share it from this screen.',
+      Alert.alert('Presentation saved', exported.name + ' was saved. On Android and the desktop app it is in Downloads / Atlas. You can also share it from this screen.',
         [{ text: 'OK' }, { text: 'Share', onPress: () => sharePresentation(exported).catch(e => Alert.alert('Share failed', whatToTry(e))) }]);
     } catch (error: any) {
       Alert.alert('Export failed', whatToTry(error));
     } finally { setBusy(null); }
   };
-  const action = (label: string, onPress: () => void, icon: string, disabled = false, emphasized = false) => (
+  const action = (label: string, onPress: () => void, icon: string, disabled = false, emphasized = false, selected?: boolean) => (
     <TouchableOpacity key={label} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
+      accessibilityState={{ disabled, ...(selected === undefined ? {} : { selected }) }}
       onPress={onPress} style={[staticStyles.h1, { opacity: pick(!!disabled, 0.4, 1), backgroundColor: emphasized ? colors.primary : colors.surface, borderColor: emphasized ? colors.primary : colors.border }]}>
       <Icon name={icon} size={17} color={emphasized ? colors.background : colors.text} />
       <Text style={[staticStyles.h2, { color: emphasized ? colors.background : colors.text }]}>{label}</Text>
     </TouchableOpacity>
   );
-  const label = (title: string) => <Text style={[staticStyles.h3, { color: colors.textSecondary }]}>{title}</Text>;
+  const label = (title: string) => <Text accessibilityRole="header" style={[staticStyles.h3, { color: colors.textSecondary }]}>{title}</Text>;
   const field = (value: string, onChangeText: (text: string) => void, placeholder: string, multiline = false) =>
     <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder}
       accessibilityLabel={placeholder} placeholderTextColor={colors.textMuted}
       multiline={multiline} scrollEnabled={false}
-      style={[staticStyles.h4, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, minHeight: pick(!!multiline, 115, 45), textAlignVertical: pick(!!multiline, 'top' as const, 'center' as const) }]} />;
+      style={[staticStyles.h4, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, minHeight: pick(!!multiline, 115, SIZES.touchTarget), textAlignVertical: pick(!!multiline, 'top' as const, 'center' as const) }]} />;
 
   return (
     <SafeAreaView edges={embedded ? [] : ['top', 'bottom']} style={[staticStyles.h5, { backgroundColor: colors.background }]}>
       {!embedded && (
         <View style={[staticStyles.h6, { borderColor: colors.border }]}>
-          <TouchableOpacity style={ICON_BUTTON} accessibilityLabel="Back" onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={ICON_BUTTON} accessibilityRole="button" accessibilityLabel="Back" testID="presentation-back" onPress={() => navigation.goBack()}>
             <Icon name="arrow-left" size={24} color={colors.text} />
           </TouchableOpacity>
           <View style={staticStyles.h7}>
-            <Text style={[staticStyles.h8, { color: colors.text }]}>Presentation Studio</Text>
+            <Text accessibilityRole="header" style={[staticStyles.h8, { color: colors.text }]}>Presentation Studio</Text>
             <Text style={[staticStyles.h9, { color: colors.textMuted }]}>Offline PowerPoint and PDF creator</Text>
           </View>
           <ConnectButton />
         </View>
       )}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={staticStyles.h33}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[staticStyles.h33, wide.column]}>
         <View>{label('File name')}{field(name, text => setName(text.slice(0, 70)), 'Presentation name')}</View>
         <View>
           {label('Choose a PowerPoint template')}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={staticStyles.h34}>
             {PRESENTATION_TEMPLATES.map(t => (
-              <TouchableOpacity key={t.id} accessibilityRole="button" accessibilityState={{ selected: styleId === t.id }}
+              <TouchableOpacity key={t.id} accessibilityRole="button" accessibilityLabel={`${t.name} template`} accessibilityState={{ selected: styleId === t.id }}
                 testID={'presentation-template-' + t.id} onPress={() => setStyleId(t.id)}
                 style={[staticStyles.h10, { backgroundColor: colors.surface, borderWidth: pick(styleId === t.id, 2, 1), borderColor: styleId === t.id ? colors.primary : colors.border }]}>
                 <View style={[staticStyles.h11, { aspectRatio: 16/9, backgroundColor: '#' + t.background }]}>
@@ -163,7 +167,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={staticStyles.h35}>
             {slides.map((s,i) => (
               <TouchableOpacity key={i} testID={'presentation-slide-' + i} onPress={() => setActive(i)}
-                accessibilityRole="button" accessibilityState={{ selected: i === active }}
+                accessibilityRole="button" accessibilityLabel={`Slide ${i + 1}`} accessibilityState={{ selected: i === active }}
                 style={[staticStyles.h17, { backgroundColor: i === active ? colors.primary : colors.surface, borderColor: colors.border }]}>
                 <Text style={{ color: i === active ? colors.background : colors.text }}>{i + 1}</Text>
               </TouchableOpacity>
@@ -182,7 +186,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
         </View>
         <View>{label('Slide layout')}
           <View style={staticStyles.h26}>
-            {SLIDE_LAYOUTS.map(l => action(l.label, () => update({ layout: l.id }), l.icon, false, slide.layout === l.id))}
+            {SLIDE_LAYOUTS.map(l => action(l.label, () => update({ layout: l.id }), l.icon, false, false, slide.layout === l.id))}
           </View>
         </View>
         <View>{label('Slide title')}{field(slide.title, text => update({ title: text.slice(0,140) }), 'Slide title')}</View>
@@ -199,18 +203,17 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
         </View>
         <View style={[staticStyles.h28, { borderColor: colors.border }]}>
           <Text style={[staticStyles.h29, { color: colors.text }]}>Export</Text>
-          <Text style={{ color: colors.textSecondary }}>Files are saved to Downloads / Atlas. Text and shapes remain editable in PowerPoint.</Text>
-          {Platform.OS !== 'android' && <Text style={{ color: colors.textMuted }}>File export is currently available on Android.</Text>}
+          <Text style={{ color: colors.textSecondary }}>Files are saved to Downloads / Atlas on Android and the desktop app, or kept in Atlantis on other devices, where you can share them. Text and shapes remain editable in PowerPoint.</Text>
           <View style={staticStyles.h30}>
-            {action('PowerPoint (.pptx)', () => save('pptx'), 'monitor', !!busy || Platform.OS !== 'android', true)}
-            {action('PDF (.pdf)', () => save('pdf'), 'file-text', !!busy || Platform.OS !== 'android', true)}
+            {action('PowerPoint (.pptx)', () => save('pptx'), 'monitor', !!busy)}
+            {action('PDF (.pdf)', () => save('pdf'), 'file-text', !!busy)}
             {lastExport && action('Share last export', () =>
               sharePresentation(lastExport).catch(e => Alert.alert('Share failed', whatToTry(e))),
               'share-2', !!busy)}
           </View>
           {!!busy && <View style={staticStyles.h31}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={{ color: colors.textSecondary }}>Exporting {busy.toUpperCase()}...</Text>
+            <ActivityIndicator color={colors.primary} accessibilityLabel={`Exporting ${busy.toUpperCase()}`} />
+            <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary }}>Exporting {busy.toUpperCase()}...</Text>
           </View>}
           <Text style={[staticStyles.h32, { color: colors.textMuted }]}>Your editable draft is saved automatically on this device.</Text>
         </View>
@@ -220,7 +223,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
 };
 
 const staticStyles = StyleSheet.create({
-  h1: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 12, paddingHorizontal: 15, borderRadius: 10, borderWidth: 1 },
+  h1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: SIZES.touchTarget, gap: 7, paddingVertical: 12, paddingHorizontal: 15, borderRadius: 10, borderWidth: 1 },
   h2: { fontWeight: '400' },
   h3: { marginBottom: 8, fontWeight: '400', fontSize: FONT_SIZE.compact },
   h4: { borderRadius: 10, borderWidth: 1, fontSize: FONT_SIZE.subtitle, paddingHorizontal: 13, paddingVertical: 11 },
@@ -236,7 +239,7 @@ const staticStyles = StyleSheet.create({
   h14: { width: '45%', height: 3, marginTop: 6, borderRadius: 2 },
   h15: { fontWeight: '400' },
   h16: { fontSize: FONT_SIZE.caption },
-  h17: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 8, borderWidth: 1 },
+  h17: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 8, borderWidth: 1 },
   h18: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   h19: { alignItems: 'stretch' },
   fontSample: { fontSize: FONT_SIZE.title },

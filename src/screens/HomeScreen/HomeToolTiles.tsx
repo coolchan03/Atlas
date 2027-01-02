@@ -1,6 +1,6 @@
 import React from 'react';
 import { agentModeOffered } from '../../platform/agentScope';
-import { Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
@@ -14,6 +14,7 @@ import { useProjectStore } from '../../stores/projectStore';
 import { shownOnly } from '../../platform/featureSupport';
 import { agentModeSummary } from '../../assistant/agentModeCopy';
 import { codingModeSummary } from '../../coding/codingModeCopy';
+import { whatToTry } from '../../utils/whatToTry';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 export const TOOLS = [
@@ -56,7 +57,7 @@ function openTile(t: ToolTile, navigation: any): void {
     return;
   }
   if (t.action === 'resume-coding' && t.project) {
-    openResumedCoding(t.project.id, t.project.name).catch(() => undefined);
+    openResumedCoding(t.project.id, t.project.name).catch((error) => Alert.alert('Could not resume coding', whatToTry(error)));
     return;
   }
   if (t.screen) target?.navigate?.(t.screen);

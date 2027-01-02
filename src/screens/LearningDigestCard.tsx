@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { learningKnowledgeDb } from '../learning/knowledgeDb';
 import { digestLines } from '../learning/digest';
 import { useLearningStore } from '../learning/store';
@@ -29,7 +30,7 @@ export const LearningDigestCard: React.FC<{ agentId: string; changed: number }> 
       </View>
       {lines.map((l) => <Text key={l} style={[styles.line, { color: colors.textSecondary }]}>{l}</Text>)}
       {newest.slice(0, 3).map((t) => <Text key={t} style={[styles.meta, { color: colors.textMuted }]}>{`Newest: ${t.slice(0, 140)}`}</Text>)}
-      <TouchableOpacity onPress={() => useLearningStore.getState().markLooked(agentId)} accessibilityRole="button" testID="learning-digest-seen">
+      <TouchableOpacity onPress={() => useLearningStore.getState().markLooked(agentId)} accessibilityRole="button" accessibilityLabel="Mark digest as read" testID="learning-digest-seen" style={styles.actionButton}>
         <Text style={[styles.action, { color: colors.primary }]}>Mark as read</Text>
       </TouchableOpacity>
     </View>
@@ -42,5 +43,6 @@ const styles = StyleSheet.create({
   title: { ...TYPOGRAPHY.body },
   line: { ...TYPOGRAPHY.bodySmall },
   meta: { ...TYPOGRAPHY.meta },
+  actionButton: { minHeight: SIZES.touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
   action: { ...TYPOGRAPHY.bodySmall, paddingVertical: SPACING.xs },
 });

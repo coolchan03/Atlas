@@ -20,7 +20,7 @@ export const BackgroundModelCard: React.FC<{ style?: object }> = ({ style }) => 
     const on = auto ? automatic : !automatic && (chosen ?? '') === (id ?? '');
     return (
       <TouchableOpacity key={id ?? 'none'} onPress={() => set({ backgroundModelId: auto ? undefined : id, autoBackgroundModel: auto })} accessibilityRole="radio" accessibilityState={{ selected: on }} testID={`background-model-${id ?? 'none'}`}
-        style={[st.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]}>
+        style={[st.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]} accessibilityLabel={`${label}${hint ? `. ${hint}` : ""}`}>
         <Text style={{ color: on ? colors.background : colors.text }}>{label}</Text>
         {!!hint && <Text style={[st.hint, { color: on ? colors.background : colors.textMuted }]}>{hint}</Text>}
       </TouchableOpacity>

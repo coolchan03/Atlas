@@ -60,11 +60,12 @@ export const ModelGpuTest: React.FC = () => {
           : 'Download a GGUF model first.'}
       </Text>
       <TextInput value={expected} onChangeText={rememberExpected} editable={!running} autoCapitalize="none" autoCorrect={false}
-        placeholder="Checksum (SHA-256) or download link, optional" placeholderTextColor={colors.textMuted} testID="model-gpu-test-expected"
+        placeholder="Checksum (SHA-256) or download link, optional" placeholderTextColor={colors.textMuted} testID="model-gpu-test-expected" accessibilityLabel="Expected checksum or download link (optional)"
         style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
       <Text style={[styles.line, { color: colors.textMuted }]}>Paste the SHA-256 from the download page, or the Hugging Face link you downloaded from, and the file is checked against it.</Text>
       {models.length > 1 && !running && models.map((m) => (
         <TouchableOpacity key={m.id} onPress={() => setPickedId(m.id)} testID={`model-gpu-test-pick-${m.id}`}
+          accessibilityRole="button" accessibilityLabel={`Test with ${m.fileName}`} accessibilityState={{ selected: m.id === model?.id }}
           style={[styles.pick, { borderColor: m.id === model?.id ? colors.primary : colors.border }]}>
           <Text style={[styles.body, { color: m.id === model?.id ? colors.primary : colors.textSecondary }]}>{m.fileName}</Text>
         </TouchableOpacity>
@@ -93,5 +94,5 @@ const styles = StyleSheet.create({
   line: { ...TYPOGRAPHY.meta },
   report: { ...TYPOGRAPHY.meta },
   input: { borderWidth: 1, padding: SPACING.sm, ...TYPOGRAPHY.meta },
-  pick: { borderWidth: 1, padding: SPACING.sm },
+  pick: { borderWidth: 1, padding: SPACING.sm, minHeight: 44, justifyContent: 'center' as const },
 });

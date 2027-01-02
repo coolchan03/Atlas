@@ -17,6 +17,7 @@ const net = require('node:net');
 const fs = require('node:fs');
 const path = require('node:path');
 const { runPs, lastJson } = require('./runps.cjs');
+const protectedPaths = require('./protectedPaths.cjs');
 
 const UV_ZIP = 'https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip';
 const VOICEBOX_ZIP = 'https://codeload.github.com/jamiepine/voicebox/zip/refs/heads/main';
@@ -143,6 +144,7 @@ function create(opts = {}) {
 
   const download = async (from, to) => {
     say(`Downloading ${from}`);
+    protectedPaths.assertNotProtected(to);
     const r = await deps.fetchFn(from);
     if (!r.ok) throw new Error(`The download from ${new URL(from).host} failed (HTTP ${r.status}).`);
     fs.mkdirSync(path.dirname(to), { recursive: true });

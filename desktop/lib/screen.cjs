@@ -16,6 +16,8 @@
  * - every action clears the look, so the next action needs a fresh after-action observation;
  * - typed text is capped and sent as literal characters (SendKeys specials are escaped), so text cannot become key combos.
  */
+const fs = require('node:fs');
+const path = require('node:path');
 const { runPs, lastJson } = require('./runps.cjs');
 const screenGeometry = require('./screenGeometry.cjs');
 const screenLease = require('./screenLease.cjs');
@@ -371,6 +373,52 @@ function keyPlan(combo) {
 function comboKeys(combo) {
   const plan = keyPlan(combo);
   return plan && plan.kind === 'sendkeys' ? plan.keys : null;
+}
+
+/** The Windows Start menu folders that hold an installed app's shortcut. */
+function startMenuDirs(env = process.env) {
+  const dirs = [];
+  if (env.APPDATA) dirs.push(path.join(env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
+  if (env.PROGRAMDATA) dirs.push(path.join(env.PROGRAMDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
+  return dirs;
+}
+
+/**
+ * Finds an installed app by name in the Start menu shortcuts, so an app that is not on PATH still opens.
+ * Matches the shortcut file name exactly (case-insensitive), with or without ".lnk". Returns its full path or null.
+ * Pure when dirs and fsImpl are given (tests).
+ */
+const START_MENU_EXTENSIONS = ['.lnk', '.url', '.appref-ms'];
+const START_MENU_FILE = /\.(lnk|url|appref-ms)$/i;
+
+function findStartMenuApp(name, { dirs = startMenuDirs(), fsImpl = fs, maxDepth = 3 } = {}) {
+  const wanted = String(name || '').trim().toLowerCase().replace(START_MENU_FILE, '');
+  if (!wanted || wanted.length > 120 || /[\\/:*?"<>|\x00-\x1f]/.test(wanted)) return null;
+  const wantedFiles = new Set(START_MENU_EXTENSIONS.map((ext) => `${wanted}${ext}`));
+  const visit = (dir, depth) => {
+    if (depth > maxDepth) return null;
+    let entries;
+    try { entries = fsImpl.readdirSync(dir, { withFileTypes: true }); } catch { return null; }
+    const sorted = [...entries].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    for (const entry of sorted) {
+      const entryName = String(entry.name);
+      if ((entry.isFile?.() || entry.isSymbolicLink?.()) && START_MENU_FILE.test(entryName) && wantedFiles.has(entryName.toLowerCase())) {
+        return path.join(dir, entryName);
+      }
+    }
+    for (const entry of sorted) {
+      if (entry.isDirectory?.()) {
+        const found = visit(path.join(dir, String(entry.name)), depth + 1);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  for (const dir of dirs) {
+    const found = visit(dir, 0);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** A target for launch: an app name, path or web address, without control characters or a leading option dash. */
@@ -762,7 +810,8 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
             windows: Array.isArray(data.windows) ? data.windows : [], at: atWall,
             leaseId: lease.leaseId, windowIdentity: identity,
           };
-          const image = capture ? await capture(base).catch(() => null) : null;
+          // Protected Windows surfaces (UAC, sign-in) are never captured or read as text: the person handles them by hand.
+          const image = capture && !isProtected ? await capture(base).catch(() => null) : null;
           assertAlive(token);
           let display = null;
           if (image) {
@@ -796,7 +845,10 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         checkObservation(req, false);
         assertControllable(look);
         const launch = launchRequest(req);
-        const input = { target: launch.target };
+        // An app name that is not on PATH (a Start menu app such as Spotify or Word) is opened through its shortcut.
+        const bareAppName = !/[\\/]/.test(launch.target) && !/^[a-z][a-z0-9+.-]*:/i.test(launch.target) && !/\.[a-z0-9]{1,5}$/i.test(launch.target);
+        const shortcut = bareAppName ? findStartMenuApp(launch.target) : null;
+        const input = { target: shortcut || launch.target };
         if (launch.argumentList) input.argumentList = launch.argumentList;
         if (launch.workingFolder) input.workingFolder = launch.workingFolder;
         lastJson(await exec(LAUNCH_SCRIPT, input, { timeoutMs: 20000 }));
@@ -871,12 +923,23 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
           x = t.x;
           y = t.y;
           target = elementAtPoint(current, x, y);
+        } else {
+          // No point given: scroll in the middle of the active window, not wherever the mouse happens to be.
+          const scr = current.screen || { x: 0, y: 0, w: 1920, h: 1080 };
+          const wb = current.windowBounds;
+          const rawX = wb && wb.w > 0 ? Math.round(wb.x + wb.w / 2) : Math.round((scr.x || 0) + (scr.w || 0) / 2);
+          const rawY = wb && wb.h > 0 ? Math.round(wb.y + wb.h / 2) : Math.round((scr.y || 0) + (scr.h || 0) / 2);
+          const cx = Math.min((scr.x || 0) + (scr.w || 1920) - 1, Math.max(scr.x || 0, rawX));
+          const cy = Math.min((scr.y || 0) + (scr.h || 1080) - 1, Math.max(scr.y || 0, rawY));
+          const t = clickTarget(current, { x: cx, y: cy });
+          x = t.x;
+          y = t.y;
         }
         await requireFresh(current, target, target ? { x, y } : null);
         lastJson(await exec(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen, display: current?.display?.physical }));
         const after = await readAfter(current);
         clearLook(); // the content may have moved: the next action needs a fresh look
-        return { scrolled: direction, times, observationRequired: true, after };
+        return { scrolled: direction, times, x, y, observationRequired: true, after };
       });
     },
     async drag(req) {
@@ -1011,6 +1074,7 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
 
 module.exports = {
   create, clickTarget, comboKeys, keyPlan, literalKeys, launchTarget, launchArgs, launchRequest, quoteWindowsArg, windowAction,
+  startMenuDirs, findStartMenuApp,
   windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE, MAX_CLIPBOARD,
   hostRequest, elementAtPoint, verifyFreshObservation, STALE_LOOK_ERROR, protectedWindow, sameMonitorList, sameDisplays, PROTECTED_WINDOW_ERROR,
   screenError: screenLease.screenError,

@@ -24,5 +24,7 @@ it('shows what passed, failed and was skipped, with the reasons', async () => {
   expect(view.getByText('No vision model is loaded.')).toBeTruthy();
   expect(view.getByTestId('selfcheck-a')).toBeTruthy();
   expect(view.getByTestId('selfcheck-build-provenance')).toBeTruthy();
+  expect(view.getByTestId('release-check')).toBeTruthy();
+  expect(view.getByTestId('release-check-summary')).toBeTruthy();
   expect(String(view.getByTestId('selfcheck-build-line-0').props.children)).toBe('Source commit: not recorded in this build');
 });

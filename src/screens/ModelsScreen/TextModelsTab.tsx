@@ -221,7 +221,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
         <TouchableOpacity accessibilityLabel="Back" accessibilityRole="button" onPress={onBack} testID="model-detail-back" style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, styles.flex1]} numberOfLines={1}>{selectedModel.name}</Text>
+        <Text style={[styles.title, styles.flex1]} numberOfLines={1} accessibilityRole="header">{selectedModel.name}</Text>
       </View>
       <Card style={styles.modelInfoCard}>
         <View style={styles.authorRow}>
@@ -255,7 +255,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
           <Text style={styles.deviceBannerText}>{'GPU acceleration is not yet supported on Pixel 10. Models will run on CPU. Support coming soon.'}</Text>
         </Card>
       )}
-      <Text style={styles.sectionTitle}>Available Files</Text>
+      <Text style={styles.sectionTitle} accessibilityRole="header">Available Files</Text>
       {selectedModel.id !== LITERT_PARENT_ID && (
         <Text style={styles.sectionSubtitle}>
           Choose a quantization level. Q4_K_M is recommended for mobile.
@@ -345,7 +345,8 @@ const SortPanel: React.FC<SortPanelProps> = ({ filterState, setSortOption, style
   <View style={styles.filterExpandedContent}>
     <View style={styles.filterChipWrap}>
       {SORT_OPTIONS.map(option => (
-        <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.sort === option.key && styles.filterChipActive]} onPress={() => setSortOption(option.key)}>
+        <TouchableOpacity key={option.key} style={[styles.filterChip, filterState.sort === option.key && styles.filterChipActive]} onPress={() => setSortOption(option.key)}
+          accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: filterState.sort === option.key }}>
           <Icon name={option.icon} size={12} color={filterState.sort === option.key ? colors.primary : colors.textSecondary} />
           <Text style={[styles.filterChipText, filterState.sort === option.key && styles.filterChipTextActive]}>{option.label}</Text>
         </TouchableOpacity>
@@ -416,6 +417,7 @@ export const TextModelsTab: React.FC<Props> = (props) => {
           onChangeText={setSearchQuery}
           onSubmitEditing={handleSearch}
           returnKeyType="search"
+          autoCorrect={false}
           accessibilityLabel="Search models"
           testID="search-input"
         />

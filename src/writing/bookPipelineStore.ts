@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { registerProjectCleaner } from '../stores/storeRefs';
 import {
   emptyPipeline, finishStage, normalizePipeline, startStage,
   type BookEditorialArtifacts, type BookPipeline, type BookStage, type StageMove,
@@ -51,3 +52,13 @@ export const useBookPipeline = create<State>()(persist((set, get) => {
     return { ...current, pipelines, artifacts: stored.artifacts ?? {} };
   },
 }));
+
+registerProjectCleaner('book-pipeline', (projectId) => {
+  useBookPipeline.setState((state: any) => {
+    const pipelines = { ...state.pipelines };
+    delete pipelines[projectId];
+    const artifacts = { ...(state.artifacts ?? {}) };
+    delete artifacts[projectId];
+    return { pipelines, artifacts };
+  });
+});

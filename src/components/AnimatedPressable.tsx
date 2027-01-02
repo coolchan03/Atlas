@@ -51,6 +51,8 @@ export function AnimatedPressable({
   accessibilityValue,
   accessibilityHint,
 }: AnimatedPressableProps) {
+  const resolvedRole = accessibilityRole ?? (onPress || onLongPress ? 'button' : undefined);
+  const resolvedState = disabled ? { ...accessibilityState, disabled: true } : accessibilityState;
   const scale = useSharedValue(1);
   const reducedMotion = useMotionReduced();
 
@@ -92,8 +94,8 @@ export function AnimatedPressable({
       testID={testID}
       hitSlop={hitSlop}
       accessibilityLabel={accessibilityLabel}
-      accessibilityRole={accessibilityRole}
-      accessibilityState={accessibilityState}
+      accessibilityRole={resolvedRole}
+      accessibilityState={resolvedState}
       accessibilityValue={accessibilityValue}
       accessibilityHint={accessibilityHint}
       style={[animatedStyle, styles.base, disabled && styles.disabled, style]}

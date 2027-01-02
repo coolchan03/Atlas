@@ -96,6 +96,10 @@ jest.mock('../../../src/services', () => ({
   },
 }));
 
+jest.mock('../../../src/design/motion', () => ({
+  useMotionReduced: jest.fn(() => false),
+}));
+
 jest.mock('../../../src/stores/remoteServerStore', () => ({
   useRemoteServerStore: Object.assign(
     jest.fn((selector?: any) => {
@@ -122,6 +126,8 @@ const navigation = {
 describe('OnboardingScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    const { useMotionReduced } = require('../../../src/design/motion');
+    (useMotionReduced as jest.Mock).mockReturnValue(false);
   });
 
   it('renders first slide content', () => {
@@ -138,11 +144,25 @@ describe('OnboardingScreen', () => {
     expect(getByText('Everything stays local')).toBeTruthy();
   });
 
-  it('shows navigation dots', () => {
-    const { getByTestId } = render(
+  it('shows navigation dots with a screen reader page label', () => {
+    const { getByTestId, getByLabelText } = render(
       <OnboardingScreen navigation={navigation} />,
     );
     expect(getByTestId('onboarding-screen')).toBeTruthy();
+    expect(getByLabelText('Page 1 of 2')).toBeTruthy();
+  });
+
+  it('marks each slide title as a header for screen readers', () => {
+    const { getAllByRole } = render(<OnboardingScreen navigation={navigation} />);
+    expect(getAllByRole('header').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows slides without entrance timings when reduced motion is on', () => {
+    const { useMotionReduced } = require('../../../src/design/motion');
+    const { withTiming } = require('react-native-reanimated');
+    (useMotionReduced as jest.Mock).mockReturnValue(true);
+    render(<OnboardingScreen navigation={navigation} />);
+    expect(withTiming).not.toHaveBeenCalled();
   });
 
   it('shows Next button on first slide', () => {

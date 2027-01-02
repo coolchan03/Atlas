@@ -29,7 +29,7 @@ export const AddExistingChatSheet: React.FC<Props> = ({ visible, candidates, onP
               data={candidates}
               keyExtractor={(c) => c.id}
               renderItem={({ item }) => (
-                <TouchableOpacity onPress={() => onPick(item.id)} style={[styles.row, { borderColor: colors.border }]} testID={`add-chat-${item.id}`} accessibilityRole="button">
+                <TouchableOpacity onPress={() => onPick(item.id)} style={[styles.row, { borderColor: colors.border }]} testID={`add-chat-${item.id}`} accessibilityRole="button" accessibilityLabel={`Add chat ${item.title}`}>
                   <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
                   <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>{item.projectName ? `In ${item.projectName}` : 'Not in a project'}</Text>
                 </TouchableOpacity>

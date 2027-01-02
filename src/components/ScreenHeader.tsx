@@ -39,7 +39,7 @@ export const ScreenHeader: React.FC<Props> = ({ title, left, right, colors: give
         <Icon name="arrow-left" size={22} color={colors.text} />
       </TouchableOpacity>
       {left}
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]} numberOfLines={2}>{title}</Text>
       {right}
       <ConnectButton title={title} />
     </View>

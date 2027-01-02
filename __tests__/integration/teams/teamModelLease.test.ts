@@ -1,7 +1,5 @@
-import { modelTargetKey, targetsCanRunTogether, withFrozenAgentModel, type ModelWorld } from '../../../src/agents/agentModel';
-import { parallelLimitForTeam } from '../../../src/teams/runner';
+import { withFrozenAgentModel, type ModelWorld } from '../../../src/agents/agentModel';
 import type { Agent } from '../../../src/stores/agentStore';
-import type { Team } from '../../../src/teams/types';
 
 const world = (over: Partial<ModelWorld> = {}): ModelWorld => ({
   localModels: [{ id: 'local-1' }, { id: 'local-2' }],
@@ -62,20 +60,5 @@ describe('N03/F09 frozen per-member model routing', () => {
     expect(maxRunning).toBe(2);
     expect(globalChanges).toBe(0);
     expect(seen.sort()).toEqual(['s1:r1', 's2:r2']);
-  });
-
-  it('clamps parallel concurrency unless every member has an explicit remote model target', () => {
-    const team = (members: Team['members'], maxParallel?: number): Pick<Team, 'members' | 'maxParallel'> => ({ members, maxParallel });
-    const agents = [agent('localA', 'local-1') as Agent, agent('localB', 'local-2') as Agent, agent('remoteA', 'r1') as Agent, agent('remoteB', 'r2') as Agent];
-    expect(parallelLimitForTeam(team([member('a')]), agents)).toBe(1);
-    expect(modelTargetKey('remoteA', world(), agents)).toBe('remote:s1:r1');
-    expect(targetsCanRunTogether('remote:s1:r1', 'remote:s2:r2')).toBe(true);
-    expect(targetsCanRunTogether('local:local-1', 'remote:s1:r1')).toBe(false);
-    expect(parallelLimitForTeam(team([member('a', 'remoteA'), member('b', 'remoteA')], 3), agents, world())).toBe(3);
-    expect(parallelLimitForTeam(team([member('a', 'remoteA'), member('b', 'remoteB')], 3), agents, world())).toBe(3);
-    expect(parallelLimitForTeam(team([member('a', 'localA'), member('b', 'localB')], 3), agents, world())).toBe(1);
-    expect(parallelLimitForTeam(team([member('a', 'localA'), member('b', 'remoteA')], 3), agents, world())).toBe(1);
-    // Agents with no preferred model share the process-wide active remote selection: keep them serialized.
-    expect(parallelLimitForTeam(team([member('a'), member('b')], 2), agents, world({ activeRemoteModelId: 'r1' }))).toBe(1);
   });
 });

@@ -53,11 +53,11 @@ export function AtlasTechTree() {
     {TECH_TREE.map(tech=>{
       const done=unlocked.includes(tech.id), prerequisites=tech.requires.every(id=>unlocked.includes(id));
       const enabled=!done&&prerequisites&&tech.cost<=science&&!won;
-      return <TouchableOpacity key={tech.id} disabled={!enabled} onPress={()=>research(tech)} style={[uiStyles.techRow, { borderColor:colors.border, backgroundColor:colors.surface, opacity: enabled||done ? OPACITY_1 : OPACITY_0_55 }]}>
+      return <TouchableOpacity key={tech.id} disabled={!enabled} onPress={()=>research(tech)} style={[uiStyles.techRow, { borderColor:colors.border, backgroundColor:colors.surface, opacity: enabled||done ? OPACITY_1 : OPACITY_0_55 }]} accessibilityLabel={`${done ? "Researched" : "Research"}: ${tech.name}, cost ${tech.cost} science${!enabled && !done ? ", not available" : ""}`}>
         <Text style={[{ color:colors.text }, uiStyles.techTitle]}>{done?'Researched: ':prerequisites?'':'Locked: '}{tech.name} · {tech.cost} science</Text>
         <Text style={[{ color:colors.textSecondary }, uiStyles.techMeta]}>{done?'Researched':tech.requires.length?`Requires: ${tech.requires.map(id=>TECH_TREE.find(t=>t.id===id)?.name).join(', ')}`:'Available from the start'}</Text>
       </TouchableOpacity>;
     })}
-    <TouchableOpacity onPress={restart} style={[uiStyles.restartButton, { backgroundColor:colors.surface }, uiStyles.restartBox]}><Text style={[{ color:colors.text }, uiStyles.centeredText]}>Restart civilization</Text></TouchableOpacity>
+    <TouchableOpacity onPress={restart} style={[uiStyles.restartButton, { backgroundColor:colors.surface }, uiStyles.restartBox]} accessibilityLabel="Restart civilization"><Text style={[{ color:colors.text }, uiStyles.centeredText]}>Restart civilization</Text></TouchableOpacity>
   </View>;
 }

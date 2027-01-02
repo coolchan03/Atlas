@@ -17,34 +17,36 @@ import {
 import { EmptyState } from '../components/EmptyState';
 import { ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ConnectButton } from '../connect/ConnectButton';
 
 const COLOR_FFF = ON_COLOR;
 const uiStyles = StyleSheet.create({
   flexOne: { flex: 1 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
-  backButton: { marginRight: SPACING.md },
+  headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md + SPACING.xxs, borderBottomWidth: 1 },
+  backButton: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center', marginRight: SPACING.sm },
   headerTitle: { ...TYPOGRAPHY.h2, flex: 1 },
-  articleContent: { padding: 18, paddingBottom: 100 },
+  articleContent: { padding: SPACING.lg + SPACING.xxs, paddingBottom: SPACING.xxl * 3 + SPACING.xs },
   articleTitle: { fontSize: FONT_SIZE.subtitle, lineHeight: 24 },
-  listContent: { padding: SPACING.lg, paddingBottom: 120 },
+  listContent: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 3 + SPACING.xl },
   section: { marginBottom: SPACING.md },
   sectionTitle: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
-  description: { fontSize: FONT_SIZE.compact, lineHeight: 19, marginTop: 6 },
+  description: { fontSize: FONT_SIZE.compact, lineHeight: 19, marginTop: SPACING.xs + SPACING.xxs },
   topGap: { marginTop: SPACING.md },
-  button: { borderRadius: 8, padding: SPACING.md, alignItems: 'center' },
+  button: { borderRadius: 8, padding: SPACING.md, alignItems: 'center', minHeight: SIZES.touchTarget },
   buttonText: { color: COLOR_FFF, fontWeight: '400' },
-  categoryTitle: { fontSize: FONT_SIZE.compact, marginBottom: 6 },
+  categoryTitle: { fontSize: FONT_SIZE.compact, marginBottom: SPACING.xs + SPACING.xxs },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },
   categoryRowText: { flex: 1, marginHorizontal: SPACING.md },
   small: { fontSize: FONT_SIZE.small },
-  chevron: { marginLeft: SPACING.sm, padding: SPACING.xs },
+  chevron: { marginLeft: SPACING.xs, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   articleRow: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400', marginBottom: SPACING.sm },
   row: { flexDirection: 'row' },
-  rowButton: { borderRadius: 8, padding: 10 },
+  rowButton: { borderRadius: 8, padding: SPACING.sm + SPACING.xxs, minHeight: SIZES.touchTarget },
   mlSmall: { marginLeft: SPACING.sm },
-  openButton: { borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
-  articleListRow: { paddingVertical: 10, borderBottomWidth: 1 },
+  openButton: { borderRadius: 8, paddingHorizontal: SPACING.md + SPACING.xxs, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  articleListRow: { paddingVertical: SPACING.sm + SPACING.xxs, borderBottomWidth: 1 },
+  retryButton: { marginTop: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   errorCard: { borderWidth: 1 },
   articleRowTitle: { fontSize: FONT_SIZE.bodyLarge },
   articleRowMeta: { fontSize: FONT_SIZE.compact },
@@ -146,12 +148,12 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
     return () => sub.remove();
   }, [article]));
 
-  const card = { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 12 };
+  const card = { backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md + SPACING.xxs, marginBottom: SPACING.md };
   return (
     <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
       {!embedded && (!inWideFrame || article) && (
         <View style={[uiStyles.headerRow, { borderBottomColor: colors.border }]}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => (article ? setArticle(null) : navigation.goBack())} style={uiStyles.backButton}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity accessibilityLabel={article ? 'Back to library' : 'Go back'} accessibilityRole="button" testID="offline-back" onPress={() => (article ? setArticle(null) : navigation.goBack())} style={uiStyles.backButton}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
           <Text style={[{ color: colors.text }, uiStyles.headerTitle]} numberOfLines={1}>{article ? article.title : 'Offline library'}</Text>
           {(busy || !!busyUri) && <ActivityIndicator color={colors.primary} />}
           <ConnectButton />
@@ -169,7 +171,7 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
             <Text style={[{ color: colors.textSecondary }, uiStyles.description]}>
               Download add-ons below, or add Kiwix .zim files you already have on this device (the PC build script saves them in the 10_Kiwix folder) - those stay where they are. Then turn on "Offline library" in an agent's tools (or the chat tools menu) and the AI can look things up with no internet.
             </Text>
-            <TouchableOpacity onPress={add} disabled={busy} style={[uiStyles.topGap, { backgroundColor: colors.primary }, uiStyles.button]}>
+            <TouchableOpacity onPress={add} disabled={busy} accessibilityRole="button" accessibilityLabel="Add .zim files from this device" accessibilityState={{ disabled: busy, busy }} testID="offline-add" style={[uiStyles.topGap, { backgroundColor: colors.primary }, uiStyles.button]}>
               <Text style={uiStyles.buttonText}>Add .zim files from this device</Text>
             </TouchableOpacity>
           </View>
@@ -195,7 +197,7 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
           {deleteState && (
             <View style={[card, uiStyles.errorCard, { borderColor: colors.error }]} testID="offline-delete-error" accessibilityRole="alert">
               <Text style={[{ color: colors.error }, uiStyles.small]}>{deleteState.message}</Text>
-              <TouchableOpacity onPress={retryDelete} accessibilityRole="button" testID="offline-delete-retry" style={uiStyles.topGap}>
+              <TouchableOpacity onPress={retryDelete} accessibilityRole="button" accessibilityLabel="Retry removing library entry" testID="offline-delete-retry" style={uiStyles.retryButton}>
                 <Text style={[{ color: colors.primary }, uiStyles.small]}>Retry</Text>
               </TouchableOpacity>
             </View>
@@ -207,16 +209,18 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
               <View style={uiStyles.row}>
                 <TextInput
                   value={q} onChangeText={setQ} onSubmitEditing={doSearch} returnKeyType="search"
+                  accessibilityLabel="Search offline library"
                   placeholder="e.g. tetanus, solar charge controller" placeholderTextColor={colors.textMuted}
                   style={[uiStyles.flexOne, { backgroundColor: colors.background, color: colors.text }, uiStyles.rowButton]}
                 />
-                <TouchableOpacity accessibilityLabel="Search" onPress={doSearch} style={[uiStyles.mlSmall, { backgroundColor: colors.primary }, uiStyles.openButton]}>
+                <TouchableOpacity accessibilityLabel="Search offline library" accessibilityRole="button" testID="offline-search" onPress={doSearch} style={[uiStyles.mlSmall, { backgroundColor: colors.primary }, uiStyles.openButton]}>
                   <Icon name="search" size={18} color={ON_COLOR} />
                 </TouchableOpacity>
               </View>
               {hits?.length === 0 && <EmptyState icon="search" title="No results" body="Try a different word, or check the spelling." />}
               {hits?.map((h, i) => (
                 <TouchableOpacity key={`${h.uri}-${h.path}-${i}`} style={[uiStyles.articleListRow, { borderBottomColor: colors.border }]}
+                  accessibilityRole="button" accessibilityLabel={`Open ${h.title} from ${h.library}`}
                   onPress={async () => { setBusy(true); try { setArticle(await readArticle(h.uri, h.path, 60000)); } catch (e: any) { Alert.alert('Could not open', whatToTry(e)); } finally { setBusy(false); } }}>
                   <Text style={[{ color: colors.text }, uiStyles.articleRowTitle]}>{h.title}</Text>
                   <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{h.library}</Text>

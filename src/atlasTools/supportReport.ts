@@ -5,7 +5,7 @@ import { logIgnored } from '../utils/logIgnored';
  * the previous session (which is what explains a crash). The formatter is pure and tested; the gatherer reads the running app.
  */
 import { appLogLines, previousSessionLog, type AppLogLine } from '../utils/appLog';
-import { redactForSharing } from '../utils/explainError';
+import { diagnosticsFor, redactForSharing } from '../utils/explainError';
 import { knownSecretValues } from '../secrets/knownSecrets';
 
 const MAX_CHARS = 220_000;
@@ -87,4 +87,24 @@ export async function shareSupportReport(): Promise<boolean> {
     await RNFS.writeFile(path, text, 'utf8');
     return await shareItem({ file: path, title: 'Atlantis logs' });
   } catch { return await shareItem({ text, title: 'Atlantis logs' }); }
+}
+
+/** Pure text for an error share: the plain explanation and redacted detail, then the redacted logs when available. */
+export function formatErrorReport(title: string, err: unknown, supportReport = ''): string {
+  const detail = diagnosticsFor(err, title);
+  return supportReport ? `${detail}\n\n${supportReport}` : detail;
+}
+
+/** Shares one error with the same redacted logs as "Share all logs", without opening Settings. */
+export async function shareErrorReport(title: string, err: unknown): Promise<boolean> {
+  let support = '';
+  try { support = await gatherSupportReport(); } catch { support = ''; }
+  const text = formatErrorReport(title, err, support);
+  const { shareItem } = require('../utils/shareItem');
+  try {
+    const RNFS = require('react-native-fs');
+    const path = `${RNFS.CachesDirectoryPath}/atlas-error.txt`;
+    await RNFS.writeFile(path, text, 'utf8');
+    return await shareItem({ file: path, title: 'Atlantis error details' });
+  } catch { return await shareItem({ text, title: 'Atlantis error details' }); }
 }

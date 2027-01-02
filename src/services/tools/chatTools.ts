@@ -63,14 +63,14 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remem
  * code and steps). Platform-only tools are filtered out when the model's tool list is built.
  */
 export const AGENT_MODE_TOOL_IDS: string[] = [
-  'screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'screen_clipboard', 'email',
+  'screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'screen_clipboard', 'email', 'move_file', 'copy_file', 'create_folder',
   'run_shell', 'query_database', 'git_pull_request', 'open_in_vscode', 'clipboard_copy', 'share_text',
-  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_tabs', 'browse_autofill', 'check_page',
+  'browse_open', 'browse_read', 'browse_click', 'browse_click_text', 'browse_type', 'browse_fill', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_tabs', 'browse_autofill', 'browse_wait', 'check_page',
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',
   'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'ask_person',
   'manage_document', 'list_files', 'search_code', 'debug_code',
   'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'save_skill', 'delegate_task', 'start_role', 'role_status', 'answer_role', 'stop_role',
-  'open_widget', 'web_search', 'agent_reach', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
+  'open_widget', 'web_search', 'agent_reach', 'read_url', 'deep_research', 'goal', 'get_current_datetime', 'analysis',
   'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
   'list_checkpoints', 'checkpoint_diff', 'restore_checkpoint', 'export_trajectory', 'improve_skill', 'x_search', 'ssh_hosts', 'ssh_exec', 'ssh_transfer',
   'calendar_helper', 'business_playbook', 'business_desk',
@@ -98,7 +98,7 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'people', label: 'People to keep in touch with', hint: 'A private list of people: who they are, what was said, what to do next, and who is due for a check-in. Stays on this device', tools: ['people_crm'] },
   { id: 'games', label: 'Games', hint: 'A character sheet for text adventures and tabletop games: hit points, items and allies kept outside the chat', tools: ['game_sheet'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
-  { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_tabs', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
+  { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_click_text', 'browse_type', 'browse_fill', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_tabs', 'browse_autofill', 'browse_wait', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
   { id: 'phone', label: typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost ? 'This PC' : 'Phone', hint: 'Location, places on your offline maps, battery and storage, asking the person a question, copying and sharing text, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'ask_person', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
   ...EXTRA_TOOL_GROUPS,
 ];

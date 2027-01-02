@@ -30,10 +30,8 @@ const Results: React.FC<{ out: Output }> = ({ out }) => {
             <View>
               {[t.columns, ...t.rows.slice(0, 200)].map((row, r) => (
                 // Rows have no id of their own; the order never changes.
-                // eslint-disable-next-line react/no-array-index-key
                 <View key={r} style={[styles.row, { borderColor: colors.border }]}>
                   {row.map((value, c) => (
-                    // eslint-disable-next-line react/no-array-index-key
                     <Text key={c} style={[styles.cell, { color: r ? colors.text : colors.textSecondary }]} selectable>{value}</Text>
                   ))}
                 </View>
@@ -76,6 +74,7 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
   return (
     <View style={styles.stack}>
       <Text style={[styles.headline, { color: colors.text }]}>{method.title}</Text>
+      {!!method.branch && <Text style={[styles.branch, { color: colors.primary }]} testID="analysis-branch">{method.branch}</Text>}
       <Text style={[styles.note, { color: colors.textSecondary }]}>{method.summary}</Text>
       {method.id === 'element' && <PeriodicTable picked={values.element} onPick={(e) => pick(e.symbol)} />}
       {method.fields.map((f) => (
@@ -90,7 +89,7 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
       <Button title="Run" onPress={() => run()} testID="analysis-run" />
       <Button title="Fill in the example" variant="outline" onPress={() => { setValues(exampleValues(method)); setOut(null); setError(''); }} testID="analysis-example" />
       {Object.values(values).some(Boolean) && <Button title="Clear" variant="ghost" onPress={clear} testID="analysis-clear" />}
-      {!!error && <Text style={[styles.note, { color: colors.error }]} testID="analysis-error">{error}</Text>}
+      {!!error && <Text accessibilityRole="alert" style={[styles.note, { color: colors.error }]} testID="analysis-error">{error}</Text>}
       {out && <><Results out={out} /><CopyButton text={markdown(method.title, out)} label="Copy the result" testID="analysis-copy" /><ExplainResults title={method.title} results={() => markdown(method.title, out, 40)} /><Button title="Save the report" variant="outline" onPress={save} testID="analysis-save" /></>}
     </View>
   );
@@ -106,22 +105,26 @@ export const AnalysisToolsScreen: React.FC<{ route?: { params?: { method?: strin
   const [find, setFind] = useState('');
   const recent = useKept((s) => s.recents['analysis-methods']);
   const wanted = find.trim().toLowerCase();
+  const haystack = (m: Method) => `${m.title} ${m.branch ?? ''} ${m.summary}`.toLowerCase();
+  const matches = (m: Method) => !wanted || haystack(m).includes(wanted);
+  const recentMethods = (recent ?? []).map(methodById).filter((m): m is Method => !!m && matches(m));
   const groups = [
-    ...(wanted || !recent?.length ? [] : [{ group: 'Used recently', methods: recent.map(methodById).filter((m): m is Method => !!m) }]),
-    ...METHOD_GROUPS.map((group) => ({ group: group as string, methods: METHODS.filter((m) => m.group === group && (!wanted || `${m.title} ${m.summary}`.toLowerCase().includes(wanted))) })),
+    ...(!wanted && recentMethods.length ? [{ group: 'Used recently', methods: recentMethods }] : []),
+    ...METHOD_GROUPS.map((group) => ({ group: group as string, methods: METHODS.filter((m) => m.group === group && matches(m)) })),
   ].filter((g) => g.methods.length > 0);
   const list = (
     <View style={[styles.stack, wide.isWide && styles.side]}>
-      <TextInput value={find} onChangeText={setFind} placeholder="Find a method" placeholderTextColor={colors.textMuted} autoCapitalize="none" accessibilityLabel="Find a method" testID="analysis-search"
+      <TextInput value={find} onChangeText={setFind} placeholder="Find a method" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} returnKeyType="search" accessibilityLabel="Find a method" testID="analysis-search"
         style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
-      {!!wanted && !groups.length && <Text style={[styles.note, { color: colors.textSecondary }]}>No method matches that.</Text>}
+      {!!wanted && !groups.length && <Text accessibilityLiveRegion="polite" testID="analysis-no-match" style={[styles.note, { color: colors.textSecondary }]}>No method matches that.</Text>}
       {groups.map(({ group, methods }) => (
         <View key={group} style={[styles.box, { borderColor: colors.border }]}>
           <Text style={[styles.note, { color: colors.textSecondary }]}>{group}</Text>
           {methods.map((m) => (
             <TouchableOpacity key={m.id} onPress={() => setMethod(m)} style={[styles.item, { borderColor: colors.border }]} testID={group === 'Used recently' ? `analysis-recent-${m.id}` : `analysis-method-${m.id}`}
-              accessibilityRole="button" accessibilityState={{ selected: method?.id === m.id }}>
+              accessibilityRole="button" accessibilityLabel={m.title} accessibilityState={{ selected: method?.id === m.id }}>
               <Text style={[styles.title, { color: method?.id === m.id ? colors.primary : colors.text }]}>{m.title}</Text>
+              {!!m.branch && <Text style={[styles.branch, { color: colors.textSecondary }]}>{m.branch}</Text>}
               {!wide.isWide && <Text style={[styles.note, { color: colors.textSecondary }]}>{m.summary}</Text>}
             </TouchableOpacity>
           ))}
@@ -163,6 +166,7 @@ const styles = StyleSheet.create({
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget },
   multiline: { minHeight: 120, textAlignVertical: 'top' },
   headline: { ...TYPOGRAPHY.h3 },
+  branch: { ...TYPOGRAPHY.meta, textTransform: 'uppercase' as const, letterSpacing: 0.8 },
   title: { ...TYPOGRAPHY.body },
   note: { ...TYPOGRAPHY.bodySmall },
   row: { flexDirection: 'row', borderBottomWidth: 1 },

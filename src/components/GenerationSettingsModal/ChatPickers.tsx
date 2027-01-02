@@ -10,6 +10,7 @@ import { CHAT_TONES, type ChatTonePreset } from '../../services/chatTone';
 import type { Conversation } from '../../types';
 import { whatToTry } from '../../utils/whatToTry';
 import { FONT_SIZE } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 type Option = { id: string; label: string };
 
@@ -22,7 +23,7 @@ export const ChipPicker: React.FC<{ title: string; active: string; options: Opti
         {options.map((o) => {
           const selected = active === o.id;
           return (
-            <TouchableOpacity key={o.id || 'default'} accessibilityRole="radio" accessibilityState={{ selected }}
+            <TouchableOpacity key={o.id || 'default'} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected }}
               onPress={() => onChoose(o.id)} style={selected ? styles.chipOn : styles.chip}>
               <Text style={selected ? styles.chipTextOn : styles.chipText}>{o.label}</Text>
             </TouchableOpacity>
@@ -57,7 +58,7 @@ export const ChatPickers: React.FC<{ conv: Conversation }> = ({ conv }) => {
 };
 
 const makeStyles = (colors: ThemeColors) => {
-  const chip = { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 };
+  const chip = { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, minHeight: SIZES.touchTarget, justifyContent: 'center' as const };
   return {
     box: { backgroundColor: colors.surface, borderRadius: 10, padding: 12, marginBottom: 12 },
     title: { color: colors.text, fontWeight: '400' as const },

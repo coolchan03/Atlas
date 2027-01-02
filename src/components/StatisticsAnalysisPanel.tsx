@@ -38,8 +38,7 @@ const Chip: React.FC<{ label: string; selected: boolean; onPress: () => void; te
   return (
     <TouchableOpacity
       onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected, checked: selected }} testID={testID}
-      style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.surfaceHover : colors.surface }]}
-    >
+      style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.surfaceHover : colors.surface }]} accessibilityLabel={label}>
       <Text style={[styles.chipText, { color: selected ? colors.primary : colors.text }]}>{label}</Text>
     </TouchableOpacity>
   );

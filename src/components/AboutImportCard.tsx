@@ -56,7 +56,7 @@ export const AboutImportCard: React.FC = () => {
         Paste one long answer: a summary from another assistant, a bio, anything. The model on this device condenses it into short facts you can read and remove below, or you can keep every sentence. Each chat uses only the facts that fit the message.
       </Text>
       <TextInput testID="about-import-text" value={text} onChangeText={(v) => setText(v.slice(0, MAX_PROFILE_CHARS))} multiline placeholder="Paste or write it here" placeholderTextColor={colors.textMuted}
-        style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
+        style={[styles.input, { borderColor: colors.border, color: colors.text }]}  accessibilityLabel="About you text to summarise" />
       <Button title={busy ?? 'Summarise and save'} onPress={() => { summarise().catch(logIgnored('about summarise')); }} disabled={!text.trim() || !!busy} testID="about-import-summarise" />
       <Button title="Save every sentence" onPress={save} disabled={!text.trim() || !!busy} testID="about-import-save" />
       {result ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="about-import-result">{result}</Text> : null}

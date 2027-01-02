@@ -10,19 +10,19 @@ const createLayoutStyles = (colors: ThemeColors) => ({
     flex: 1,
   },
   content: {
-    padding: 20,
-    paddingBottom: 32,
+    padding: SPACING.lg + SPACING.xs,
+    paddingBottom: SPACING.xxl,
   },
   header: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
-    marginBottom: 20,
+    marginBottom: SPACING.lg + SPACING.xs,
   },
   headerLeft: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 8,
+    gap: SPACING.sm,
   },
   crownButton: {
     width: 32,
@@ -46,13 +46,13 @@ const createLayoutStyles = (colors: ThemeColors) => ({
   agentModeCard: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 12,
+    gap: SPACING.md,
     backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.primary,
-    padding: 14,
-    marginBottom: 16,
+    padding: SPACING.md + SPACING.xxs,
+    marginBottom: SPACING.lg,
   },
   agentModeIcon: {
     width: 36,
@@ -72,27 +72,27 @@ const createLayoutStyles = (colors: ThemeColors) => ({
   agentModeText: {
     ...TYPOGRAPHY.bodySmall,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
 });
 const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   modelsRow: {
     flexDirection: 'row' as const,
-    gap: 16,
-    marginBottom: 20,
+    gap: SPACING.lg,
+    marginBottom: SPACING.lg + SPACING.xs,
   },
   modelCard: {
     flex: 1,
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 16,
+    padding: SPACING.lg,
     ...shadows.small,
   },
   modelCardHeader: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
-    marginBottom: 8,
+    gap: SPACING.xs + SPACING.xxs,
+    marginBottom: SPACING.sm,
   },
   modelCardLabel: {
     ...TYPOGRAPHY.labelSmall,
@@ -108,18 +108,18 @@ const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   modelCardNameRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
+    gap: SPACING.xs + SPACING.xxs,
   },
   remoteBadge: {
     backgroundColor: colors.surfaceLight,
     borderRadius: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.xxs,
   },
   modelCardMeta: {
     ...TYPOGRAPHY.meta,
     color: colors.textMuted,
-    marginTop: 3,
+    marginTop: SPACING.xxs,
   },
   modelCardEmpty: {
     ...TYPOGRAPHY.h3,
@@ -128,15 +128,15 @@ const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   modelCardLoading: {
     ...TYPOGRAPHY.bodySmall,
     color: colors.primary,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
   ejectAllButton: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    gap: 8,
-    paddingVertical: 12,
-    marginBottom: 20,
+    gap: SPACING.sm,
+    paddingVertical: SPACING.md,
+    marginBottom: SPACING.lg + SPACING.xs,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
@@ -148,7 +148,7 @@ const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     fontWeight: '400' as const,
   },
   newChatButton: {
-    marginBottom: 20,
+    marginBottom: SPACING.lg + SPACING.xs,
   },
 });
 const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
@@ -157,9 +157,9 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     alignItems: 'center' as const,
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
-    gap: 16,
+    padding: SPACING.lg,
+    marginBottom: SPACING.lg + SPACING.xs,
+    gap: SPACING.lg,
     ...shadows.small,
   },
   galleryCardInfo: {
@@ -173,22 +173,22 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   galleryCardMeta: {
     ...TYPOGRAPHY.bodySmall,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
   desktopCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
+    padding: SPACING.lg,
+    marginBottom: SPACING.lg + SPACING.xs,
     borderWidth: 1,
     borderColor: colors.primary,
-    gap: 10,
+    gap: SPACING.sm + SPACING.xxs,
     ...shadows.small,
   },
   desktopCardHeader: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 8,
+    gap: SPACING.sm,
   },
   desktopCardTitle: {
     ...TYPOGRAPHY.body,
@@ -200,8 +200,8 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderWidth: 1,
     borderColor: colors.primary,
     borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: SPACING.xs + SPACING.xxs,
+    paddingVertical: SPACING.xxs,
   },
   desktopBadgeText: {
     ...TYPOGRAPHY.metaSmall,
@@ -221,7 +221,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   desktopCardCta: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
+    gap: SPACING.xs + SPACING.xxs,
   },
   desktopCardCtaText: {
     ...TYPOGRAPHY.bodySmall,
@@ -231,7 +231,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   desktopCardCopy: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
+    gap: SPACING.xs + SPACING.xxs,
   },
   desktopCardCopyText: {
     ...TYPOGRAPHY.bodySmall,
@@ -239,13 +239,13 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   setupCard: {
     alignItems: 'center' as const,
-    padding: 20,
-    marginBottom: 20,
-    gap: 12,
+    padding: SPACING.lg + SPACING.xs,
+    marginBottom: SPACING.lg + SPACING.xs,
+    gap: SPACING.md,
   },
   setupActions: {
     flexDirection: 'row' as const,
-    gap: 10,
+    gap: SPACING.sm + SPACING.xxs,
   },
   setupText: {
     ...TYPOGRAPHY.body,
@@ -253,13 +253,13 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     textAlign: 'center' as const,
   },
   section: {
-    marginBottom: 20,
+    marginBottom: SPACING.lg + SPACING.xs,
   },
   sectionHeader: {
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   sectionTitle: {
     ...TYPOGRAPHY.h3,
@@ -300,7 +300,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   conversationPreview: {
     ...TYPOGRAPHY.meta,
     color: colors.textSecondary,
-    marginTop: 1,
+    marginTop: SPACING.xxs,
   },
   deleteAction: {
     backgroundColor: colors.errorBackground,
@@ -315,7 +315,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 16,
+    padding: SPACING.lg,
     ...shadows.small,
   },
   statItem: {
@@ -356,7 +356,7 @@ const createPickerStyles = (colors: ThemeColors) => ({
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
-    padding: 16,
+    padding: SPACING.lg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -365,15 +365,15 @@ const createPickerStyles = (colors: ThemeColors) => ({
     color: colors.text,
   },
   modalScroll: {
-    padding: 16,
+    padding: SPACING.lg,
   },
   pickerItem: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     backgroundColor: colors.surface,
     borderRadius: 10,
-    padding: 14,
-    marginBottom: 8,
+    padding: SPACING.md + SPACING.xxs,
+    marginBottom: SPACING.sm,
   },
   pickerItemActive: {
     backgroundColor: colors.surfaceLight,
@@ -390,12 +390,12 @@ const createPickerStyles = (colors: ThemeColors) => ({
   pickerItemMeta: {
     ...TYPOGRAPHY.h3,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
   pickerItemMemory: {
     ...TYPOGRAPHY.meta,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
   pickerItemMemoryWarning: {
     color: colors.warning,
@@ -408,12 +408,12 @@ const createPickerStyles = (colors: ThemeColors) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    padding: 12,
-    marginBottom: 12,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,
-    gap: 8,
+    gap: SPACING.sm,
   },
   unloadButtonText: {
     ...TYPOGRAPHY.body,
@@ -421,8 +421,8 @@ const createPickerStyles = (colors: ThemeColors) => ({
   },
   emptyPicker: {
     alignItems: 'center' as const,
-    padding: 24,
-    gap: 12,
+    padding: SPACING.xl,
+    gap: SPACING.md,
   },
   emptyPickerText: {
     ...TYPOGRAPHY.body,
@@ -432,17 +432,17 @@ const createPickerStyles = (colors: ThemeColors) => ({
     ...TYPOGRAPHY.labelSmall,
     color: colors.textMuted,
     textTransform: 'uppercase' as const,
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.sm,
   },
   browseMoreButton: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    padding: 16,
+    padding: SPACING.lg,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    gap: 8,
+    gap: SPACING.sm,
   },
   browseMoreText: {
     ...TYPOGRAPHY.body,

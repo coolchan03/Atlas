@@ -62,6 +62,9 @@ const FilterExpandedSection: React.FC<ExpandedSectionProps> = ({
               key={option.key}
               style={[styles.filterChip, backendFilter === option.key && styles.filterChipActive]}
               onPress={() => { setBackendFilter(option.key); setUserChangedBackendFilter(true); setImageFilterExpanded(null); }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: backendFilter === option.key }}
+              accessibilityLabel={option.label}
             >
               <Text style={[styles.filterChipText, backendFilter === option.key && styles.filterChipTextActive]}>{option.label}</Text>
             </TouchableOpacity>
@@ -80,6 +83,9 @@ const FilterExpandedSection: React.FC<ExpandedSectionProps> = ({
               key={option.key}
               style={[styles.filterChip, sdVersionFilter === option.key && styles.filterChipActive]}
               onPress={() => { setSdVersionFilter(option.key); setImageFilterExpanded(null); }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: sdVersionFilter === option.key }}
+              accessibilityLabel={option.label}
             >
               <Text style={[styles.filterChipText, sdVersionFilter === option.key && styles.filterChipTextActive]}>{option.label}</Text>
             </TouchableOpacity>
@@ -98,6 +104,9 @@ const FilterExpandedSection: React.FC<ExpandedSectionProps> = ({
               key={option.key}
               style={[styles.filterChip, styleFilter === option.key && styles.filterChipActive]}
               onPress={() => { setStyleFilter(option.key); setImageFilterExpanded(null); }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: styleFilter === option.key }}
+              accessibilityLabel={option.label}
             >
               <Text style={[styles.filterChipText, styleFilter === option.key && styles.filterChipTextActive]}>{option.label}</Text>
             </TouchableOpacity>
@@ -132,6 +141,7 @@ export const ImageFilterBar: React.FC<Props> = ({
             style={[styles.filterPill, backendFilter !== 'all' && styles.filterPillActive]}
             accessibilityRole="button"
             accessibilityState={{ expanded: imageFilterExpanded === 'backend' }}
+            accessibilityLabel={backendLabel}
             onPress={() => setImageFilterExpanded(prev => prev === 'backend' ? null : 'backend')}
           >
             <Text style={[styles.filterPillText, backendFilter !== 'all' && styles.filterPillTextActive]}>
@@ -144,6 +154,7 @@ export const ImageFilterBar: React.FC<Props> = ({
             style={[styles.filterPill, sdVersionFilter !== 'all' && styles.filterPillActive]}
             accessibilityRole="button"
             accessibilityState={{ expanded: imageFilterExpanded === 'sdVersion' }}
+            accessibilityLabel={sdLabel}
             onPress={() => setImageFilterExpanded(prev => prev === 'sdVersion' ? null : 'sdVersion')}
           >
             <Text style={[styles.filterPillText, sdVersionFilter !== 'all' && styles.filterPillTextActive]}>
@@ -156,6 +167,7 @@ export const ImageFilterBar: React.FC<Props> = ({
             style={[styles.filterPill, styleFilter !== 'all' && styles.filterPillActive]}
             accessibilityRole="button"
             accessibilityState={{ expanded: imageFilterExpanded === 'style' }}
+            accessibilityLabel={styleLabel}
             onPress={() => setImageFilterExpanded(prev => prev === 'style' ? null : 'style')}
           >
             <Text style={[styles.filterPillText, styleFilter !== 'all' && styles.filterPillTextActive]}>
@@ -164,7 +176,7 @@ export const ImageFilterBar: React.FC<Props> = ({
           </TouchableOpacity>
         )}
         {hasActiveImageFilters && (
-          <TouchableOpacity style={styles.clearFiltersButton} accessibilityRole="button" onPress={clearImageFilters}>
+          <TouchableOpacity style={styles.clearFiltersButton} accessibilityRole="button" accessibilityLabel="Clear image model filters" onPress={clearImageFilters}>
             <Text style={styles.clearFiltersText}>Clear</Text>
           </TouchableOpacity>
         )}

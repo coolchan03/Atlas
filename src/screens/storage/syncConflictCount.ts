@@ -26,7 +26,8 @@ export const useSyncConflictCount = create<SyncConflictCountState>((set) => ({
       set({ count: total, loaded: true });
       return total;
     } catch {
-      set({ loaded: true });
+      // Do not report zero conflicts (or keep an old count) when the read failed.
+      set({ count: 0, loaded: false });
       return 0;
     }
   },

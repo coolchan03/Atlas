@@ -36,7 +36,7 @@ export function ExchangeFileSection() {
 
   const button = (label: string, onPress: () => void, { testID, enabled }: { testID: string; enabled: boolean }) => (
     <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ disabled: !enabled }} disabled={!enabled}
-      onPress={onPress} style={[styles.button, { borderColor: colors.primary }, !enabled && styles.disabled]}>
+      onPress={onPress} style={[styles.button, { borderColor: colors.primary }, !enabled && styles.disabled]} accessibilityLabel={label}>
       <Text style={[styles.buttonText, { color: colors.primary }]}>{label}</Text>
     </Pressable>
   );
@@ -48,6 +48,7 @@ export function ExchangeFileSection() {
         Save a file on each device and open it on the other. Chats, projects, agents and settings are merged; nothing is
         overwritten without keeping a copy. API keys, models, recording audio, voice samples and large documents are not included.
       </Text>
+      <Text style={[styles.label, { color: colors.text }]}>Passphrase</Text>
       <TextInput testID="exchange-passphrase" value={passphrase} onChangeText={(v) => { setPassphrase(v); setOpened(null); }}
         secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy} accessibilityLabel="Exchange file passphrase"
         placeholder={`Passphrase, at least ${MIN_PASSPHRASE} characters`} placeholderTextColor={colors.textMuted}
@@ -74,10 +75,11 @@ export function ExchangeFileSection() {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, gap: SPACING.sm, marginBottom: SPACING.md },
   title: { ...TYPOGRAPHY.h3 },
+  label: { ...TYPOGRAPHY.label },
   note: { ...TYPOGRAPHY.bodySmall },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 6, padding: SPACING.sm },
   row: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' },
-  button: { borderWidth: 1, borderRadius: 6, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md },
+  button: { borderWidth: 1, borderRadius: 6, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, minHeight: 44, justifyContent: 'center' as const },
   buttonText: { ...TYPOGRAPHY.body },
   disabled: { opacity: 0.4 },
   preview: { borderTopWidth: 1, paddingTop: SPACING.sm, gap: SPACING.sm },

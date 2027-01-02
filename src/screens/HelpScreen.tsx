@@ -106,7 +106,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   backButton: { width: 48, height: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 },
+  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl + SPACING.xl + SPACING.xs },
   wideGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'flex-start' as const },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: SPACING.md, gap: SPACING.sm, backgroundColor: colors.surface, width: '100%' as const },
   cardHalf: { width: '48%' as const },

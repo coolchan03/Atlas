@@ -64,7 +64,7 @@ function uniqueModelName(base: string, owner: string, server: McpServer, used: M
  * left out when another project (or no project) is open. A name clash gets a stable server suffix, so both
  * identically named tools stay reachable.
  */
-export function resolveMcpTools(servers: McpServer[] = useMcpStore.getState().servers, projectId?: string | null): ResolvedTool[] {
+export function resolveMcpTools(servers: McpServer[] = useMcpStore.getState().servers, projectId?: string | null, includeAllProjects = false): ResolvedTool[] {
   const out: ResolvedTool[] = [];
   const used = new Map<string, string>();
   const add = (
@@ -76,7 +76,7 @@ export function resolveMcpTools(servers: McpServer[] = useMcpStore.getState().se
   };
   for (const server of servers) {
     if (!server.enabled) continue;
-    if (server.projectId && server.projectId !== projectId) continue;
+    if (!includeAllProjects && server.projectId && server.projectId !== projectId) continue;
     // Off-grid mode: internet tool servers are off; local command servers need no network and stay.
     if (!server.command && offGridOn()) continue;
     const disabled = new Set(server.disabledTools ?? []);
@@ -100,8 +100,12 @@ export function isMcpToolName(name: string): boolean {
 }
 
 /** True when the tool belongs to a server that requires an access token; such tools never get "Always allow". */
-export function mcpToolUsesToken(name: string): boolean {
-  return !!resolveMcpTools().find((t) => t.modelName === name)?.server.token;
+export function mcpToolUsesToken(name: string, projectId?: string | null): boolean {
+  if (!isMcpToolName(name)) return false;
+  const servers = useMcpStore.getState().servers;
+  const direct = resolveMcpTools(servers, projectId).find((t) => t.modelName === name);
+  if (direct) return !!direct.server.token;
+  return !!resolveMcpTools(servers, projectId, true).find((t) => t.modelName === name)?.server.token;
 }
 
 function hintText(context?: ToolExtensionContext): string {

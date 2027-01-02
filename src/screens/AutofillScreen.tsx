@@ -12,7 +12,7 @@ export const AutofillFields: React.FC = () => {
 
   return (
     <View style={styles.section} testID="autofill-fields">
-      <Text style={[styles.heading, { color: colors.text }]}>Autofill for web forms</Text>
+      <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>Autofill for web forms</Text>
       <Text style={[styles.description, { color: colors.textSecondary }]}>
         Atlantis fills an empty form field with these, only after you allow each one. Leave out anything you do not want filled. Nothing here is sent anywhere by itself.
       </Text>
@@ -23,6 +23,9 @@ export const AutofillFields: React.FC = () => {
             value={profile[key]}
             onChangeText={(v) => setField(key, v)}
             autoCorrect={false}
+            maxLength={200}
+            keyboardType={key === 'email' ? 'email-address' : key === 'phone' ? 'phone-pad' : 'default'}
+            autoCapitalize={key === 'email' ? 'none' : 'words'}
             style={[styles.input, { borderColor: colors.border, color: colors.text }]}
             testID={`autofill-${key}`}
           />

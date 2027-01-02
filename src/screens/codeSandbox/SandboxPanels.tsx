@@ -41,7 +41,7 @@ export const RuntimeNotes: React.FC<{ runtime: SandboxRuntimeStatus; onOpenSetti
   return (
     <View style={[styles.card, { borderColor: colors.border }]} testID="code-sandbox-runtime-info">
       <Text style={[styles.note, { color: colors.textSecondary }]}>
-        JavaScript runs on this device only. The sandbox has no network access and cannot read or change files.
+        JavaScript runs on this device only. The sandbox can use the network but cannot read or change your files.
       </Text>
       <Text testID="code-sandbox-languages-note" style={[styles.note, { color: colors.textSecondary }]}>
         R, Ruby, Lua and SQL also run here, after a one-time download. Rust, Java, Kotlin, Dart, Go, C, C++, C# and Swift need online compilers, which you can turn on under Sandbox runtimes.

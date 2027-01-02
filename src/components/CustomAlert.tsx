@@ -9,6 +9,7 @@ import { AppSheet } from './AppSheet';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 
 // AlertState + its factories are pure and live in utils/alertState so non-UI code can build an
 // alert state without importing this component (no-backward-layering-core). Re-exported here so
@@ -67,8 +68,13 @@ export const CustomAlert: React.FC<CustomAlertProps> = ({
               style={[
                 styles.button,
                 button.style === 'destructive' && styles.destructiveButton,
+                loading && styles.buttonDisabled,
               ]}
               onPress={() => handleButtonPress(button)}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityLabel={button.text}
+              accessibilityState={{ disabled: loading }}
             >
               <Text
                 style={[
@@ -119,6 +125,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   button: {
     flex: 1,
+    minHeight: SIZES.touchTarget,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.md,
     alignItems: 'center' as const,
@@ -127,6 +134,9 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderColor: colors.border,
     borderRadius: 8,
     backgroundColor: 'transparent',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
   },
   buttonText: {
     ...TYPOGRAPHY.body,

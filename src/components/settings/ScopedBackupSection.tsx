@@ -28,7 +28,7 @@ export function ScopedBackupSection() {
   return <View style={[s.section,{borderColor:colors.border}]} testID="scoped-backups">
     <Text style={[s.heading,{color:colors.text}]}>Selective encrypted backups</Text>
     <Text style={{color:colors.textSecondary}}>Save or restore independent groups. Restore replaces only the selected stores that are present in the file. Use the full or one-project backup for chats, project documents and their linked learning data.</Text>
-    {(Object.keys(BACKUP_SCOPES) as BackupScope[]).map(key=><TouchableOpacity key={key} accessibilityRole="radio" accessibilityState={{selected:scope===key}} testID={`backup-scope-${key}`} onPress={()=>setScope(key)} style={[s.option,{borderColor:scope===key?colors.primary:colors.border}]}>
+    {(Object.keys(BACKUP_SCOPES) as BackupScope[]).map(key=><TouchableOpacity key={key} accessibilityRole="radio" accessibilityState={{selected:scope===key}} testID={`backup-scope-${key}`} onPress={()=>setScope(key)} style={[s.option,{borderColor:scope===key?colors.primary:colors.border}]} accessibilityLabel={`${BACKUP_SCOPES[key].label}. ${BACKUP_SCOPES[key].detail}${scope === key ? ", selected" : ""}`}>
       <Text style={{color:colors.text}}>{scope===key?'Selected: ':''}{BACKUP_SCOPES[key].label}</Text>
       <Text style={{color:colors.textMuted}}>{BACKUP_SCOPES[key].detail}</Text>
     </TouchableOpacity>)}
@@ -42,7 +42,7 @@ export function ScopedBackupSection() {
           <View style={[s.sheet,{backgroundColor:colors.surface}]}>
             <Text style={[s.heading,{color:colors.text}]}>{action==='export'?'Encrypt selection':'Restore selection'}</Text>
             <Text style={{color:colors.textSecondary}}>{BACKUP_SCOPES[scope].label}. Password must have at least 12 characters.</Text>
-            <TextInput value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Backup password" placeholderTextColor={colors.textMuted} style={[s.option,{color:colors.text,borderColor:colors.border}]} testID="backup-scope-password"/>
+            <TextInput value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Backup password" placeholderTextColor={colors.textMuted} style={[s.option,{color:colors.text,borderColor:colors.border}]} testID="backup-scope-password" accessibilityLabel="Backup password" />
             <View style={s.row}><Button title="Cancel" variant="outline" disabled={busy} onPress={close}/><Button title={busy?'Working…':'Continue'} disabled={busy||password.length<12} onPress={()=>{void run();}} testID="backup-scope-continue"/></View>
           </View>
         </ScrollView>

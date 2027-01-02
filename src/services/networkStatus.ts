@@ -14,7 +14,7 @@ export const useNetworkStatus = create<{ offline: boolean }>(() => ({ offline: f
 /** True when the address shows no usable network (none, loopback or the "no address" value). */
 export function ipLooksOffline(ip: string | null | undefined): boolean {
   const value = (ip ?? '').trim();
-  return !value || value === '0.0.0.0' || value === '::1' || value === '127.0.0.1';
+  return !value || value === '0.0.0.0' || value === '::' || value === '::1' || value === '127.0.0.1';
 }
 
 /** The browser's own online flag, or null when this platform does not provide one (native Android/iOS). */

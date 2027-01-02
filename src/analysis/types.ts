@@ -32,6 +32,8 @@ export interface Method {
   id: string;
   title: string;
   group: MethodGroup;
+  /** For Science methods: the branch of science the method belongs to, such as Physics or Astronomy. */
+  branch?: string;
   summary: string;
   fields: Field[];
   run: (values: Values) => Output;

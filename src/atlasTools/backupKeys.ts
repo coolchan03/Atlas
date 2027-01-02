@@ -129,6 +129,10 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-skill-runs': 'saved skill runs describe jobs on this device and can quote private step output; finished work stays in the notes and files that are backed up',
   'atlas-webhook-rules': 'webhook commands and outbound requests belong to this device; restoring them elsewhere would run actions the person did not set up there',
   'atlas-mcp-call-ledger': 'idempotency records for MCP writes on this device; a restore must not suppress or repeat writes on another device',
+  'atlas-release-check-v1': 'the last release update check belongs to this device; a restored device checks again for itself',
+  'atlantis-shell-prefs': 'sidebar and inspector state for this window; a small local layout preference, not carried to another device',
+  'atlantis-home-layout': 'Home section order, hidden sections and dismissed review notices on this device; a small local layout preference, not carried to another device',
+  'atlantis-widget-instances': 'open and pinned tool widgets and half-finished values on this device; private widget entries and device layout belong to this device and are set up again there',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;
@@ -161,10 +165,13 @@ function protectedProjectIds(): Set<string> {
 
 /**
  * Practice questions and courses made from a protected project's documents are derived from protected material, but they live in
- * ordinary stores. They are left out of backups and sync so protected content never travels as readable text.
+ * ordinary stores. They are left out of backups and sync so protected content never travels as readable text. The same rule
+ * hides a protected Business project's profile, leads and outreach records, and a scheduled lead check tied to it.
  */
+// eslint-disable-next-line complexity -- one shared sanitizer covers six protected keys and their nested maps.
 export function stripProtectedDerivatives(key: string, raw: string): string {
-  if (key !== 'atlas-exercises' && key !== 'atlas-topics' && key !== 'atlas-business-profiles') return raw;
+  const byProject = key === 'atlas-business-profiles' || key === 'atlas-leads' || key === 'atlas-outreach';
+  if (!byProject && key !== 'atlas-exercises' && key !== 'atlas-topics' && key !== 'atlas-schedule') return raw;
   const locked = protectedProjectIds();
   if (!locked.size) return raw;
   try {
@@ -177,8 +184,21 @@ export function stripProtectedDerivatives(key: string, raw: string): string {
       for (const id of drop) { delete state.exercises[id]; if (state.progress) delete state.progress[id]; }
       if (Array.isArray(state.exams)) state.exams = state.exams.filter((e: any) => !(e?.projectId && locked.has(e.projectId)));
     }
-    if (key === 'atlas-business-profiles' && state.byProject && typeof state.byProject === 'object') {
+    if (byProject && state.byProject && typeof state.byProject === 'object') {
       for (const id of Object.keys(state.byProject)) if (locked.has(id)) delete state.byProject[id];
+    }
+    if (key === 'atlas-leads') {
+      if (state.lastCheckedAt && typeof state.lastCheckedAt === 'object') {
+        for (const id of Object.keys(state.lastCheckedAt)) if (locked.has(id)) delete state.lastCheckedAt[id];
+      }
+      if (state.searchRuns && typeof state.searchRuns === 'object') {
+        for (const runId of Object.keys(state.searchRuns)) {
+          if ([...locked].some((id) => runId.startsWith(`${id}:`))) delete state.searchRuns[runId];
+        }
+      }
+    }
+    if (key === 'atlas-schedule' && Array.isArray(state.tasks)) {
+      state.tasks = state.tasks.filter((task: any) => !(task?.lead?.projectId && locked.has(task.lead.projectId)));
     }
     return JSON.stringify(parsed);
   } catch { return raw; }

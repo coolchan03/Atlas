@@ -9,6 +9,8 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
+import { shareItem } from '../utils/shareItem';
 import {
   diagnosticStatusLabel, formatDiagnosticsPreview, gatherDiagnosticsSnapshot, type DiagnosticsSnapshot,
 } from './diagnosticsCenter';
@@ -18,10 +20,12 @@ export const DiagnosticsPanel: React.FC<{ gather?: () => Promise<DiagnosticsSnap
   const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState('');
+  const [shared, setShared] = useState('');
 
   const run = useCallback(async () => {
     setRunning(true);
     setCopied('');
+    setShared('');
     try {
       setSnapshot(await gather());
     } catch {
@@ -37,6 +41,12 @@ export const DiagnosticsPanel: React.FC<{ gather?: () => Promise<DiagnosticsSnap
     if (!snapshot) return;
     Clipboard.setString(formatDiagnosticsPreview(snapshot));
     setCopied('Diagnostic details copied (redacted).');
+  };
+  const share = async () => {
+    if (!snapshot) return;
+    setShared('');
+    const opened = await shareItem({ title: 'Atlantis diagnostics', text: formatDiagnosticsPreview(snapshot) });
+    setShared(opened ? 'Diagnostic summary opened in the share sheet (redacted).' : 'Could not open the share sheet.');
   };
 
   return (
@@ -59,10 +69,16 @@ export const DiagnosticsPanel: React.FC<{ gather?: () => Promise<DiagnosticsSnap
           <Text style={[styles.preview, { color: colors.textSecondary, borderColor: colors.border }]} testID="diagnostics-preview">
             {formatDiagnosticsPreview(snapshot)}
           </Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Copy diagnostic details" onPress={copy} style={styles.copy} testID="diagnostics-copy">
-            <Text style={{ color: colors.primary }}>Copy diagnostic details</Text>
-          </TouchableOpacity>
+          <View style={styles.actions}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Copy diagnostic details" onPress={copy} style={styles.copy} testID="diagnostics-copy">
+              <Text style={{ color: colors.primary }}>Copy diagnostic details</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share diagnostic summary" onPress={() => { void share(); }} style={styles.copy} testID="diagnostics-share">
+              <Text style={{ color: colors.primary }}>Share diagnostic summary</Text>
+            </TouchableOpacity>
+          </View>
           {copied ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="diagnostics-copied">{copied}</Text> : null}
+          {shared ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="diagnostics-shared">{shared}</Text> : null}
         </>
       ) : null}
     </View>
@@ -75,6 +91,7 @@ const styles = StyleSheet.create({
   note: { ...TYPOGRAPHY.bodySmall },
   card: { gap: SPACING.xs },
   title: { ...TYPOGRAPHY.body },
-  copy: { minHeight: 40, justifyContent: 'center' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  copy: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
   preview: { ...TYPOGRAPHY.meta, borderWidth: 1, borderRadius: 8, padding: SPACING.md },
 });

@@ -85,7 +85,7 @@ export const ExamSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) 
       </Text>
       <View style={s.row}>
         {subjects.map((x) => (
-          <TouchableOpacity key={x.id} onPress={() => setSubject(x.id)} accessibilityRole="radio" accessibilityState={{ selected: subject === x.id }}
+          <TouchableOpacity key={x.id} onPress={() => setSubject(x.id)} accessibilityRole="radio" accessibilityLabel={x.name} accessibilityState={{ selected: subject === x.id }}
             style={[s.chip, { borderColor: subject === x.id ? colors.primary : colors.border, backgroundColor: subject === x.id ? colors.primary : colors.surface }]}>
             <Text style={{ color: subject === x.id ? colors.background : colors.text }}>{x.name}</Text>
           </TouchableOpacity>
@@ -105,21 +105,21 @@ export const ExamSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) 
             ))}
             {due.includes(i.id) && <Text style={[s.small, { color: colors.primary }]}>Due for a retest</Text>}
           </View>
-          <TouchableOpacity onPress={() => { exams.removeItem(i.id); setVersion((v) => v + 1); }} accessibilityLabel={`Remove ${i.question}`}><Text style={{ color: colors.error }}>Remove</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => { exams.removeItem(i.id); setVersion((v) => v + 1); }} accessibilityRole="button" accessibilityLabel={`Remove ${i.question}`}><Text style={{ color: colors.error }}>Remove</Text></TouchableOpacity>
         </View>
       ))}
-      <TextInput testID="exam-question" value={question} onChangeText={setQuestion} placeholder="Exam question" placeholderTextColor={colors.textMuted} style={field} />
-      <TextInput testID="exam-facts" value={facts} onChangeText={setFacts} multiline placeholder={'Facts a right answer must contain, one per line.\nSeparate other wordings with |  (one minute | 1 minute)'} placeholderTextColor={colors.textMuted} style={[...field, s.multiline]} />
-      <TextInput testID="exam-forbid" value={forbid} onChangeText={setForbid} placeholder="Must not say (optional, separate with commas)" placeholderTextColor={colors.textMuted} style={field} />
+      <TextInput testID="exam-question" value={question} onChangeText={setQuestion} accessibilityLabel="Exam question" placeholder="Exam question" placeholderTextColor={colors.textMuted} style={field} />
+      <TextInput testID="exam-facts" value={facts} onChangeText={setFacts} multiline accessibilityLabel="Facts a right answer must contain" placeholder={'Facts a right answer must contain, one per line.\nSeparate other wordings with |  (one minute | 1 minute)'} placeholderTextColor={colors.textMuted} style={[...field, s.multiline]} />
+      <TextInput testID="exam-forbid" value={forbid} onChangeText={setForbid} accessibilityLabel="Words the answer must not say" placeholder="Must not say (optional, separate with commas)" placeholderTextColor={colors.textMuted} style={field} />
       <View style={s.row}>
-        <TouchableOpacity onPress={add} style={[s.button, { borderColor: colors.primary }]} accessibilityRole="button" testID="exam-add"><Text style={{ color: colors.primary }}>Add question</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => judgeQuestions().catch(logIgnored('judgeQuestions()'))} disabled={running} style={[s.button, { borderColor: running ? colors.border : colors.primary }]} accessibilityRole="button" testID="exam-judge-write"><Text style={{ color: running ? colors.textMuted : colors.primary }}>Judge writes application questions</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => run()} disabled={running || !items.length} style={[s.button, { borderColor: running || !items.length ? colors.border : colors.primary }]} accessibilityRole="button" testID="exam-run">
+        <TouchableOpacity onPress={add} style={[s.button, { borderColor: colors.primary }]} accessibilityRole="button" testID="exam-add" accessibilityLabel={"Add question"} ><Text style={{ color: colors.primary }}>Add question</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => judgeQuestions().catch(logIgnored('judgeQuestions()'))} disabled={running} accessibilityRole="button" accessibilityState={{ disabled: running }} style={[s.button, { borderColor: running ? colors.border : colors.primary }]} testID="exam-judge-write" accessibilityLabel={"Judge writes application questions"} ><Text style={{ color: running ? colors.textMuted : colors.primary }}>Judge writes application questions</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => run()} disabled={running || !items.length} accessibilityRole="button" accessibilityState={{ disabled: running || !items.length }} style={[s.button, { borderColor: running || !items.length ? colors.border : colors.primary }]} testID="exam-run" accessibilityLabel={"Run the exam"} >
           {running ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: items.length ? colors.primary : colors.textMuted }}>Run the exam</Text>}
         </TouchableOpacity>
       </View>
       {!!due.length && !running && (
-        <TouchableOpacity onPress={() => run(due)} style={[s.button, { borderColor: colors.primary }]} accessibilityRole="button" testID="exam-retest"><Text style={{ color: colors.primary }}>Retest {due.length} missed question{due.length === 1 ? '' : 's'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => run(due)} style={[s.button, { borderColor: colors.primary }]} accessibilityRole="button" testID="exam-retest" accessibilityLabel={"Retest missed question"} ><Text style={{ color: colors.primary }}>Retest {due.length} missed question{due.length === 1 ? '' : 's'}</Text></TouchableOpacity>
       )}
       {!!status && <Text style={[s.small, { color: colors.textSecondary }]}>{status}</Text>}
       <QuestionImport subjectId={subject} onAdded={() => { setVersion((v) => v + 1); onChanged(); }} />

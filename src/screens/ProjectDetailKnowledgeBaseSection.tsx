@@ -4,7 +4,7 @@ import { SourceRulesBox } from '../components/SourceRulesBox';
 import { CaseFileCard } from '../components/CaseFileCard';
 import { ProjectDocumentComparison } from '../components/ProjectDocumentComparison';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, Switch, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Switch, ActivityIndicator, ScrollView, Platform, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { pick, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
@@ -21,6 +21,15 @@ import { AddLinkBox } from '../knowledge/AddLinkBox';
 import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
 import { exportProjectDocument } from '../projects/projectDocumentExport';
 import { usePrivatePickerAuthorization } from './knowledge/usePrivatePickerAuthorization';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
+
+const hitTarget = { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const };
+const localStyles = StyleSheet.create({
+  errorBox: { marginHorizontal: SPACING.md, marginVertical: SPACING.xs, padding: SPACING.md, gap: SPACING.sm, borderWidth: 1, borderRadius: 8 },
+  retry: { alignSelf: 'flex-start', paddingHorizontal: SPACING.md, borderWidth: 1, borderRadius: 8 },
+  docOpen: { minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
+});
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -46,14 +55,20 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
   const [indexingFile, setIndexingFile] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const isPickingRef = useRef(false);
   const firstFocus = useRef(true);
   const authorizePickedFile = usePrivatePickerAuthorization(projectId);
+  const busy = isPicking || !!indexingFile;
 
   const loadKbDocs = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try { setKbDocs(await ragService.getDocumentsByProject(projectId)); }
-    catch (err: any) { setAlertState(showAlert('Error', err?.message || 'Failed to load documents')); }
-  }, [projectId, setAlertState]);
+    catch (err: any) { setLoadError(err?.message || 'Failed to load documents'); }
+    finally { setLoading(false); }
+  }, [projectId]);
 
   useEffect(() => { loadKbDocs(); }, [loadKbDocs]);
   // Reload when coming back from writing or editing a shared document.
@@ -176,32 +191,85 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
       {kbDocs.length > 0 && <CaseFileCard projectId={projectId} names={kbDocs.map((d) => d.name)} />}
       {!protectedProject && <ProjectDocumentComparison projectId={projectId} docs={kbDocs} />}
 
-      {kbDocs.length === 0 && !indexingFile ? (
+      {loading && kbDocs.length === 0 ? (
+        <View style={styles.kbIndexing} testID="project-kb-loading" accessibilityRole="progressbar" accessibilityLabel="Loading documents">
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={styles.kbIndexingText}>Loading documents…</Text>
+        </View>
+      ) : null}
+      {loadError ? (
+        <View
+          style={[localStyles.errorBox, { borderColor: colors.error, backgroundColor: colors.surface }]}
+          testID="project-kb-load-error"
+          accessibilityRole="alert"
+        >
+          <Text style={[TYPOGRAPHY.bodySmall, { color: colors.text }]} testID="project-kb-load-error-message">Could not load documents. {loadError}</Text>
+          <TouchableOpacity
+            style={[hitTarget, localStyles.retry, { borderColor: colors.primary }]}
+            onPress={() => { void loadKbDocs(); }}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading documents"
+            testID="project-kb-retry"
+          >
+            <Text style={[TYPOGRAPHY.bodySmall, { color: colors.primary }]}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {loading && kbDocs.length === 0 ? null : kbDocs.length === 0 && !loadError ? (
         <View style={styles.emptyState}>
           <EmptyState icon="file-text" title="No documents added" body="Tap Add above to choose a file from this device or create a text file in Atlantis." />
         </View>
-      ) : (
+      ) : kbDocs.length > 0 ? (
         <ScrollView style={styles.sectionList} nestedScrollEnabled>
           {kbDocs.map((doc) => (
-            <TouchableOpacity key={doc.id} style={styles.kbDocRow} onPress={() => onDocumentPress(doc)} activeOpacity={0.7}>
-              <View style={styles.kbDocInfo}>
+            <View key={doc.id} style={styles.kbDocRow}>
+              <TouchableOpacity
+                style={[styles.kbDocInfo, localStyles.docOpen]}
+                onPress={() => onDocumentPress(doc)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${doc.name}`}
+                accessibilityHint="Opens this document"
+              >
                 <Text style={styles.kbDocName} numberOfLines={1}>{doc.name}</Text>
                 <Text style={styles.kbDocSize}>{formatFileSize(doc.size)}</Text>
                 <DocRoleLine name={doc.name} names={kbDocs.map((d) => d.name)} projectId={projectId} />
-              </View>
+              </TouchableOpacity>
               <OfficialStandardButton name={doc.name} size={14} />
-              <TouchableOpacity accessibilityLabel={`Export ${doc.name}`} testID={`project-doc-export-${doc.id}`} style={styles.kbDocDelete} onPress={() => { void handleExportDocument(doc); }}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Export ${doc.name}`}
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                testID={`project-doc-export-${doc.id}`}
+                style={[styles.kbDocDelete, hitTarget]}
+                onPress={() => { void handleExportDocument(doc); }}
+              >
                 <Icon name="download" size={14} color={colors.textSecondary} />
               </TouchableOpacity>
-              <Switch accessibilityLabel={`Use ${doc.name}`} value={doc.enabled === 1} onValueChange={(val) => handleToggleDocument(doc.id, val)}
-                trackColor={{ false: colors.border, true: colors.primary }} />
-              <TouchableOpacity accessibilityLabel="Delete" style={styles.kbDocDelete} onPress={() => handleDeleteDocument(doc)}>
+              <Switch
+                accessibilityLabel={`Use ${doc.name}`}
+                accessibilityState={{ checked: doc.enabled === 1, disabled: busy }}
+                disabled={busy}
+                value={doc.enabled === 1}
+                onValueChange={(val) => handleToggleDocument(doc.id, val)}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${doc.name}`}
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                style={[styles.kbDocDelete, hitTarget]}
+                onPress={() => handleDeleteDocument(doc)}
+              >
                 <Icon name="trash-2" size={14} color={colors.error} />
               </TouchableOpacity>
-            </TouchableOpacity>
+            </View>
           ))}
         </ScrollView>
-      )}
+      ) : null}
       <AddProjectDocumentMenu visible={addOpen} onClose={() => setAddOpen(false)} onPickFiles={() => { void handleAddDocument(); }} onCreate={onCreateDocument} />
     </View>
   );

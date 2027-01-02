@@ -16,6 +16,7 @@ import { EmptyState } from '../components/EmptyState';
 import type { ConversationKind } from '../types';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
@@ -27,6 +28,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
 import { formatChatDate } from '../utils/formatChatDate';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ContextMenu } from '../windowsHost/ContextMenu';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'ProjectChats'>;
@@ -87,6 +89,18 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderRadius: 8,
     marginBottom: SPACING.sm,
     ...shadows.small,
+  },
+  chatMain: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+  },
+  chatMore: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    marginLeft: SPACING.xs,
   },
   chatIcon: {
     width: 28,
@@ -164,6 +178,7 @@ export const ProjectChatsScreen: React.FC = () => {
   const { projectId } = route.params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(1100);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
 
   const { getProject } = useProjectStore();
@@ -227,34 +242,47 @@ export const ProjectChatsScreen: React.FC = () => {
 
   const renderChat = ({ item }: { item: Conversation }) => {
     const lastMessage = item.messages[item.messages.length - 1];
-
-    return (
-        <TouchableOpacity
-          style={styles.chatItem}
-          accessibilityRole="button"
-          accessibilityLabel={item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
-          onPress={() => handleChatPress(item)}
-          onLongPress={() => chatOptions.open(item)}
-        >
-          <View style={styles.chatIcon}>
-            <Icon name="message-circle" size={14} color={colors.textMuted} />
-          </View>
-          <View style={styles.chatContent}>
-            <View style={styles.chatHeader}>
-              <Text style={styles.chatTitle} numberOfLines={1}>
-                {item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
-              </Text>
-              <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
+    const title = item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title;
+    const row = (
+        <View style={styles.chatItem}>
+          <TouchableOpacity
+            style={styles.chatMain}
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            onPress={() => handleChatPress(item)}
+            onLongPress={() => chatOptions.open(item)}
+            accessibilityActions={[{ name: 'longpress', label: 'Chat options' }]}
+            onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'longpress') chatOptions.open(item); }}
+          >
+            <View style={styles.chatIcon}>
+              <Icon name="message-circle" size={14} color={colors.textMuted} />
             </View>
-            {item.pinVerifier && !isChatUnlocked(item.id) ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
-              <Text style={styles.chatPreview} numberOfLines={1}>
-                {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
-              </Text>
-            )}
-          </View>
-          <Icon name="chevron-right" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
+            <View style={styles.chatContent}>
+              <View style={styles.chatHeader}>
+                <Text style={styles.chatTitle} numberOfLines={1}>{title}</Text>
+                <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
+              </View>
+              {item.pinVerifier && !isChatUnlocked(item.id) ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
+                <Text style={styles.chatPreview} numberOfLines={1}>
+                  {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
+                </Text>
+              )}
+            </View>
+            <Icon name="chevron-right" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID={`project-chat-more-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`More options for ${title}`}
+            accessibilityHint="Opens chat actions"
+            style={styles.chatMore}
+            onPress={() => chatOptions.open(item)}
+          >
+            <Icon name="more-vertical" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
     );
+    return <ContextMenu testID={`project-chat-context-menu-${item.id}`} items={() => chatOptions.contextMenuItems(item)}>{row}</ContextMenu>;
   };
 
   return (
@@ -264,7 +292,7 @@ export const ProjectChatsScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
             {project?.name || 'Chats'}
           </Text>
         </View>
@@ -292,7 +320,7 @@ export const ProjectChatsScreen: React.FC = () => {
           data={projectChats}
           renderItem={renderChat}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, wide.column]}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={Platform.OS !== 'android'}
         />

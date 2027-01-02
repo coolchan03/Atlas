@@ -12,6 +12,10 @@ import { PAGE_HELPERS_JS } from './pageHelpers';
 export type PageCommand =
   | { op: 'snapshot' }
   | { op: 'find'; text: string }
+  /** All visible controls whose text matches, best match first, so a tool can press or fill one by its words. */
+  | { op: 'find_all'; text: string; kind?: string }
+  /** Waits inside the page (bounded) until the text appears and/or the address contains a part. */
+  | { op: 'wait'; text: string; urlContains: string; timeoutMs: number }
   | { op: 'click'; id: number }
   | { op: 'type'; id: number; text: string; submit: boolean }
   | { op: 'scroll'; direction: 'up' | 'down'; amount: number }
@@ -55,6 +59,11 @@ export interface PageReply {
   /** Result of a find command. */
   found?: boolean;
   element?: PageElement;
+  /** Result of a find_all command: matching controls in rank order, and how many matched in all. */
+  matches?: PageElement[];
+  totalMatches?: number;
+  /** How long a wait command waited before it found the target or gave up. */
+  waitedMs?: number;
 }
 
 export interface ScriptMeta {
@@ -90,6 +99,59 @@ const FIND_BODY = (text: string) => `
     else {
       try { hit.el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e1) {}
       post({ ok: true, found: true, element: hit.item });
+    }
+  } catch (e) { post({ ok: false, error: 'failed' }); }
+`;
+
+const FIND_ALL_BODY = (text: string, kind: string) => `
+  try {
+    var want = clean(${jsString(text)}, 160).toLowerCase();
+    var wantKind = ${jsString(kind)}.toLowerCase();
+    var words = want.split(' ').filter(function (w) { return w.length > 0; });
+    var exact = [], starts = [], partial = [];
+    var rows = sortRows(allControls());
+    var total = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var info = elementInfo(row.el, row.loc, row.inView);
+      if (wantKind && info.kind !== wantKind) continue;
+      var label = clean(info.label || '', 240).toLowerCase();
+      var hay = clean((info.label || '') + ' ' + (info.name || '') + ' ' + (info.locator || '') + ' ' + (info.domId || '') + ' ' + (info.role || '') + ' ' + (info.href || ''), 320).toLowerCase();
+      var all = true;
+      for (var w = 0; w < words.length; w++) { if (hay.indexOf(words[w]) < 0) { all = false; break; } }
+      if (!all) continue;
+      total += 1;
+      info.id = idFor(row.loc, row.el);
+      if (label === want) exact.push(info);
+      else if (label.indexOf(want) === 0) starts.push(info);
+      else partial.push(info);
+    }
+    var matches = exact.concat(starts, partial).slice(0, 12);
+    post({ ok: true, matches: matches, totalMatches: total });
+  } catch (e) { post({ ok: false, error: 'failed' }); }
+`;
+
+const WAIT_BODY = (text: string, urlContains: string, timeoutMs: number) => `
+  try {
+    var wantText = clean(${jsString(text)}, 240).toLowerCase();
+    var wantUrl = ${jsString(urlContains)}.toLowerCase();
+    var waitStart = Date.now();
+    var waitDeadline = waitStart + ${Math.max(300, Math.round(timeoutMs))};
+    function waitHay() {
+      var body = document.body ? (document.body.innerText || document.body.textContent || '') : '';
+      return (body + ' ' + (document.title || '')).toLowerCase();
+    }
+    function waitReady() {
+      var textOk = !wantText || waitHay().indexOf(wantText) >= 0;
+      var urlOk = !wantUrl || String(location.href || '').toLowerCase().indexOf(wantUrl) >= 0;
+      return textOk && urlOk;
+    }
+    if (waitReady()) { post({ ok: true, found: true, waitedMs: 0 }); }
+    else {
+      var waitTicker = setInterval(function () {
+        if (waitReady()) { clearInterval(waitTicker); post({ ok: true, found: true, waitedMs: Date.now() - waitStart }); }
+        else if (Date.now() >= waitDeadline) { clearInterval(waitTicker); post({ ok: true, found: false, waitedMs: Date.now() - waitStart }); }
+      }, 150);
     }
   } catch (e) { post({ ok: false, error: 'failed' }); }
 `;
@@ -234,6 +296,8 @@ const CLEAR_BODY = `
 function bodyOf(cmd: PageCommand): string {
   if (cmd.op === 'snapshot') return SNAPSHOT_BODY(MAX_SNAPSHOT_ELEMENTS);
   if (cmd.op === 'find') return FIND_BODY(cmd.text);
+  if (cmd.op === 'find_all') return FIND_ALL_BODY(cmd.text, cmd.kind ?? '');
+  if (cmd.op === 'wait') return WAIT_BODY(cmd.text, cmd.urlContains, cmd.timeoutMs);
   if (cmd.op === 'click') return CLICK_BODY(cmd.id);
   if (cmd.op === 'type') return TYPE_BODY(cmd.id, cmd.text, cmd.submit);
   if (cmd.op === 'scroll') return SCROLL_BODY(cmd.direction, cmd.amount);

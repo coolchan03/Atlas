@@ -14,6 +14,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { HomeShortcutsCard } from './HomeShortcutsCard';
 import { OnboardingSheet } from '../../components/onboarding/OnboardingSheet';
 import { FirstRunChecklist } from '../../components/firstRun/FirstRunChecklist';
+import { WhatsNewCard } from '../../components/WhatsNewCard';
 import type { FirstRunStepId } from '../../services/firstRun/firstRunSteps';
 import { PulsatingIcon } from '../../components/onboarding/PulsatingIcon';
 import { useOnboardingSheet } from '../../components/onboarding/useOnboardingSheet';
@@ -119,6 +120,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const handleFirstRunStep = React.useCallback((id: FirstRunStepId) => {
     if (id === 'pickModel') navigation.navigate('ModelsTab', { initialTab: 'text' });
     else if (id === 'addProject') navigation.navigate('ProjectsTab');
+    else if (id === 'trySkill') navigation.navigate('Skills');
     else navigation.navigate('SettingsTab');
   }, [navigation]);
 
@@ -184,7 +186,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   };
 
   const galleryCard = (
-    <AnimatedPressable style={styles.galleryCard} onPress={() => navigation.navigate('Gallery')} hapticType="selection" testID="home-gallery">
+    <AnimatedPressable style={styles.galleryCard} onPress={() => navigation.navigate('Gallery')} hapticType="selection" testID="home-gallery" accessibilityRole="button" accessibilityLabel={`Image Gallery, ${generatedImages.length} ${generatedImages.length === 1 ? 'image' : 'images'}`}>
       <Icon name="grid" size={18} color={colors.primary} />
       <View style={styles.galleryCardInfo}>
         <Text style={styles.galleryCardTitle}>Image Gallery</Text>
@@ -196,7 +198,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     </AnimatedPressable>
   );
   const toolRow = ([screen, icon, title, meta, testID]: [string, string, string, string, string]) => (
-    <AnimatedPressable key={testID} style={styles.galleryCard} onPress={() => navigation.navigate(screen as any)} hapticType="selection" testID={testID}>
+    <AnimatedPressable key={testID} style={styles.galleryCard} onPress={() => navigation.navigate(screen as any)} hapticType="selection" testID={testID} accessibilityRole="button" accessibilityLabel={`${title}. ${meta}`}>
       <Icon name={icon} size={18} color={colors.primary} />
       <View style={styles.galleryCardInfo}>
         <Text style={styles.galleryCardTitle}>{title}</Text>
@@ -275,6 +277,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
           {/* One column on a phone; a two column grid of boxes on tablets and desktops. */}
           <TileGrid wide={wide.isWide}>
+          <WhatsNewCard />
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
 
           {!shellyIntroDismissed && (

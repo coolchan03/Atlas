@@ -23,9 +23,9 @@ export const FindOnPageBar: React.FC = () => {
   if (!text) return null;
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { top: insets.top + SPACING.sm }]}>
-      <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.primary }]} testID="find-on-page">
+      <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.primary }]} testID="find-on-page" accessibilityLiveRegion="polite">
         <Text style={[styles.text, { color: colors.text }]} numberOfLines={2}>Look for: {text}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => useFindOnPage.getState().clear()} testID="find-on-page-close">
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close find on page" onPress={() => useFindOnPage.getState().clear()} testID="find-on-page-close" hitSlop={4} style={styles.close}>
           <Text style={{ color: colors.primary }}>Close</Text>
         </TouchableOpacity>
       </View>
@@ -37,4 +37,5 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, maxWidth: 520 },
   text: { ...TYPOGRAPHY.body, flexShrink: 1 },
+  close: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
 });

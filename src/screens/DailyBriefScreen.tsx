@@ -59,7 +59,11 @@ const TodayAudio: React.FC<{ createdAt: number; title: string }> = ({ createdAt,
   const { colors } = useTheme();
   const [audio, setAudio] = useState<{ path: string; seconds: number } | null>(null);
   const last = useEpisodeAudio((s) => s.last);
-  useEffect(() => { void audioFor(`${BRIEF_PROJECT}-${createdAt}`).then(setAudio); }, [createdAt, last]);
+  useEffect(() => {
+    let live = true;
+    void audioFor(`${BRIEF_PROJECT}-${createdAt}`).then((a) => { if (live) setAudio(a); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [createdAt, last]);
   if (!audio) return null;
   return (
     <View testID="brief-audio-ready" style={briefAudioStyles.box}>
@@ -125,11 +129,11 @@ export const DailyBriefScreen: React.FC = () => {
       <ScreenBackground screenKey="DailyBrief" />
       <View style={styles.header}>
         {!asTab && (
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityLabel="Back">
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
         )}
-        <Text style={styles.title}>Daily briefing</Text>
+        <Text style={styles.title} accessibilityRole="header">Daily briefing</Text>
         <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
@@ -210,18 +214,43 @@ export const DailyBriefScreen: React.FC = () => {
         {!!today?.headlines?.length && (
           <Card title="Today's headlines" subtitle="The stories this briefing was made from. Tap one to read it." testID="brief-headlines">
             {today.headlines.map((h, i) => (
-              <TouchableOpacity key={`${i}-${h.title}`} style={styles.headline} disabled={!h.url} onPress={() => h.url && Linking.openURL(h.url)}>
-                <View style={styles.headlineText}>
-                  <Text style={styles.body}>{h.title}</Text>
-                  <Text style={styles.meta}>
-                    {[h.source, h.interest, h.date && new Date(h.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-                {!!h.url && <Icon name="external-link" size={16} color={colors.textMuted} />}
-                <TouchableOpacity onPress={() => review.open(i)} testID={`brief-notforme-${i}`} accessibilityLabel={`Not for me: ${h.title}`} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <View key={`${i}-${h.title}`} style={styles.headline}>
+                {h.url ? (
+                  <TouchableOpacity
+                    style={styles.headlineMain}
+                    testID={`brief-headline-${i}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${h.title}. Opens in your browser`}
+                    onPress={() => { void Linking.openURL(h.url as string).catch(() => undefined); }}
+                  >
+                    <View style={styles.headlineText}>
+                      <Text style={styles.body}>{h.title}</Text>
+                      <Text style={styles.meta}>
+                        {[h.source, h.interest, h.date && new Date(h.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    <Icon name="external-link" size={16} color={colors.textMuted} />
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.headlineMain} testID={`brief-headline-${i}`}>
+                    <View style={styles.headlineText}>
+                      <Text style={styles.body}>{h.title}</Text>
+                      <Text style={styles.meta}>
+                        {[h.source, h.interest, h.date && new Date(h.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+                <TouchableOpacity
+                  style={styles.notForMe}
+                  accessibilityRole="button"
+                  onPress={() => review.open(i)}
+                  testID={`brief-notforme-${i}`}
+                  accessibilityLabel={`Not for me: ${h.title}`}
+                >
                   <Icon name="eye-off" size={16} color={colors.textMuted} />
                 </TouchableOpacity>
-              </TouchableOpacity>
+              </View>
             ))}
           </Card>
         )}
@@ -233,7 +262,7 @@ export const DailyBriefScreen: React.FC = () => {
         <Card title="Your interests" subtitle="Broad ones (U.S., world, business, tech, science, health, sports) use top-story sections; anything else is searched.">
           <View style={styles.chips}>
             {prefs.interests.map((it) => (
-              <TouchableOpacity key={it} onPress={() => prefs.setInterests(prefs.interests.filter((x) => x !== it))} style={chip(false)} accessibilityLabel={`Remove ${it}`}>
+              <TouchableOpacity key={it} accessibilityRole="button" onPress={() => prefs.setInterests(prefs.interests.filter((x) => x !== it))} style={chip(false)} accessibilityLabel={`Remove ${it}`}>
                 <Text style={styles.chipText}>{it}</Text>
                 <Icon name="x" size={13} color={colors.textMuted} />
               </TouchableOpacity>
@@ -242,7 +271,8 @@ export const DailyBriefScreen: React.FC = () => {
           </View>
           <TextInput value={say} onChangeText={setSay} onSubmitEditing={addInterests} returnKeyType="done"
             placeholder="e.g. United States, international news, the Chicago Bears"
-            placeholderTextColor={colors.textMuted} multiline blurOnSubmit style={styles.input} testID="brief-interest-input" />
+            placeholderTextColor={colors.textMuted} multiline blurOnSubmit style={styles.input} testID="brief-interest-input"
+            accessibilityLabel="News interests" />
           <View style={styles.actions}>
             <Button title="Add" size="small" variant="secondary" onPress={addInterests} disabled={!say.trim()} />
           </View>
@@ -252,7 +282,7 @@ export const DailyBriefScreen: React.FC = () => {
         <Card title="Topics to avoid" subtitle="Stories about these are left out, even inside your interests.">
           <View style={styles.chips}>
             {prefs.avoid.map((it) => (
-              <TouchableOpacity key={it} onPress={() => prefs.set({ avoid: prefs.avoid.filter((x) => x !== it) })} style={chip(false)} accessibilityLabel={`Stop avoiding ${it}`}>
+              <TouchableOpacity key={it} accessibilityRole="button" onPress={() => prefs.set({ avoid: prefs.avoid.filter((x) => x !== it) })} style={chip(false)} accessibilityLabel={`Stop avoiding ${it}`}>
                 <Text style={styles.chipText}>{it}</Text>
                 <Icon name="x" size={13} color={colors.textMuted} />
               </TouchableOpacity>
@@ -264,7 +294,7 @@ export const DailyBriefScreen: React.FC = () => {
               <Text style={styles.meta}>Tap to leave out a whole kind of story:</Text>
               <View style={styles.chips}>
                 {AVOID_SUGGESTIONS.filter((s) => !prefs.avoid.some((a) => a.toLowerCase() === s.toLowerCase())).map((s) => (
-                  <TouchableOpacity key={s} onPress={() => prefs.set({ avoid: [...prefs.avoid, s].slice(0, 20) })} style={chip(false)}
+                  <TouchableOpacity key={s} accessibilityRole="button" onPress={() => prefs.set({ avoid: [...prefs.avoid, s].slice(0, 20) })} style={chip(false)}
                     testID={`brief-avoid-${s.toLowerCase().replace(/\s+/g, '-')}`} accessibilityLabel={`Avoid ${s}`}>
                     <Icon name="plus" size={13} color={colors.textMuted} />
                     <Text style={styles.chipText}>{s}</Text>
@@ -275,7 +305,8 @@ export const DailyBriefScreen: React.FC = () => {
           )}
           <TextInput value={avoidText} onChangeText={setAvoidText} onSubmitEditing={addAvoid} returnKeyType="done"
             placeholder="e.g. sports, celebrity gossip, crypto"
-            placeholderTextColor={colors.textMuted} blurOnSubmit style={styles.input} testID="brief-avoid-input" />
+            placeholderTextColor={colors.textMuted} blurOnSubmit style={styles.input} testID="brief-avoid-input"
+            accessibilityLabel="Topics to avoid" />
           <View style={styles.actions}>
             <Button title="Avoid" size="small" variant="secondary" onPress={addAvoid} disabled={!avoidText.trim()} testID="brief-avoid-add" />
           </View>
@@ -285,7 +316,7 @@ export const DailyBriefScreen: React.FC = () => {
           <Text style={styles.sectionLabel}>Length</Text>
           <View style={styles.chips}>
             {LENGTHS.map((m) => (
-              <TouchableOpacity key={m} onPress={() => prefs.set({ minutes: m })} style={chip(prefs.minutes === m)}>
+              <TouchableOpacity key={m} accessibilityRole="button" accessibilityState={{ selected: prefs.minutes === m }} accessibilityLabel={`${m} minutes`} onPress={() => prefs.set({ minutes: m })} style={chip(prefs.minutes === m)}>
                 <Text style={chipText(prefs.minutes === m)}>{m} min</Text>
               </TouchableOpacity>
             ))}
@@ -295,7 +326,7 @@ export const DailyBriefScreen: React.FC = () => {
               <Text style={styles.sectionLabel}>Hosts</Text>
               <View style={styles.chips}>
                 {([1, 2] as const).map((h) => (
-                  <TouchableOpacity key={h} onPress={() => prefs.set({ hosts: h })} style={chip(prefs.hosts === h)}>
+                  <TouchableOpacity key={h} accessibilityRole="button" accessibilityState={{ selected: prefs.hosts === h }} onPress={() => prefs.set({ hosts: h })} style={chip(prefs.hosts === h)} accessibilityLabel={"One narrator"} >
                     <Text style={chipText(prefs.hosts === h)}>{h === 1 ? 'One narrator' : 'Two hosts'}</Text>
                   </TouchableOpacity>
                 ))}
@@ -323,7 +354,7 @@ export const DailyBriefScreen: React.FC = () => {
               <Text style={styles.sectionLabel}>Tune volume</Text>
               <View style={styles.chips}>
                 {(['quiet', 'normal', 'loud'] as const).map((v) => (
-                  <TouchableOpacity key={v} testID={`brief-tune-${v}`} onPress={() => prefs.set({ jingleVolume: v })} style={chip((prefs.jingleVolume ?? 'normal') === v)}>
+                  <TouchableOpacity key={v} accessibilityRole="button" accessibilityState={{ selected: (prefs.jingleVolume ?? 'normal') === v }} accessibilityLabel={`Jingle volume: ${v}`} testID={`brief-tune-${v}`} onPress={() => prefs.set({ jingleVolume: v })} style={chip((prefs.jingleVolume ?? 'normal') === v)}>
                     <Text style={chipText((prefs.jingleVolume ?? 'normal') === v)}>{v === 'quiet' ? 'Quiet' : v === 'normal' ? 'Normal' : 'Loud'}</Text>
                   </TouchableOpacity>
                 ))}
@@ -333,7 +364,7 @@ export const DailyBriefScreen: React.FC = () => {
           <Text style={styles.sectionLabel}>Playback speed</Text>
           <View style={styles.chips}>
             {([0.8, 1, 1.25] as const).map((v) => (
-              <TouchableOpacity key={v} testID={`brief-speed-${v}`} onPress={() => prefs.set({ speed: v })} style={chip((prefs.speed ?? 1) === v)}>
+              <TouchableOpacity key={v} accessibilityRole="button" accessibilityState={{ selected: (prefs.speed ?? 1) === v }} accessibilityLabel={`Speech speed: ${v === 0.8 ? 'slower' : v === 1 ? 'normal' : 'faster'}`} testID={`brief-speed-${v}`} onPress={() => prefs.set({ speed: v })} style={chip((prefs.speed ?? 1) === v)}>
                 <Text style={chipText((prefs.speed ?? 1) === v)}>{v === 0.8 ? 'Slower' : v === 1 ? 'Normal' : 'Faster'}</Text>
               </TouchableOpacity>
             ))}
@@ -343,7 +374,7 @@ export const DailyBriefScreen: React.FC = () => {
             <Switch accessibilityLabel="Fun facts (offline library or online Wikipedia)" value={prefs.funFacts} onValueChange={(v) => prefs.set({ funFacts: v })} />
           </View>
           {prefs.funFacts && prefs.interests.length > 0 && (
-            <TouchableOpacity testID="brief-fact-preview" accessibilityLabel="Preview a fun fact" disabled={previewing} onPress={async () => {
+            <TouchableOpacity testID="brief-fact-preview" accessibilityRole="button" accessibilityLabel="Preview a fun fact" accessibilityState={{ disabled: previewing, busy: previewing }} disabled={previewing} onPress={async () => {
               setPreviewing(true);
               const result = await funFactAttempt(prefs.interests).catch((): Awaited<ReturnType<typeof funFactAttempt>> => ({ kind: 'none', why: 'offline', tried: [] }));
               setPreviewing(false);

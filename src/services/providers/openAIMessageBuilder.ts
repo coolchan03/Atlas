@@ -7,6 +7,7 @@ import type { GenerationOptions, ProviderCapabilities } from './types';
 import type { OpenAIChatMessage, OpenAIContentPart, OpenAIToolCall } from './openAICompatibleTypes';
 import { imageToBase64DataUrl } from '../httpClient';
 import { useAppStore } from '../../stores/appStore';
+import { finalizeModelRequest } from '../promptComposer';
 import logger from '../../utils/logger';
 import { generateId } from '../../utils/generateId';
 
@@ -70,15 +71,11 @@ export async function buildOpenAIMessagesImpl(
   capabilities: ProviderCapabilities,
 ): Promise<OpenAIChatMessage[]> {
   const openaiMessages: OpenAIChatMessage[] = [];
-  const hasSystemMessage = messages.some(m => m.role === 'system');
+  // One final boundary for every remote request: exactly one system message, never several system-role messages.
+  const fallback = options.systemPrompt || useAppStore.getState().settings.systemPrompt || undefined;
+  const finalized = finalizeModelRequest(messages, { provider: 'remote', tools: options.tools ?? 0, ...(fallback ? { fallback } : {}) });
 
-  // Add system prompt if provided and no system message exists in messages
-  const systemPrompt = options.systemPrompt || useAppStore.getState().settings.systemPrompt;
-  if (systemPrompt && !hasSystemMessage) {
-    openaiMessages.push({ role: 'system', content: [{ type: 'text', text: systemPrompt }] });
-  }
-
-  for (const msg of messages) {
+  for (const msg of finalized.messages) {
     if (msg.role === 'system') {
       openaiMessages.push({ role: 'system', content: [{ type: 'text', text: msg.content }] });
       continue;

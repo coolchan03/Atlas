@@ -27,6 +27,11 @@ import { FONT_SIZE } from '../../constants';
 
 type TabType = 'text' | 'image';
 
+const tabLabel = (kind: 'text' | 'image', loaded: boolean): string => {
+  const suffix = loaded ? `, ${kind === 'text' ? 'a text' : 'an image'} model is loaded` : '';
+  return `${kind === 'text' ? 'Text' : 'Image'} models${suffix}`;
+};
+
 interface ModelSelectorModalProps {
   visible: boolean;
   onClose: () => void;
@@ -219,6 +224,10 @@ export const ModelSelectorModal: React.FC<ModelSelectorModalProps> = ({
             style={[styles.tab, activeTab === 'text' && styles.tabActive]}
             onPress={() => setActiveTab('text')}
             disabled={isAnyLoading}
+            accessibilityRole="tab"
+            accessibilityLabel={tabLabel('text', hasLoadedTextModel)}
+            accessibilityState={{ selected: activeTab === 'text', disabled: isAnyLoading }}
+            testID="model-tab-text"
           >
             <Icon name="message-square" size={16} color={activeTab === 'text' ? colors.primary : colors.textMuted} />
             <Text style={[styles.tabText, activeTab === 'text' && styles.tabTextActive]}>Text</Text>
@@ -233,6 +242,10 @@ export const ModelSelectorModal: React.FC<ModelSelectorModalProps> = ({
             style={[styles.tab, activeTab === 'image' && styles.tabActive]}
             onPress={() => setActiveTab('image')}
             disabled={isAnyLoading}
+            accessibilityRole="tab"
+            accessibilityLabel={tabLabel('image', hasLoadedImageModel)}
+            accessibilityState={{ selected: activeTab === 'image', disabled: isAnyLoading }}
+            testID="model-tab-image"
           >
             <Icon name="image" size={16} color={activeTab === 'image' ? colors.info : colors.textMuted} />
             <Text style={[styles.tabText, activeTab === 'image' && styles.tabTextActive, activeTab === 'image' && { color: colors.info }]}>
@@ -286,6 +299,9 @@ export const ModelSelectorModal: React.FC<ModelSelectorModalProps> = ({
         <TouchableOpacity
           style={[localStyles.browseMoreButton, { borderTopColor: colors.border }]}
           onPress={() => onBrowseModels(activeTab)}
+          accessibilityRole="button"
+          accessibilityLabel={`Browse more ${activeTab} models`}
+          testID="model-browse-more"
         >
           <Text style={[localStyles.browseMoreText, { color: colors.textMuted }]}>Browse more models</Text>
           <Icon name="arrow-right" size={16} color={colors.textMuted} />

@@ -23,7 +23,7 @@ export function useCompassSensors(): CompassSensors {
   const [batteryTemp, setBatteryTemp] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!Native) return;
+    if (!Native?.startCompass) return;
     const em = new NativeEventEmitter(Native);
     const a = em.addListener('AtlasCompass', (e: { heading: number }) => {
       if (Number.isFinite(e.heading)) setHeading(((e.heading % 360) + 360) % 360);
@@ -34,7 +34,7 @@ export function useCompassSensors(): CompassSensors {
     const c = em.addListener('AtlasAccelerometer', (e: { x: number; y: number; z: number; g: number }) => setAccel(e));
     const d = em.addListener('AtlasOrientation', (e: { pitch: number; roll: number }) => setOrientation(e));
     Native.startCompass().catch(() => undefined);
-    return () => { a.remove(); b.remove(); c.remove(); d.remove(); Native.stopCompass().catch(() => undefined); };
+    return () => { a.remove(); b.remove(); c.remove(); d.remove(); Native.stopCompass?.().catch(() => undefined); };
   }, []);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function useCompassSensors(): CompassSensors {
     const em = new NativeEventEmitter(Native);
     const sub = em.addListener('AtlasPressure', (e: { hpa: number; altM: number }) => setPressure(e));
     Native.startPressure().catch(() => undefined);
-    return () => { sub.remove(); Native.stopPressure().catch(() => undefined); };
+    return () => { sub.remove(); Native.stopPressure?.().catch(() => undefined); };
   }, []);
 
   useEffect(() => {

@@ -32,4 +32,21 @@ describe('write_pdf tool', () => {
     await expect(runWritePdfTool({ content: 'x' })).rejects.toThrow('Missing required parameter: title');
     await expect(runWritePdfTool({ title: 'T', content: '  ' })).rejects.toThrow('Missing required parameter: content');
   });
+
+  it('saves at a chosen path without offering a cache share', async () => {
+    const write = jest.spyOn(exporter, 'writePdf').mockResolvedValue('/work/Report.pdf');
+    const offer = jest.spyOn(share, 'shareItem').mockResolvedValue(true);
+    const reply = await runWritePdfTool({ title: 'Report', content: '# R' }, { targetPath: '/work/Report.pdf' });
+    expect(write).toHaveBeenCalledWith('Report', '# R', 'document', { targetPath: '/work/Report.pdf' });
+    expect(offer).not.toHaveBeenCalled();
+    expect(reply).toBe('Saved the PDF "Report" (document layout) at /work/Report.pdf.');
+  });
+
+  it('does not claim the PDF was shared when sharing fails', async () => {
+    jest.spyOn(exporter, 'writePdf').mockResolvedValue('/cache/Report.pdf');
+    jest.spyOn(share, 'shareItem').mockRejectedValue(new Error('no share target'));
+    const reply = await runWritePdfTool({ title: 'Report', content: '# R' });
+    expect(reply).toContain('Open it from its folder to share it.');
+    expect(reply).not.toContain('offered to share');
+  });
 });

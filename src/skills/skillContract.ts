@@ -61,17 +61,28 @@ function networkNeedFor(skill: ParsedSkill, health: SkillHealth): 'none' | 'opti
   return explicit ? 'required' : 'optional';
 }
 
-function statusFor(skill: ParsedSkill, health: SkillHealth, options: SkillContractOptions): { status: SkillContractStatus; remedy: string } {
-  const target = (options.offline ? 'offline' : String(defaultRuntimePlatform())) as string;
+function statusFor(skill: ParsedSkill, health: SkillHealth, context: { offline?: boolean; runtime: SkillRuntime }): { status: SkillContractStatus; remedy: string } {
+  const { offline, runtime } = context;
+  const target = (offline ? 'offline' : String(runtime.platform ?? defaultRuntimePlatform())) as string;
   const platforms = platformSupportFor(skill, health.executable);
   if (platforms.android === 'unsupported' && platforms.windows === 'unsupported' && platforms.web === 'unsupported') {
     return { status: 'Unsupported', remedy: `This skill runs only on: ${(skill.platforms ?? []).join(', ')}. Use a supported build.` };
+  }
+  const platformCheck = health.checks.find((check) => check.id === 'platform' && check.ok === false);
+  const namedTarget = target.toLowerCase() === 'win32' ? 'windows' : target.toLowerCase();
+  const targetSupport = namedTarget === 'android' || namedTarget === 'windows' || namedTarget === 'web'
+    ? platforms[namedTarget as BuildTarget]
+    : undefined;
+  if (targetSupport === 'unsupported' || platformCheck) {
+    const supported = (Object.keys(platforms) as BuildTarget[]).filter((key) => platforms[key] !== 'unsupported');
+    const detail = platformCheck?.detail || `This skill runs only on: ${supported.join(', ') || (skill.platforms ?? []).join(', ')}.`;
+    return { status: 'Unsupported', remedy: `This skill cannot run on this build. ${detail}` };
   }
   const lastReceipt = health.lastReceipt;
   if (lastReceipt?.status === 'fail' && health.executable) {
     return { status: 'Failed', remedy: lastReceipt.detail ? `The last run failed: ${lastReceipt.detail}. Fix it, then run again.` : 'The last run failed. Check the setup, then run again.' };
   }
-  if (options.offline && networkNeedFor(skill, health) === 'required') {
+  if (offline && networkNeedFor(skill, health) === 'required') {
     return { status: 'Offline unavailable', remedy: 'This skill needs the internet. Connect to a network, or keep the same input for when you are online.' };
   }
   switch (health.status) {
@@ -107,8 +118,8 @@ function defaultRuntimePlatform(): string {
 /** Resolves the entire executable contract for one skill against the live runtime. Pure. */
 export function resolveSkillContract(skill: ParsedSkill, runtime: SkillRuntime = defaultSkillRuntime(), options: SkillContractOptions = {}): SkillContract {
   const health = evaluateSkillHealth(skill, runtime);
-  const state = statusFor(skill, health, options);
-  const permissions = skillPermissionManifest(skill).map((item) => item.kind);
+  const state = statusFor(skill, health, { offline: options.offline, runtime });
+  const permissions = skillPermissionManifest(skill, runtime).map((item) => item.kind);
   const network = networkNeedFor(skill, health);
   return {
     skillId: skillSlug(skill.name) || 'skill',
@@ -117,7 +128,7 @@ export function resolveSkillContract(skill: ParsedSkill, runtime: SkillRuntime =
     platformSupport: platformSupportFor(skill, health.executable),
     inputTypes: ['text-request', 'selected-files', 'project-context'],
     requiredTools: health.capability.tools,
-    optionalTools: skill.mcpRequirements?.map((item) => `${item.server}${item.tool ? `:${item.tool}` : ''}`) ?? [],
+    optionalTools: skill.mcpRequirements?.map((item) => (item.tool ? `${item.server}:${item.tool}` : item.server)) ?? [],
     permissions,
     projectScope: options.projectId ? 'selected-project' : 'global',
     network,

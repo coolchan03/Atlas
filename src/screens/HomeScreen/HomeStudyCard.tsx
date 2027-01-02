@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
+import { SIZES } from '../../design/tokens';
 import { useTopics } from '../../topics/store';
 import { dueCount } from '../../topics/review';
 import { useExerciseStore } from '../../study/exercises';
@@ -31,14 +32,25 @@ export function HomeStudyCard({ navigation }: { navigation: any }) {
   const hideContinue = () => useHomeHidden.getState().hide('continue-learning');
   const askHide = () => Alert.alert('Hide “Continue learning”?', 'It goes away from Home. A small link where it was brings it back.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Hide', onPress: hideContinue }]);
   const swipeAway = React.useMemo(() => swipeHandlers(() => useHomeHidden.getState().hide('continue-learning')), []);
+  const [reminding, setReminding] = useState(false);
+  const remindingRef = useRef(false);
   if (!target && !due && !exam && !weak) return null;
-  const remind = () => { const until = Object.values(examState).map((e) => e?.examDate).filter(Boolean).sort()[0]; addDailyReminder('Study with Atlantis', { until, description: 'Open Atlantis and carry on with your course.' }).then((m) => Alert.alert('Reminder', m)).catch((e) => Alert.alert('Could not open the calendar', whatToTry(e))); };
+  const remind = () => {
+    if (remindingRef.current) return;
+    remindingRef.current = true;
+    setReminding(true);
+    const until = Object.values(examState).map((e) => e?.examDate).filter(Boolean).sort()[0];
+    addDailyReminder('Study with Atlantis', { until, description: 'Open Atlantis and carry on with your course.' })
+      .then((m) => Alert.alert('Reminder', m))
+      .catch((e) => Alert.alert('Could not open the calendar', whatToTry(e)))
+      .finally(() => { remindingRef.current = false; setReminding(false); });
+  };
   const go = (screen: string, params?: object) => navigation.getParent()?.navigate(screen, params);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="home-study">
       {target && !hidden && (
         <TouchableOpacity style={styles.row} onPress={() => go('TopicSquare', { courseId: target.courseId, key: target.key })} onLongPress={askHide} delayLongPress={450} {...swipeAway}
-          testID="home-continue" accessibilityRole="button" accessibilityHint="Press and hold, or swipe sideways, to hide this">
+          testID="home-continue" accessibilityRole="button" accessibilityLabel={`Continue learning: ${target.squareTitle}`} accessibilityHint="Press and hold, or swipe sideways, to hide this">
           <Icon name="play" size={18} color={colors.primary} />
           <View style={styles.grow}>
             <Text style={[styles.title, { color: colors.text }]}>Continue: {target.squareTitle}</Text>
@@ -47,26 +59,27 @@ export function HomeStudyCard({ navigation }: { navigation: any }) {
         </TouchableOpacity>
       )}
       {due > 0 && (
-        <TouchableOpacity style={styles.row} onPress={() => go('Practice')} testID="home-review" accessibilityRole="button">
+        <TouchableOpacity style={styles.row} onPress={() => go('Practice')} testID="home-review" accessibilityRole="button" accessibilityLabel={`${due} question${due === 1 ? '' : 's'} to review`}>
           <Icon name="repeat" size={18} color={colors.primary} />
           <Text style={[styles.title, styles.grow, { color: colors.text }]}>{due} question{due === 1 ? '' : 's'} to review</Text>
         </TouchableOpacity>
       )}
       {weak && (
-        <TouchableOpacity style={styles.row} onPress={() => go('Practice', { ...(weak.projectId ? { projectId: weak.projectId } : {}), topic: weak.topic })} testID="home-weak" accessibilityRole="button">
+        <TouchableOpacity style={styles.row} onPress={() => go('Practice', { ...(weak.projectId ? { projectId: weak.projectId } : {}), topic: weak.topic })} testID="home-weak" accessibilityRole="button" accessibilityLabel={`Weakest topic: ${weak.topic}`}>
           <Icon name="target" size={18} color={colors.primary} />
           <Text style={[styles.title, styles.grow, { color: colors.text }]}>Weakest topic: {weak.topic} ({weak.percent}% right)</Text>
         </TouchableOpacity>
       )}
       {target && hidden && (
-        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-show" accessibilityRole="button">
+        <TouchableOpacity onPress={() => useHomeHidden.getState().show('continue-learning')} testID="home-continue-show" accessibilityRole="button" accessibilityLabel="Show Continue learning again" style={styles.restoreRow}>
           <Text style={[styles.small, { color: colors.textMuted }]}>Show “Continue learning” again</Text>
         </TouchableOpacity>
       )}
       {!!exam && <Text style={[styles.small, { color: colors.textSecondary }]} testID="home-exam-line">{exam}</Text>}
-      <TouchableOpacity style={styles.row} onPress={remind} testID="home-remind" accessibilityRole="button">
+      <TouchableOpacity style={styles.row} onPress={remind} disabled={reminding} testID="home-remind" accessibilityRole="button" accessibilityLabel="Remind me to study every day"
+        accessibilityState={{ disabled: reminding, busy: reminding }}>
         <Icon name="bell" size={18} color={colors.primary} />
-        <Text style={[styles.small, styles.grow, { color: colors.primary }]}>Remind me to study every day (opens your calendar)</Text>
+        <Text style={[styles.small, styles.grow, { color: colors.primary }]}>{reminding ? 'Opening your calendar…' : 'Remind me to study every day (opens your calendar)'}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -90,25 +103,36 @@ export function HomeSearch({ navigation, tiles, onTile }: { navigation: any; til
   };
   return (
     <View style={styles.search}>
-      <TextInput value={query} onChangeText={setQuery} placeholder="Search screens, courses, projects, chats" placeholderTextColor={colors.textMuted} testID="home-search"
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} accessibilityLabel="Search Atlantis" returnKeyType="search" />
+      <View style={[styles.searchBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+        <TextInput value={query} onChangeText={setQuery} placeholder="Search screens, courses, projects, chats" placeholderTextColor={colors.textMuted} testID="home-search"
+          style={[styles.input, { color: colors.text }]} accessibilityLabel="Search Atlantis" returnKeyType="search" autoCorrect={false} />
+        {!!query && (
+          <TouchableOpacity testID="home-search-clear" onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" style={styles.clearButton}>
+            <Icon name="x" size={SIZES.icon.sm} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
+      </View>
       {hits.map((h) => (
-        <TouchableOpacity key={`${h.kind}-${h.id}`} onPress={() => open(h)} style={styles.row} testID={`home-hit-${h.kind}-${h.id}`} accessibilityRole="button">
+        <TouchableOpacity key={`${h.kind}-${h.id}`} onPress={() => open(h)} style={styles.row} testID={`home-hit-${h.kind}-${h.id}`} accessibilityRole="button"
+          accessibilityLabel={`${h.label}, ${h.kind === 'screen' ? 'Screen' : h.hint}`}>
           <Text style={[styles.title, styles.grow, { color: colors.text }]} numberOfLines={1}>{h.label}</Text>
           <Text style={[styles.small, { color: colors.textMuted }]}>{h.kind === 'screen' ? 'Screen' : h.hint}</Text>
         </TouchableOpacity>
       ))}
-      {!!query.trim() && !hits.length && <Text style={[styles.small, { color: colors.textSecondary }]}>Nothing matches. Try one word.</Text>}
+      {!!query.trim() && !hits.length && <Text accessibilityLiveRegion="polite" style={[styles.small, { color: colors.textSecondary }]}>Nothing matches. Try one word.</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.md, gap: SPACING.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget },
+  restoreRow: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
   grow: { flex: 1 },
   title: { ...TYPOGRAPHY.body },
   small: { ...TYPOGRAPHY.bodySmall },
   search: { marginBottom: SPACING.md },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  searchBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, minHeight: SIZES.touchTarget },
+  input: { flex: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  clearButton: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
 });

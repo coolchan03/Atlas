@@ -50,6 +50,7 @@ const RECORDS: Array<[routes: string, keys: string]> = [
   ['AboutYou MemoryProvider', 'atlas-about-me'],
   ['Translator', 'atlas-translator'],
   ['Emergency', 'atlas-checklists'],
+  ['Approvals', 'atlas-approvals'],
 ];
 
 export const recordKeys = (route: string | undefined): string[] =>

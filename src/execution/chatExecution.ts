@@ -201,6 +201,12 @@ function completedResult(toolCall: ToolCall, summary: string | undefined): ToolR
   return { ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, content: summary ?? 'Done', status: 'ok', durationMs: 0 };
 }
 
+/** Stable dedupe key for a tool call. Safe repeats include the call id; exact replayed calls stay blocked. */
+function dedupeKeyFor(toolCall: ToolCall, argsHash: string, stepId: string): string {
+  const repeatable = /^screen_/.test(toolCall.name) || toolCall.name === 'run_shell' || toolCall.name === 'open_in_vscode';
+  return `${toolCall.name}:${argsHash}${repeatable ? `:${toolCall.id ?? stepId}` : ''}`;
+}
+
 /** Returns the cached result for a committed side effect in a resumed job, or null when the action should run. */
 function reusedCommittedResult(input: { toolCall: ToolCall; job: DurableJob; sideEffect: boolean; resumed: boolean; dedupeKey: string }): ToolResult | null {
   if (!input.sideEffect || !input.resumed) return null;
@@ -238,7 +244,7 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
   const stepId = `tool-${stepSequence}-${argsHash.slice(0, 6)}`;
   const sideEffect = isSideEffectTool(toolCall.name, toolCall.arguments);
   const resumed = job.resumedAt !== undefined || job.recoveredAt !== undefined;
-  const dedupeKey = `${toolCall.name}:${argsHash}`;
+  const dedupeKey = dedupeKeyFor(toolCall, argsHash, stepId);
   const pending = await pendingReviewResult(toolCall, jobId, job);
   if (pending) return pending;
   const committed = reusedCommittedResult({ toolCall, job, sideEffect, resumed, dedupeKey });

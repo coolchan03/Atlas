@@ -511,7 +511,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 blurOnSubmit={false}
                 returnKeyType="default"
                 onKeyPress={composerKeyHandler(() => canSend && handleSend(), () => { const last = commands.recall(message); if (last) setMessage(last); }, () => completeSlash(message, conversationId, setMessage))}
-              />
+               accessibilityLabel="Message" />
               {/* Inside the pill, so showing or hiding this never moves the Send button. */}
               {improve.showInline && <InlineImproveButton onPress={() => improve.openImprove()} />}
               {!disabled && (

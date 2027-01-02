@@ -40,7 +40,7 @@ export function ToolImportSection() {
       {items.map((item, i) => (
         <TouchableOpacity key={`${item.kind}-${item.from}-${item.name}`} style={[styles.row, { borderColor: colors.border }]} testID={`tool-import-item-${i}`}
           accessibilityRole="checkbox" accessibilityState={{ checked: !off.includes(i) }}
-          onPress={() => setOff((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]))}>
+          onPress={() => setOff((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]))} accessibilityLabel={`${off.includes(i) ? "Not selected" : "Selected"}: ${KIND_NAMES[item.kind]} ${item.name} from ${item.from}`}>
           <Icon name={off.includes(i) ? 'square' : 'check-square'} size={18} color={colors.primary} />
           <View style={styles.grow}>
             <Text style={[styles.body, { color: colors.text }]}>{item.name}</Text>

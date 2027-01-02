@@ -29,7 +29,9 @@ export function studyHelpers(a: Record<string, unknown>): string {
       const exams = json(a.exams, 'exams') as PlanExam[];
       const today = String(a.today ?? localDay());
       const plan = buildPlan(exams, today, { reviewDays: a.review_days ? Number(a.review_days) : undefined });
-      const done = Array.isArray(a.done_topics) ? (a.done_topics as string[]) : [];
+      const rawDone = a.done_topics === undefined || a.done_topics === null || a.done_topics === '' ? [] : json(a.done_topics, 'done_topics');
+      if (!Array.isArray(rawDone)) throw new Error('done_topics must be a JSON list of topic names.');
+      const done = rawDone.map(String);
       return JSON.stringify({ today: todaysTarget(plan, today), behind: behind(plan, done, today), days: plan.length, first: plan.slice(0, 14) });
     }
     case 'rubric': {

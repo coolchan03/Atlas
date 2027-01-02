@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { registerProjectCleaner } from '../stores/storeRefs';
 import { leadPageKey, type Lead, type LeadAccessScope } from './publicLeads';
 import {
   findDuplicateRecord, qualifyLeadForProfile, type EvidenceKind, type ExistingRecord, type LeadQueueStatus,
@@ -237,6 +238,18 @@ export const useLeads = create<LeadState>()(persist((set, get) => ({
   storage: createJSONStorage(() => AsyncStorage),
   partialize: (s) => ({ byProject: s.byProject, lastCheckedAt: s.lastCheckedAt, removed: s.removed, searchRuns: s.searchRuns ?? EMPTY_RUNS }),
 }));
+
+registerProjectCleaner('leads', (projectId) => {
+  useLeads.setState((state: any) => {
+    const byProject = { ...state.byProject };
+    delete byProject[projectId];
+    const lastCheckedAt = { ...state.lastCheckedAt };
+    delete lastCheckedAt[projectId];
+    const searchRuns = { ...(state.searchRuns ?? {}) };
+    for (const runId of Object.keys(searchRuns)) if (runId.startsWith(`${projectId}:`)) delete searchRuns[runId];
+    return { byProject, lastCheckedAt, searchRuns };
+  });
+});
 
 /** Existing project records a lead is checked against: practice clients, outreach prospects and CRM contacts. */
 export function projectLeadRecords(projectId?: string): ProjectRecords {

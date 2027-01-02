@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localUniqueId } from '../utils/uniqueId';
 import { dependencyChoice } from './dependencies';
 import type { ScheduledTask } from './types';
+import { registerProjectCleaner } from '../stores/storeRefs';
 export type { ScheduledTask, TaskKind, OvernightPlanChoice } from './types';
 
 interface ScheduleState {
@@ -34,3 +35,9 @@ export const useSchedule = create<ScheduleState>()(persist((set) => ({
   })),
   remove: (id) => set((s) => ({ tasks: s.tasks.filter((x) => x.id !== id) })),
 }), { name: 'atlas-schedule', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ tasks: s.tasks }) }));
+
+registerProjectCleaner('schedule', (projectId) => {
+  useSchedule.setState((state: any) => ({
+    tasks: state.tasks.filter((task: any) => task.lead?.projectId !== projectId),
+  }));
+});

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useSiteGrants } from '../services/browser/siteGrants';
@@ -38,7 +38,9 @@ export const ApplySitesSection: React.FC<{ address: string }> = ({ address }) =>
       {hosts.filter((h) => h !== host).map((h) => (
         <View key={h} style={styles.row}>
           <Text style={[styles.text, { color: colors.text }]}>{`${h}: submitting allowed`}</Text>
-          <Text style={[styles.link, { color: colors.primary }]} onPress={() => stopApply(h)} accessibilityRole="button" testID={`apply-stop-${h}`}>Turn off</Text>
+          <TouchableOpacity onPress={() => stopApply(h)} accessibilityRole="button" accessibilityLabel={`Turn off submitting applications on ${h}`} testID={`apply-stop-${h}`} style={styles.linkButton}>
+            <Text style={[styles.link, { color: colors.primary }]}>Turn off</Text>
+          </TouchableOpacity>
         </View>
       ))}
       {submissions.slice(0, 8).map((s) => (
@@ -56,4 +58,5 @@ const styles = StyleSheet.create({
   text: { ...TYPOGRAPHY.bodySmall, flex: 1 },
   note: { ...TYPOGRAPHY.bodySmall },
   link: { ...TYPOGRAPHY.bodySmall },
+  linkButton: { minHeight: 48, minWidth: 64, alignItems: 'flex-end', justifyContent: 'center' },
 });

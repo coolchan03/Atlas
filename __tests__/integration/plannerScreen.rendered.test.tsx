@@ -49,6 +49,9 @@ it('adds an exam from plain fields and removes one', async () => {
   usePlanStore.setState({ exams: [], done: [] });
   const r = rtl.render(React.createElement(PlannerScreen));
   await rtl.act(async () => { await Promise.resolve(); });
+  expect(r.getByRole('header', { name: 'Study plan' })).toBeTruthy();
+  expect(r.getByLabelText('Back').props.accessibilityRole).toBe('button');
+  expect(r.getByLabelText('Exam name')).toBeTruthy();
   rtl.fireEvent.changeText(r.getByTestId('plan-name'), 'FAR');
   rtl.fireEvent.press(r.getByTestId('plan-add'));
   expect(r.getByTestId('plan-msg').props.children).toMatch(/name and a date/);
@@ -56,6 +59,7 @@ it('adds an exam from plain fields and removes one', async () => {
   rtl.fireEvent.changeText(r.getByTestId('plan-topics'), 'Leases, Bonds');
   rtl.fireEvent.press(r.getByTestId('plan-add'));
   expect(usePlanStore.getState().exams).toEqual([{ name: 'FAR', date: inDays(60), topics: ['Leases', 'Bonds'] }]);
+  expect(r.getByLabelText('Remove FAR').props.accessibilityRole).toBe('button');
   rtl.fireEvent.press(r.getByTestId('exam-remove-FAR'));
   expect(usePlanStore.getState().exams).toEqual([]);
 });

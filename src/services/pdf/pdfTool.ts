@@ -23,14 +23,17 @@ export const PDF_TOOL_SPECS: ToolDefinition[] = [
   },
 ];
 
-/** Writes the PDF, offers it to share, and returns the path to the model. */
-export async function runWritePdfTool(args: Record<string, unknown>): Promise<string> {
+/** Writes the PDF at a chosen path (or the app cache), offers a cache copy to share, and returns the path. */
+export async function runWritePdfTool(args: Record<string, unknown>, options: { targetPath?: string } = {}): Promise<string> {
   const title = String(args.title ?? '').trim();
   const content = String(args.content ?? '');
   if (!title) throw new Error('Missing required parameter: title');
   if (!content.trim()) throw new Error('Missing required parameter: content');
   const layout = args.layout === 'slides' ? 'slides' : 'document';
-  const file = await writePdf(title, content, layout);
-  await shareItem({ title, file }).catch(() => undefined);
-  return `Saved the PDF "${title}" (${layout} layout) at ${file}. It was offered to share.`;
+  const targetPath = options.targetPath?.trim() || undefined;
+  const file = targetPath ? await writePdf(title, content, layout, { targetPath }) : await writePdf(title, content, layout);
+  if (targetPath) return `Saved the PDF "${title}" (${layout} layout) at ${file}.`;
+  let offered = true;
+  try { await shareItem({ title, file }); } catch { offered = false; }
+  return `Saved the PDF "${title}" (${layout} layout) at ${file}.${offered ? ' It was offered to share.' : ' Open it from its folder to share it.'}`;
 }

@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useGitHubRepos } from '../services/github/githubRepos';
 import { loadGitHubToken, saveGitHubToken } from '../services/github/githubToken';
 import { GITHUB_TOKEN_URL } from '../services/tools/toolCredentials';
@@ -33,6 +34,7 @@ const errorText = (e: unknown): string => (e instanceof GitHubError || e instanc
 
 export const GitHubScreen: React.FC = () => {
   const { colors } = useTheme();
+  const wide = useWideLayout(1000);
   // Opened from search for the how-to steps: show them open.
   const openHowTo = !!(React.useContext(NavigationRouteContext)?.params as { howTo?: boolean } | undefined)?.howTo;
   const repos = useGitHubRepos((st) => st.repos);
@@ -47,7 +49,11 @@ export const GitHubScreen: React.FC = () => {
   const liveOn = useLiveAlerts((st) => st.enabled);
 
   useEffect(() => {
-    loadGitHubToken().then((t) => setConnected(!!t));
+    let alive = true;
+    loadGitHubToken()
+      .then((t) => { if (alive) setConnected(!!t); })
+      .catch((e) => { if (alive) setNote(errorText(e)); });
+    return () => { alive = false; };
   }, []);
 
   const saveToken = async () => {
@@ -64,10 +70,10 @@ export const GitHubScreen: React.FC = () => {
   };
 
   const testConnection = async () => {
-    const token = await loadGitHubToken();
-    if (!token) { setNote('Add a token first.'); return; }
-    setNote('Checking the connection…');
     try {
+      const token = await loadGitHubToken();
+      if (!token) { setNote('Add a token first.'); return; }
+      setNote('Checking the connection…');
       const user = await getUser(token);
       setLogin(user.login);
       setNote(`Connected as ${user.login}.`);
@@ -77,11 +83,15 @@ export const GitHubScreen: React.FC = () => {
   };
 
   const removeToken = async () => {
-    await saveGitHubToken('');
-    setConnected(false);
-    setLogin('');
-    setTokenInput('');
-    setNote('Token removed.');
+    try {
+      await saveGitHubToken('');
+      setConnected(false);
+      setLogin('');
+      setTokenInput('');
+      setNote('Token removed.');
+    } catch (e) {
+      setNote(errorText(e));
+    }
   };
 
   const addRepoPressed = () => {
@@ -95,7 +105,7 @@ export const GitHubScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="github-screen">
       <ScreenHeader title="GitHub" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, wide.column]}>
         <Text style={[styles.description, { color: colors.textSecondary }]}>{RULES}</Text>
 
         <Text style={[styles.section, { color: colors.text }]}>Token</Text>
@@ -126,14 +136,14 @@ export const GitHubScreen: React.FC = () => {
           testID="github-token-input"
         />
         <View style={styles.actions}>
-          <TouchableOpacity onPress={saveToken} accessibilityRole="button" style={styles.actionButton} testID="github-token-save">
+          <TouchableOpacity onPress={saveToken} accessibilityRole="button" style={styles.actionButton} testID="github-token-save" accessibilityLabel={"Save token"} >
             <Text style={[styles.action, { color: colors.primary }]}>Save token</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={testConnection} accessibilityRole="button" style={styles.actionButton} testID="github-test">
+          <TouchableOpacity onPress={testConnection} accessibilityRole="button" style={styles.actionButton} testID="github-test" accessibilityLabel={"Test connection"} >
             <Text style={[styles.action, { color: colors.primary }]}>Test connection</Text>
           </TouchableOpacity>
           {connected ? (
-            <TouchableOpacity onPress={removeToken} accessibilityRole="button" style={styles.actionButton} testID="github-token-remove">
+            <TouchableOpacity onPress={removeToken} accessibilityRole="button" style={styles.actionButton} testID="github-token-remove" accessibilityLabel={"Remove token"} >
               <Text style={[styles.action, { color: colors.primary }]}>Remove token</Text>
             </TouchableOpacity>
           ) : null}
@@ -144,6 +154,7 @@ export const GitHubScreen: React.FC = () => {
           <TextInput
             value={repoInput}
             onChangeText={setRepoInput}
+            accessibilityLabel="Repository owner and name"
             placeholder="owner/name"
             placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
@@ -173,10 +184,10 @@ export const GitHubScreen: React.FC = () => {
 
         <Text style={[styles.section, { color: colors.text }]}>Live alerts</Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>While Atlantis is open, it checks the repos every five minutes and tells you about a new pull request or a failed check.</Text>
-        <TouchableOpacity onPress={() => useLiveAlerts.getState().setEnabled(!liveOn)} style={styles.actionButton} testID="github-live-toggle" accessibilityRole="switch" accessibilityState={{ checked: liveOn }}>
+        <TouchableOpacity onPress={() => useLiveAlerts.getState().setEnabled(!liveOn)} style={styles.actionButton} testID="github-live-toggle" accessibilityRole="switch" accessibilityState={{ checked: liveOn }} accessibilityLabel={liveOn ? 'Turn off live alerts' : 'Turn on live alerts'} >
           <Text style={[styles.action, { color: colors.primary }]}>{liveOn ? 'Turn off live alerts' : 'Turn on live alerts'}</Text>
         </TouchableOpacity>
-        {liveOn ? <TouchableOpacity onPress={() => { void checkLiveAlertsOnce(); }} style={styles.actionButton} testID="github-live-check">
+        {liveOn ? <TouchableOpacity onPress={() => { void checkLiveAlertsOnce().catch((e) => setNote(errorText(e))); }} style={styles.actionButton} testID="github-live-check" accessibilityRole="button" accessibilityLabel="Check live alerts now">
           <Text style={[styles.action, { color: colors.primary }]}>Check now</Text>
         </TouchableOpacity> : null}
         {note ? <Text style={[styles.meta, { color: colors.text }]} testID="github-note">{note}</Text> : null}

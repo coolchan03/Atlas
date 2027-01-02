@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { Button, Card } from '../components';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
@@ -23,12 +24,15 @@ interface PassphraseSetupScreenProps {
   isChanging?: boolean;
   onComplete: () => void;
   onCancel: () => void;
+  /** Tells the parent what succeeded so it can show the feedback after this screen closes. */
+  onSuccess?: (message: string) => void;
 }
 
 export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
   isChanging = false,
   onComplete,
   onCancel,
+  onSuccess,
 }) => {
   const [currentPassphrase, setCurrentPassphrase] = useState('');
   const [newPassphrase, setNewPassphrase] = useState('');
@@ -36,6 +40,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const { colors } = useTheme();
+  const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
 
   const { setEnabled } = useAuthStore();
@@ -51,6 +56,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
     // Validate new passphrase
     const error = validatePassphrase(newPassphrase);
     if (error) {
@@ -75,7 +81,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
           setIsSubmitting(false);
           return;
         }
-        setAlertState(showAlert('Success', 'Passphrase changed successfully'));
+        onSuccess?.('Passphrase changed successfully');
       } else {
         // Set new passphrase
         const success = await authService.setPassphrase(newPassphrase);
@@ -85,7 +91,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
           return;
         }
         setEnabled(true);
-        setAlertState(showAlert('Success', 'Passphrase lock enabled'));
+        onSuccess?.('Passphrase lock enabled');
       }
 
       onComplete();
@@ -104,8 +110,8 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
         style={styles.flex}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={onCancel}>
-            <Text style={styles.cancelButton}>Cancel</Text>
+          <TouchableOpacity onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel" testID="passphrase-cancel" style={styles.cancelButton}>
+            <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
           <Text style={styles.title}>
             {isChanging ? 'Change Passphrase' : 'Set Up Passphrase'}
@@ -113,7 +119,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
           <View style={styles.headerSpacer} />
         </View>
 
-        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={[styles.contentContainer, wide.column]}>
           <View style={styles.iconContainer}>
             <View style={styles.iconBox}>
               <Icon name="lock" size={48} color={colors.primary} />
@@ -131,6 +137,8 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Current Passphrase</Text>
                 <TextInput
+                  testID="passphrase-current"
+                  accessibilityLabel="Current passphrase"
                   style={styles.input}
                   value={currentPassphrase}
                   onChangeText={setCurrentPassphrase}
@@ -148,6 +156,8 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
                 {isChanging ? 'New Passphrase' : 'Passphrase'}
               </Text>
               <TextInput
+                testID="passphrase-new"
+                accessibilityLabel={isChanging ? 'New passphrase' : 'Passphrase'}
                 style={styles.input}
                 value={newPassphrase}
                 onChangeText={setNewPassphrase}
@@ -162,6 +172,8 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Confirm Passphrase</Text>
               <TextInput
+                testID="passphrase-confirm"
+                accessibilityLabel="Confirm passphrase"
                 style={styles.input}
                 value={confirmPassphrase}
                 onChangeText={setConfirmPassphrase}
@@ -218,11 +230,17 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
-    padding: 16,
+    padding: SPACING.lg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
   cancelButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  cancelButtonText: {
     ...TYPOGRAPHY.body,
     color: colors.textSecondary,
   },
@@ -291,6 +309,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     lineHeight: 20,
   },
   submitButton: {
-    marginBottom: 32,
+    marginBottom: SPACING.xxl,
   },
 });

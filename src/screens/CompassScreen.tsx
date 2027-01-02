@@ -17,19 +17,20 @@ import { useCompassSensors } from './compass/useCompassSensors';
 import { swipeDirection } from './compass/swipe';
 import { HUE, NIGHT } from '../design/hues';
 import { FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const BACKDROP = HUE.black;
 const INK_DIM = HUE.gray350;
 const INK_FAINT = HUE.gray650;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BACKDROP },
-  modeButton: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  modeButton: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   content: { paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
   note: { color: INK_DIM, textAlign: 'center', marginTop: 16, paddingHorizontal: 12 },
   fine: { color: INK_FAINT, fontSize: FONT_SIZE.small, textAlign: 'center', marginTop: 12, paddingHorizontal: 12 },
   target: { color: DIAL_INK, fontSize: FONT_SIZE.title, textAlign: 'center', marginTop: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, margin: 3 },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, margin: 3, minHeight: SIZES.touchTarget, justifyContent: 'center' },
 });
 
 const Native: any = NativeModules.AtlasDevice;
@@ -92,7 +93,7 @@ export const CompassScreen: React.FC = () => {
     <SafeAreaView style={styles.screen}>
       <ScreenBackground screenKey="Compass" />
       <ScreenHeader title="Compass" colors={headerColors} right={
-        <TouchableOpacity accessibilityRole="button" onPress={() => setLevelMode((v) => !v)} testID="compass-level-toggle" style={[styles.modeButton, { borderColor: INK_FAINT }]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={levelMode ? 'Switch to compass view' : 'Switch to level view'} onPress={() => setLevelMode((v) => !v)} testID="compass-level-toggle" style={[styles.modeButton, { borderColor: INK_FAINT }]}>
           <Text style={{ color: ink }}>{levelMode ? 'Compass' : 'Level'}</Text>
         </TouchableOpacity>
       } />
@@ -123,7 +124,7 @@ export const CompassScreen: React.FC = () => {
         {waypoints.length > 0 && (
           <View style={styles.chips}>
             {waypoints.slice(0, 6).map((w) => (
-              <TouchableOpacity key={w.id} onPress={() => setTargetId(w.id === targetId ? null : w.id)} accessibilityLabel={`Point to ${w.name}`}
+              <TouchableOpacity key={w.id} accessibilityRole="button" onPress={() => setTargetId(w.id === targetId ? null : w.id)} accessibilityLabel={`Point to ${w.name}`} accessibilityState={{ selected: w.id === targetId }}
                 style={[styles.chip, { backgroundColor: w.id === targetId ? accent : INK_FAINT }]}>
                 <Text style={{ color: DIAL_INK }}>{w.name}</Text>
               </TouchableOpacity>

@@ -9,6 +9,13 @@ let chat: StoreLike | null = null;
 let project: StoreLike | null = null;
 let agent: StoreLike | null = null;
 
+// Stores under the project store register a cleaner here instead of being imported by projectCleanup, which would make a cycle.
+const projectCleaners = new Map<string, (projectId: string) => void>();
+export const registerProjectCleaner = (key: string, clean: (projectId: string) => void): void => { projectCleaners.set(key, clean); };
+export function runRegisteredProjectCleaners(projectId: string): void {
+  for (const clean of projectCleaners.values()) clean(projectId);
+}
+
 export const registerChatStore = (s: StoreLike): void => { chat = s; };
 export const registerProjectStore = (s: StoreLike): void => { project = s; };
 export const registerAgentStore = (s: StoreLike): void => { agent = s; };

@@ -1,13 +1,13 @@
 import { allowToolsForChat } from '../services/tools/toolApprovals';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
-import { currentModelWorld, modelTargetKey, targetsCanRunTogether, type ModelWorld } from '../agents/agentModel';
 import { exportArtifactsWithHandles } from './artifactFiles';
 /**
  * The imperative side of a team run: opens the project chat, gives each member turn its scoped system prompt and the
- * shared tool pipeline (nativeMemberTurn.ts), runs the review loop or the parallel workstreams, and saves every
- * checkpoint, finding, receipt and the final deliverable to the team store. Only this file touches stores and the model;
- * the loops stay pure and journal every call, so a paused or interrupted run resumes without repeating completed work.
+ * shared tool pipeline (nativeMemberTurn.ts), runs the take-turns review loop, and saves every checkpoint, finding,
+ * receipt and the final deliverable to the team store. Only this file touches stores and the model; the loops stay
+ * pure and journal every call, so a paused or interrupted run resumes without repeating completed work. Team members
+ * always run one at a time, never in parallel.
  */
 import { useAgentStore, agentPromptWithLessons, type Agent } from '../stores/agentStore';
 import { useAppStore } from '../stores/appStore';
@@ -17,7 +17,6 @@ import { argsHash } from '../roles/roleReceipts';
 import { runNativeMemberTurn } from './nativeMemberTurn';
 import { runMemberTurn } from './memberTurn';
 import { runTeam } from './orchestrator';
-import { runWorkstreamsTeam } from './workstreams';
 import { projectDocumentNames } from './projectDocuments';
 import { useTeamStore, type TeamCheckpointMark, type TeamRunRecord } from './store';
 import { createRunJournal, type RunJournalSnapshot } from './journal';
@@ -80,15 +79,6 @@ function saveTranscript({ conversationId, entries, open }: SaveInput): void {
 export const approvalToolsForTeam = (team: { members: Pick<TeamMember, 'tools'>[] }): string[] =>
   teamAutoApprovedTools(team.members.flatMap((member) => member.tools))
     .filter((name) => AVAILABLE_TOOLS.some((tool) => tool.name === name));
-
-/** Parallel workers run together only when every member has an explicit remote model server+model (per-turn routing). */
-export function parallelLimitForTeam(team: Pick<Team, 'members' | 'maxParallel'>, agents: Agent[], world: ModelWorld = currentModelWorld()): number {
-  const wanted = Math.max(1, Math.floor(team.maxParallel ?? 3));
-  const keys = team.members.map((member) => modelTargetKey(member.agentId, world, agents));
-  if (keys.some((key) => key.startsWith('local') || key === 'fallback')) return 1;
-  const first = keys[0];
-  return keys.every((key) => targetsCanRunTogether(first, key)) ? wanted : 1;
-}
 
 /** Runs that are active now, with a stop flag the loops check between steps. */
 const activeRuns = new Map<string, { stop: boolean }>();
@@ -242,7 +232,6 @@ function partialRecord(setup: RunSetup, snapshot: RunJournalSnapshot, marks: Tea
     transcript: cp.transcript, findings: cp.findings, openFindings: cp.findings.filter((f) => f.status === 'open'),
     ...(cp.error ? { error: cp.error } : {}),
     ...(cp.deliverable ? { deliverable: cp.deliverable } : {}),
-    ...(cp.workstreams ? { workstreams: cp.workstreams } : {}),
     receipts: snapshot.receipts, phase: cp.phase, paused: cp.phase === 'paused', running: !finished,
     checkpoint: cp, checkpoints: marks, journal: snapshot, modelId: setup.modelId, jobId: setup.jobId,
   };
@@ -313,15 +302,15 @@ export async function runTeamInProject(teamId: string, task: string, options: Ru
         stepKey,
         pipeline: (m, p) => runNativeMemberTurn(m, p, {
           system, stepKey, allowApproval: !!team.memberToolsAllowed && !blockAll, blockAll, journal, ledgerJobId: jobId,
+          ...(team.projectId ? { projectId: team.projectId } : {}),
           isAborted: () => token.stop,
           onPhase: (phase) => journal.setPhase(phase),
         }),
       });
     };
     const sources = (draft: string) => sourcesForDraft(draft, team.projectId);
-    const result = team.mode === 'parallel'
-      ? await runWorkstreamsTeam({ team, task, call, documents, sources, journal, isAborted: () => token.stop, maxParallel: parallelLimitForTeam(team, agents) })
-      : await runTeam({ team, task, call, documents, sources, journal, isAborted: () => token.stop });
+    // One member at a time: review teams take turns and never run in parallel.
+    const result = await runTeam({ team, task, call, documents, sources, journal, isAborted: () => token.stop });
     if (result.deliverable?.artifacts?.length) {
       // Persist merged artifacts to a scoped workspace and attach durable handles (audit N05).
       try {

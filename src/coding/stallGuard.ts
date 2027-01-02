@@ -101,7 +101,7 @@ export interface RetryOptions {
 
 /** Only temporary failures are retried: stalls, timeouts, busy models, network and rate limits. Refusals and bad arguments are not. */
 export function isRetryableModelError(error: Error): boolean {
-  if (/declined|not allowed|schema|invalid|no file list|no files/i.test(error.message)) return false;
+  if (/declined|not allowed|schema|invalid|no file list|no files|stopped the agent|cancelled|aborted/i.test(error.message)) return false;
   return /stalled|timed? ?out|timeout|busy|temporar|rate limit|429|503|network|did not (answer|reply|finish)|try again/i.test(error.message);
 }
 

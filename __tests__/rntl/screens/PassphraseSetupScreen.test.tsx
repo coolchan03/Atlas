@@ -288,6 +288,21 @@ describe('PassphraseSetupScreen', () => {
     expect(defaultProps.onComplete).toHaveBeenCalled();
   });
 
+  it('tells the parent the success message so feedback is shown after this screen closes', async () => {
+    mockSetPassphrase.mockResolvedValue(true);
+    const onSuccess = jest.fn();
+    const { getByPlaceholderText, getByText } = render(
+      <PassphraseSetupScreen {...defaultProps} onSuccess={onSuccess} />,
+    );
+    fireEvent.changeText(getByPlaceholderText('Enter passphrase (min 6 characters)'), 'securepass123');
+    fireEvent.changeText(getByPlaceholderText('Re-enter passphrase'), 'securepass123');
+    await act(async () => {
+      fireEvent.press(getByText('Enable Lock'));
+    });
+    expect(onSuccess).toHaveBeenCalledWith('Passphrase lock enabled');
+    expect(defaultProps.onComplete).toHaveBeenCalledTimes(1);
+  });
+
   it('calls changePassphrase on valid change', async () => {
     mockChangePassphrase.mockResolvedValue(true);
 

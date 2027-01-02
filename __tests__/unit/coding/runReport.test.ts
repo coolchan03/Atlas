@@ -32,6 +32,7 @@ describe('reproducible coding run report (H22)', () => {
       { path: 'src/new.ts', added: 1, removed: 0, isNew: true },
     ]);
     const text = formatCodingRunReport(report);
+    expect(text).toContain('File actions: Modified src/cart.ts; Created src/new.ts.');
     expect(text).toContain('Changed paths: src/cart.ts: +2 -1; src/new.ts: +1 -0 (new file).');
     expect(text).toContain('Checks: The code check after the edit found no problems..');
     expect(text).toContain('Tests: npm test: passed (passed on attempt 1).');
@@ -40,6 +41,7 @@ describe('reproducible coding run report (H22)', () => {
 
     const bare = buildCodingRunReport({ task: 'No-op', startedAt: 0, finishedAt: 10, changed: [] });
     const bareText = formatCodingRunReport(bare);
+    expect(bareText).toContain('File actions: none.');
     expect(bareText).toContain('Changed paths: none.');
     expect(bareText).toContain('Checks: no code check ran.');
     expect(bareText).toContain('Tests: no tests were run in this task.');

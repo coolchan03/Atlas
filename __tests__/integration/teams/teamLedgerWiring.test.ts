@@ -30,7 +30,7 @@ const { liteRTService } = require('../../../src/services/litert');
 
 const now = '2026-12-23T00:00:00.000Z';
 const team: Team = {
-  id: 'team-a01', name: 'Ledger Team', roundLimit: 1, mode: 'review', memberToolsAllowed: true,
+  id: 'team-a01', name: 'Ledger Team', roundLimit: 1, memberToolsAllowed: true,
   members: [
     { id: 'm1', name: 'Writer', rolePrompt: 'Write the answer.', tools: ['calculator'] },
     { id: 'm2', name: 'Checker', rolePrompt: 'Check the answer.', tools: [] },

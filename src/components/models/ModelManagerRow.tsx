@@ -15,8 +15,10 @@ import { modelTierResolution, type ModelTier } from '../../services/tools/modelT
 import type { DownloadedModel } from '../../types';
 
 export const MODEL_TIER_CHOICES: ReadonlyArray<readonly [string, ModelTier | null]> = [
-  ['Auto', null], ['Tiny', 'tiny'], ['Small', 'small'], ['Standard', 'standard'],
+  ['Auto', null], ['Limited', 'tiny'], ['Balanced', 'small'], ['Expanded', 'standard'],
 ];
+
+const TIER_LABEL: Record<ModelTier, string> = { tiny: 'Limited', small: 'Balanced', standard: 'Expanded' };
 
 export interface ModelManagerRowProps {
   model: DownloadedModel;
@@ -79,7 +81,7 @@ export const ModelManagerRow: React.FC<ModelManagerRowProps> = ({
       </Text>
       {vision ? <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`model-vision-${model.id}`}>{vision}</Text> : null}
       <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`model-tier-${model.id}`}>
-        Tool budget: {resolution.tier}{tierSourceLabel(chosenTier, resolution.source)}
+        Tool budget: {TIER_LABEL[resolution.tier]}{tierSourceLabel(chosenTier, resolution.source)}
       </Text>
       {!!resolution.overrideWarning && <Text style={[styles.meta, { color: colors.textMuted }]}>{resolution.overrideWarning}</Text>}
       {!chosenTier && resolution.warnings.length > 0 && (
@@ -92,7 +94,7 @@ export const ModelManagerRow: React.FC<ModelManagerRowProps> = ({
           return (
             <TouchableOpacity
               key={label}
-              testID={`model-tier-${model.id}-${label.toLowerCase()}`}
+              testID={`model-tier-${model.id}-${value ?? 'auto'}`}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled: busy }}
               disabled={busy}

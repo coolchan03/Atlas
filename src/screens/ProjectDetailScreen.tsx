@@ -6,6 +6,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useChatOptions } from '../components/ChatOptions';
@@ -35,9 +36,11 @@ import { MarketResearchStartCard } from '../marketResearch/MarketResearchStartCa
 import { isMarketResearchProject } from '../marketResearch/template';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
+import { ClientProjectSection } from '../projects/ClientProjectCards';
 import { projectDocRoute } from '../artifacts/projectFiles';
 import { ProjectBadge } from '../projects/ProjectBadge';
 import { exportableProjectChats } from '../projects/projectChatExport';
+import { ContextMenu } from '../windowsHost/ContextMenu';
 import { LanguageCourseCard } from '../language/LanguageCourseCard';
 import { ProjectPinGate } from '../components/ProjectPinGate';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
@@ -67,7 +70,58 @@ const uiStyles = StyleSheet.create({
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'ProjectDetail'>;
 
+function ProjectDetailChatRow({ item, styles, colors, onPress, onOpen }: {
+  item: Conversation;
+  styles: ReturnType<typeof createStyles>;
+  colors: ReturnType<typeof useTheme>['colors'];
+  onPress: () => void;
+  onOpen: () => void;
+}) {
+  const lastMessage = item.messages[item.messages.length - 1];
+  const title = item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title;
+  return (
+    <View style={styles.chatItem}>
+      <TouchableOpacity
+        style={styles.chatMain}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={onPress}
+        onLongPress={onOpen}
+        accessibilityActions={[{ name: 'longpress', label: 'Chat options' }]}
+        onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'longpress') onOpen(); }}
+      >
+        <View style={styles.chatIcon}>
+          <Icon name="message-circle" size={14} color={colors.textMuted} />
+        </View>
+        <View style={styles.chatContent}>
+          <View style={styles.chatHeader}>
+            <Text style={styles.chatTitle} numberOfLines={1}>{title}</Text>
+            <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
+          </View>
+          {item.pinVerifier && !isChatUnlocked(item.id) ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
+            <Text style={styles.chatPreview} numberOfLines={1}>
+              {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
+            </Text>
+          )}
+        </View>
+        <Icon name="chevron-right" size={14} color={colors.textMuted} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        testID={`project-chat-more-${item.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={`More options for ${title}`}
+        accessibilityHint="Opens chat actions"
+        style={styles.chatMore}
+        onPress={onOpen}
+      >
+        <Icon name="more-vertical" size={18} color={colors.textMuted} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export const ProjectDetailScreen: React.FC = () => {
+  const wide = useWideLayout(1200);
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { projectId } = route.params;
@@ -110,8 +164,8 @@ export const ProjectDetailScreen: React.FC = () => {
     }
     const modelId = activeTextModelId || activeModelId || downloadedModels[0]?.id;
     if (modelId) {
-      const newConversationId = createConversation(modelId, undefined, projectId);
-      navigation.navigate('Chat', { conversationId: newConversationId, projectId, ...(starter ? { starter } : {}) });
+      try { const newConversationId = createConversation(modelId, undefined, projectId); navigation.navigate('Chat', { conversationId: newConversationId, projectId, ...(starter ? { starter } : {}) }); }
+      catch (e) { setAlertState(showAlert('Cannot start chat', whatToTry(e))); }
     }
   };
 
@@ -147,37 +201,11 @@ export const ProjectDetailScreen: React.FC = () => {
     ));
   };
 
-  const renderChat = ({ item }: { item: Conversation }) => {
-    const lastMessage = item.messages[item.messages.length - 1];
-
-    return (
-        <TouchableOpacity
-          style={styles.chatItem}
-          accessibilityRole="button"
-          accessibilityLabel={item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
-          onPress={() => handleChatPress(item)}
-          onLongPress={() => chatOptions.open(item)}
-        >
-          <View style={styles.chatIcon}>
-            <Icon name="message-circle" size={14} color={colors.textMuted} />
-          </View>
-          <View style={styles.chatContent}>
-            <View style={styles.chatHeader}>
-              <Text style={styles.chatTitle} numberOfLines={1}>
-                {item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
-              </Text>
-              <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
-            </View>
-            {item.pinVerifier && !isChatUnlocked(item.id) ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
-              <Text style={styles.chatPreview} numberOfLines={1}>
-                {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
-              </Text>
-            )}
-          </View>
-          <Icon name="chevron-right" size={14} color={colors.textMuted} />
-        </TouchableOpacity>
-    );
-  };
+  const renderChat = ({ item }: { item: Conversation }) => (
+    <ContextMenu testID={`project-chat-context-menu-${item.id}`} items={() => chatOptions.contextMenuItems(item)}>
+      <ProjectDetailChatRow item={item} styles={styles} colors={colors} onPress={() => handleChatPress(item)} onOpen={() => chatOptions.open(item)} />
+    </ContextMenu>
+  );
 
   if (!project) {
     return (
@@ -341,7 +369,7 @@ export const ProjectDetailScreen: React.FC = () => {
       case 'notebook': return notebookPanel;
       case 'courses': return coursesPanel;
       case 'github': return project && (project.githubFolder || project.githubRepo) ? <GitHubRepoSection project={project} /> : null;
-      case 'folders': return <FolderContents projectId={projectId} onOpen={(pid) => navigation.push('ProjectDetail', { projectId: pid })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} />;
+      case 'folders': return <FolderContents projectId={projectId} onOpen={(pid) => navigation.push('ProjectDetail', { projectId: pid })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} onNewClient={(parentId) => navigation.navigate('ProjectEdit', { parentId, template: 'business-client' })} />;
       case 'snapshots': return <ProjectSnapshotsSection projectId={projectId} setAlertState={setAlertState} />;
       case 'pinned': return <ProjectPinnedSection projectId={projectId} />;
       case 'actions': return <ProjectActionsSection projectId={projectId} />;
@@ -350,7 +378,7 @@ export const ProjectDetailScreen: React.FC = () => {
           {layout.chatsFirst ? <>{chatsPanel}{knowledgePanel}</> : <>{knowledgePanel}{chatsPanel}</>}
         </View>
       );
-      default: return null;
+      default: return <ProjectOverview projectId={projectId} />;
     }
   };
 
@@ -359,24 +387,31 @@ export const ProjectDetailScreen: React.FC = () => {
       <ProjectPinGate projectId={projectId} />
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={styles.projectIcon}>
             <ProjectBadge project={project} size={16} color={colors.primary} letterStyle={styles.projectIconText} iconTestID="project-header-icon" />
           </View>
-          <Text style={styles.headerTitle} numberOfLines={1}>{project.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{project.name}</Text>
         </View>
-        <TouchableOpacity accessibilityLabel="Edit" onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={styles.editButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit project" onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={styles.editButton}>
           <Icon name="edit-2" size={16} color={colors.textSecondary} />
         </TouchableOpacity>
         <ConnectButton />
       </View>
 
-      <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
+      <ScrollView contentContainerStyle={[styles.pageBody, wide.column]} testID="project-detail-scroll">
       {project.course === 'language' && <LanguageCourseCard />}
       {isMarketResearchProject(project) && <MarketResearchStartCard projectId={projectId} />}
+
+      <ClientProjectSection
+        project={project}
+        getProject={getProject}
+        onNewClient={(parentId) => navigation.navigate('ProjectEdit', { parentId, template: 'business-client' })}
+        onOpenFolder={(pid) => navigation.push('ProjectDetail', { projectId: pid })}
+      />
 
       {layout.primary.map((id) => <React.Fragment key={id}>{panel(id)}</React.Fragment>)}
 
@@ -396,7 +431,7 @@ export const ProjectDetailScreen: React.FC = () => {
           />
         )}
         <Button title={project.isArchived ? 'Unarchive project' : 'Archive project'} variant="ghost" size="medium" numberOfLines={2}
-          onPress={() => updateProject(project.id, { isArchived: !project.isArchived })}
+          onPress={() => { try { updateProject(project.id, { isArchived: !project.isArchived }); } catch (e) { setAlertState(showAlert('Cannot archive project', whatToTry(e))); } }}
           icon={<Icon name={project.isArchived ? 'inbox' : 'archive'} size={16} color={colors.primary} />} testID="project-archive-toggle" />
         <Button
           title="Delete Project"

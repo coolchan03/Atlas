@@ -20,13 +20,14 @@ import { getMissingImageSupportGuides, isRunnableNativeModel, imageFamilyDisplay
 import { HUE, ON_COLOR } from '../design/hues';
 import { ErrorState } from '../components/ErrorState';
 import { SPACING, FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const COLOR_FFF = ON_COLOR;
 const COLOR_B78A26 = HUE.brass;
 const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
-  backButton: { padding: 6, minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
+  backButton: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, marginLeft: SPACING.sm },
   content: { padding: SPACING.md, paddingBottom: 56, maxWidth: 850, width: '100%', alignSelf: 'center' },
   modelName: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
@@ -39,9 +40,9 @@ const uiStyles = StyleSheet.create({
   centeredTop: { marginTop: SPACING.md, alignItems: 'center' },
   buttonLabel: { fontWeight: '400' },
   probeResult: { marginTop: 9 },
-  shareButton: { minHeight: 44, justifyContent: 'center' as const },
+  shareButton: { minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   centered: { alignItems: 'center' },
-  primaryButton: { padding: SPACING.md, borderRadius: 10, marginTop: SPACING.md },
+  primaryButton: { minHeight: SIZES.touchTarget, justifyContent: 'center' as const, padding: SPACING.md, borderRadius: 10, marginTop: SPACING.md },
   primaryButtonText: { color: COLOR_FFF, fontWeight: '400' },
   loadAnywayButton: { marginTop: 10, borderWidth: 1 },
   loadAnywayInner: { borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
@@ -297,7 +298,7 @@ export const ImageModelTestScreen: React.FC = () => {
   const cfg = model ? settingsFor(model, testMode) : null;
   const card = { backgroundColor: colors.surface, borderRadius: 12, padding: 14, marginBottom: 10 };
   const bordered = (color: string) => ({
-    borderColor: color, borderWidth: 1, borderRadius: 9, padding: 10, marginRight: 8,
+    borderColor: color, borderWidth: 1, borderRadius: 9, minHeight: SIZES.touchTarget, justifyContent: 'center' as const, padding: 10, marginRight: 8,
   });
   const tone = (status: Status) => status === 'ok' ? (colors.success || HUE.leaf) :
     status === 'fail' ? colors.error : status === 'warn' ? HUE.brass :
@@ -311,7 +312,7 @@ export const ImageModelTestScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={uiStyles.backButton}>
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[{ color: colors.text }, uiStyles.headerTitle]}>Test image model</Text>
+        <Text style={[{ color: colors.text }, uiStyles.headerTitle]} accessibilityRole="header">Test image model</Text>
       </View>
       <ScrollView contentContainerStyle={uiStyles.content}>
         {!model ? <ErrorState message="Image model not found" retry={{ label: 'Go back', onPress: () => navigation.goBack() }} /> : <>
@@ -324,7 +325,7 @@ export const ImageModelTestScreen: React.FC = () => {
                 ['quick', 'Short render'],
                 ['quality', 'Quality render'],
               ] as const).map(([key, label]) => (
-                <TouchableOpacity key={key} disabled={running} accessibilityRole="button" accessibilityState={{ selected: testMode === key }}
+                <TouchableOpacity key={key} disabled={running} accessibilityRole="button" accessibilityLabel={`${label} test mode`} accessibilityState={{ selected: testMode === key, disabled: running }}
                   onPress={() => setTestMode(key)}
                   style={bordered(testMode === key ? colors.primary : colors.border)}>
                   <Text style={{ color: testMode === key ? colors.primary : colors.textSecondary }}>{label}</Text>
@@ -347,7 +348,7 @@ export const ImageModelTestScreen: React.FC = () => {
                 <Switch accessibilityLabel="Include ESRGAN upscaler" disabled={running} value={includeUpscaler} onValueChange={setIncludeUpscaler} />
               </View>
               <Text style={[{ color: colors.textMuted }, uiStyles.smallText]}>Both off by default. RealESRGAN_x4plus.pth is a 4x upscaler, not a style LoRA.</Text>
-              <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu} accessibilityRole="button" accessibilityState={{ disabled: running || probingGpu }}
+              <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu} accessibilityRole="button" accessibilityLabel={probingGpu ? 'Checking GPU hardware' : 'Check GPU without loading Anima'} accessibilityState={{ disabled: running || probingGpu }}
                 style={[bordered(colors.primary), uiStyles.centeredTop]}>
                 <Text style={[{ color: colors.primary }, uiStyles.buttonLabel]}>
                   {probingGpu ? 'Checking GPU hardware…' : 'Check GPU without loading Anima'}
@@ -380,7 +381,7 @@ export const ImageModelTestScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
             {canForce && !running && (
-              <TouchableOpacity testID="model-test-load-anyway" onPress={() => doTest(true)} accessibilityRole="button" style={[uiStyles.loadAnywayButton, { borderColor: colors.error }, uiStyles.loadAnywayInner]}>
+              <TouchableOpacity testID="model-test-load-anyway" onPress={() => doTest(true)} accessibilityRole="button" style={[uiStyles.loadAnywayButton, { borderColor: colors.error }, uiStyles.loadAnywayInner]} accessibilityLabel={"Load anyway"} >
                 <Text style={{ color: colors.error }}>Load anyway</Text>
                 <Text style={[{ color: colors.textMuted }, uiStyles.loadAnywayNote]}>May close other apps or crash if memory runs out</Text>
               </TouchableOpacity>
@@ -430,7 +431,7 @@ export const ImageModelTestScreen: React.FC = () => {
           {!!failure && <View style={card}><ErrorState message={`Test failed: ${failure}`} /></View>}
           {!!result && <View style={card}>
             <Text style={[{ color: colors.text }, uiStyles.resultTitle]}>Generated image · {fmt(elapsed)}</Text>
-            <Image source={{ uri: imageUri }} resizeMode="contain"
+            <Image source={{ uri: imageUri }} resizeMode="contain" accessibilityLabel="Generated test image"
               style={[uiStyles.resultImage, { backgroundColor: colors.background }, uiStyles.spaceTop]} />
             <Text style={[{ color: colors.textSecondary }, uiStyles.spaceTop]}>{SMILE}</Text>
             {decision === 'engine' && <Text style={[{ color: colors.success || HUE.leaf }, uiStyles.spaceTop]}>
@@ -448,12 +449,12 @@ export const ImageModelTestScreen: React.FC = () => {
               The model architecture and text conditioning may need investigation.
             </Text>}
             {decision === 'review' && <View style={uiStyles.reviewRow}>
-              <TouchableOpacity onPress={() => {
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mark image looks correct" onPress={() => {
                 setDecision('pass'); update('output', 'ok', 'PNG valid; user confirmed the subject.');
               }} style={bordered(colors.primary)}>
                 <Text style={{ color: colors.primary }}>Looks correct</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => {
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mark image wrong" onPress={() => {
                 setDecision('wrong'); update('output', 'fail', 'PNG valid but prompt not followed.');
               }} style={bordered(colors.error)}>
                 <Text style={{ color: colors.error }}>Wrong image</Text>

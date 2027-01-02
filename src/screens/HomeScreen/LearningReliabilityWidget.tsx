@@ -20,7 +20,7 @@ export function LearningReliabilityWidget({ openLearning }: { openLearning: () =
       <Text style={[w.detail, { color: colors.textSecondary }]}>{error || (data
         ? `${data.counts.candidate} awaiting review · ${data.counts.disputed} disputed · ${data.counts.verified} manually verified`
         : 'Reading evidence history…')}</Text>
-      <TouchableOpacity testID="widget-learning-open" onPress={openLearning} style={w.link} accessibilityLabel="View learning reliability dashboard">
+      <TouchableOpacity testID="widget-learning-open" onPress={openLearning} style={w.link} accessibilityRole="button" accessibilityLabel="View learning reliability dashboard">
         <Text style={{ color: colors.primary }}>Review learning evidence</Text>
       </TouchableOpacity>
     </View>

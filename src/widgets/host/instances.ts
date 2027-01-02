@@ -8,6 +8,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getWidget } from './registry';
 import type { WidgetInstance } from './types';
+import { registerProjectCleaner } from '../../stores/storeRefs';
 
 const RECENT_MAX = 12;
 /** Unpinned, saved instances kept on disk; the least recently opened clean ones go first. */
@@ -92,6 +93,14 @@ export const useWidgetInstances = create<WidgetInstanceState>()(persist((set, ge
   // Private-chat instances never reach disk.
   partialize: (s) => ({ ...s, instances: Object.fromEntries(Object.entries(s.instances).filter(([, i]) => !i.ephemeral)) }),
 }));
+
+registerProjectCleaner('widget-instances', (projectId) => {
+  const place = `project:${projectId}`;
+  useWidgetInstances.setState((state) => {
+    const instances = Object.fromEntries(Object.entries(state.instances).filter(([, i]) => i.place !== place && i.pinnedTo !== place));
+    return { instances };
+  });
+});
 
 /** Keeps at most INSTANCE_MAX unpinned instances, dropping the least recently opened clean ones. Pinned and unsaved stay. */
 export function capInstances(all: Record<string, WidgetInstance>): Record<string, WidgetInstance> {

@@ -103,7 +103,9 @@ export const ActiveDownloadCard: React.FC<ActiveDownloadCardProps> = ({ item, on
           <Text style={styles.modelId} numberOfLines={1}>{item.author}</Text>
         </View>
         {item.status !== 'failed' && (
-          <TouchableOpacity accessibilityLabel="Close"
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Remove download ${item.fileName}`}
             style={styles.cancelButton}
             testID="remove-download-button"
             onPress={() => onRemove(item)}
@@ -145,6 +147,8 @@ export const ActiveDownloadCard: React.FC<ActiveDownloadCardProps> = ({ item, on
         <View style={styles.failedActionsRow}>
           {isRetryable(item.reasonCode) && (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Retry download of ${item.fileName}`}
               style={styles.retryButton}
               testID="failed-retry-button"
               onPress={() => onRetry(item)}
@@ -154,6 +158,8 @@ export const ActiveDownloadCard: React.FC<ActiveDownloadCardProps> = ({ item, on
             </TouchableOpacity>
           )}
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Remove failed download of ${item.fileName}`}
             style={styles.removeButton}
             testID="failed-remove-button"
             onPress={() => onRemove(item)}
@@ -223,7 +229,9 @@ export const CompletedDownloadCard: React.FC<CompletedDownloadCardProps> = ({ it
           <Text style={styles.modelId} numberOfLines={1}>{item.author}</Text>
         </View>
         {needsVisionRepair && !isRepairingVision && onRepairVision && (
-          <TouchableOpacity accessibilityLabel="Tools"
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Repair vision support for ${item.fileName}`}
             style={styles.repairButton}
             testID="repair-vision-button"
             onPress={() => onRepairVision(item)}
@@ -231,7 +239,9 @@ export const CompletedDownloadCard: React.FC<CompletedDownloadCardProps> = ({ it
             <Icon name="tool" size={18} color={colors.warning} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity accessibilityLabel="Delete"
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${item.fileName}`}
           style={styles.deleteButton}
           testID="delete-model-button"
           onPress={() => onDelete(item)}

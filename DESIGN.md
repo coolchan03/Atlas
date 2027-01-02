@@ -6,7 +6,7 @@ Method adapted from the DESIGN.md format (VoltAgent/awesome-design-md) and the f
 ## Tokens
 - Colour: theme colours only (`useTheme().colors`). One accent. Status is never shown by colour alone.
 - Type: `TYPOGRAPHY` tokens, five levels, weight 400 or lower.
-- Space: `SPACING` tokens (4, 8, 12, 16, 24, 32).
+- Space: `SPACING` tokens (2 micro, 4, 8, 12, 16, 24, 32).
 - Icons: Feather. No emoji.
 
 ## Surfaces

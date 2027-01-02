@@ -56,8 +56,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
             styles.projectOption,
             !activeProject && styles.projectOptionSelected,
           ]}
-          onPress={() => handleSelect(null)}
-        >
+          onPress={() => handleSelect(null)} accessibilityLabel="Use default project">
           <View style={styles.projectOptionIcon}>
             <Icon name="folder" size={19} color={colors.primary} testID="project-icon-default" />
           </View>
@@ -81,8 +80,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
               activeProject?.id === project.id && styles.projectOptionSelected,
               isLockedProject(project) && styles.projectOptionLocked,
             ]}
-            onPress={() => handleSelect(project)}
-          >
+            onPress={() => handleSelect(project)} accessibilityLabel={`${project.name}${isLockedProject(project) ? ", locked" : ""}`}>
             <View style={styles.projectOptionIcon}>
               <Icon name={projectIconName(project, !!project.githubFolder) ?? projectType(project.kind).icon} size={19} color={colors.primary} testID={`project-icon-${project.id}`} />
             </View>

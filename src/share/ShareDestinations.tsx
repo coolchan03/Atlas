@@ -22,7 +22,9 @@ export function ShareDestinations({text,file}:{text:string;file?:SharedFile}) {
   const alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   const picture=file&&sharedKind(file.mime)==='picture';
-  const read=async(max:number)=>checkedSharedText(file?await documentService.textFromPicked(file.uri,sharedName(file.mime),max+1):text,max);
+  const caption=text.trim();
+  const withCaption=(body:string)=>{const kept=body.trim();return kept&&caption&&kept!==caption?`${kept}\n\n${caption}`:kept||caption;};
+  const read=async(max:number)=>checkedSharedText(file?withCaption(await documentService.textFromPicked(file.uri,sharedName(file.mime),max+1)):withCaption(text),max);
   const prepare=(task:()=>Promise<void>)=>{
     if(running.current)return;
     running.current=true;setBusy(true);
@@ -31,7 +33,7 @@ export function ShareDestinations({text,file}:{text:string;file?:SharedFile}) {
   const helper=(job:string)=>{
     try{
       // A shared file is opened only after the user presses Import inside the helper.
-      nav.replace('Workflows',file?{job,sharedFile:file}:{job,sharedText:checkedSharedText(text,MAX_SHARED_WORKFLOW)});
+      nav.replace('Workflows',file?{job,sharedFile:file,...(caption?{sharedText:checkedSharedText(caption,MAX_SHARED_WORKFLOW)}:{})}:{job,sharedText:checkedSharedText(text,MAX_SHARED_WORKFLOW)});
     }catch(e){Alert.alert('Could not import',(e as Error).message);}
   };
   const chat=(ask:string,tool:string)=>prepare(async()=>{

@@ -30,8 +30,11 @@ it('opens a study citation source, and offers a copy fallback when the browser c
   const { StudyScreen } = require('../../../src/screens/StudyScreen');
   const view = rtl.render(React.createElement(StudyScreen));
 
+  expect(view.getByLabelText('Source 1: Notes').props.accessibilityRole).toBe('button');
   rtl.fireEvent.press(view.getByText(/\[1\] Notes/));
   await rtl.waitFor(() => expect(view.getByTestId('study-source-link')).toBeTruthy());
+  expect(view.getByTestId('study-source-link').props.accessibilityRole).toBe('link');
+  expect(view.getByLabelText('Close source').props.accessibilityRole).toBe('button');
   rtl.fireEvent.press(view.getByTestId('study-source-link'));
   await rtl.waitFor(() => expect(view.getByTestId('study-source-link-error')).toBeTruthy());
   expect(view.getByText(/Could not open the link/)).toBeTruthy();

@@ -55,6 +55,14 @@ describe('search everything', () => {
   });
 });
 
+describe('studio hub search entry', () => {
+  it('finds the hub by its working tools and not by removed placeholder features', () => {
+    expect(searchEverything('studio', data, 20).some((h) => h.route === 'PowerHub')).toBe(true);
+    expect(searchEverything('shared spaces', data, 20).some((h) => h.route === 'PowerHub')).toBe(true);
+    expect(searchEverything('swarm', data, 20).some((h) => h.route === 'PowerHub')).toBe(false);
+  });
+});
+
 describe('private chats stay out of search (audit P1)', () => {
   it('excludes in-memory private chats and PIN chats', () => {
     const ids = searchEverything('madrid', data).map((h: any) => h.id);

@@ -38,6 +38,7 @@ export const GalleryGridItem: React.FC<GalleryGridItemProps> = ({
         activeOpacity={0.8}
         accessibilityRole="button"
         accessibilityLabel={`Picture: ${String(item.prompt ?? '').slice(0, 60)}`}
+        accessibilityHint={isSelectMode ? 'Double tap to select or deselect' : 'Double tap to open. Long press to select.'}
         accessibilityState={{ selected: isSelected }}
         testID={`gallery-item-${index}`}
       >

@@ -2,7 +2,9 @@ import {
   afterCampaignReview, buildSocialCalendarRows, firstMetricNumber, updateCalendarRow,
 } from '../../../src/business/socialCalendar';
 import { SOCIAL_CALENDAR_CSV_COLUMNS, calendarRowsToCsv } from '../../../src/business/socialCalendarCsv';
-import { sanitizeBusinessProfile } from '../../../src/business/businessProfile';
+import { sanitizeBusinessProfile, useBusinessProfiles } from '../../../src/business/businessProfile';
+import { runBusinessTool } from '../../../src/services/tools/businessTools';
+import { buildSocialCalendar } from '../../../src/services/tools/businessPlaybook';
 
 const base = {
   startDate: '2026-04-01', weeks: 2, platforms: 'instagram, linkedin, tiktok', postsPerWeek: 2,
@@ -55,6 +57,22 @@ describe('structured social calendar', () => {
     }
   });
 
+  it('uses a given brand voice and target audience in the rows, notes and readable calendar', () => {
+    const result = buildSocialCalendarRows({ ...base, weeks: 1, postsPerWeek: 1, voice: 'Warm and plain-spoken', audience: 'Independent restaurant owners' });
+    expect(result.rows.length).toBeGreaterThan(0);
+    for (const row of result.rows) {
+      expect(row.audience_segment).toBe('Independent restaurant owners');
+      expect(row.source_or_claim).toContain('Brand voice: Warm and plain-spoken');
+    }
+    expect(result.notes.join(' ')).toContain('Brand voice used for every draft: Warm and plain-spoken. Audience: Independent restaurant owners.');
+    const csv = runBusinessTool('business_playbook', { action: 'calendar_csv', start_date: '2026-04-01', weeks: '1', posts_per_week: '1', platform: 'linkedin', niche: 'bookkeeping', audience: 'Restaurant owners', voice: 'Plain-spoken and warm', region: 'US' });
+    expect(csv).toContain('Restaurant owners');
+    expect(csv).toContain('Brand voice: Plain-spoken and warm');
+    const readable = runBusinessTool('business_playbook', { action: 'social_calendar', start_date: '2026-04-01', weeks: '1', platform: 'linkedin', niche: 'bookkeeping', audience: 'Restaurant owners', voice: 'Plain-spoken and warm', region: 'US' });
+    expect(readable).toContain('Audience: Restaurant owners.');
+    expect(readable).toContain('Brand voice: Plain-spoken and warm. Follow it in every hook, caption and call to action.');
+  });
+
   it('uses saved profile facts as defaults and never puts forbidden claims in the calendar', () => {
     const profile = sanitizeBusinessProfile({
       businessName: 'Example Advisory', serviceArea: 'Austin, Texas', services: ['Tax planning for restaurants'],
@@ -77,6 +95,19 @@ describe('structured social calendar', () => {
       expect(row.local_time).toMatch(/\d{1,2}:\d{2} (AM|PM)/);
     }
     expect(result.rows.some((row) => row.call_to_action.includes('Book 5 discovery calls'))).toBe(true);
+
+    const readable = buildSocialCalendar({ startDate: '2026-04-06', weeks: 1, postsPerWeek: 1, region: 'US', profile });
+    expect(readable).toContain('Allowed claim from Business Profile: Flat monthly fee; 12 years of experience.');
+    expect(readable).toContain('Do not claim (Business Profile rule): No guaranteed tax savings.');
+    expect(readable).toContain('Visual direction: Warm real photos in a kitchen.');
+
+    // The tool passes the saved profile into the readable calendar too.
+    useBusinessProfiles.setState({ byProject: {} });
+    useBusinessProfiles.getState().saveProfile('proj-biz', profile);
+    const fromTool = runBusinessTool('business_playbook', { action: 'social_calendar', start_date: '2026-04-06', weeks: '1', posts_per_week: '1', region: 'US' }, 'proj-biz');
+    expect(fromTool).toContain('Allowed claim from Business Profile: Flat monthly fee; 12 years of experience.');
+    expect(fromTool).toContain('Do not claim (Business Profile rule): No guaranteed tax savings.');
+    expect(fromTool).toContain('Visual direction: Warm real photos in a kitchen.');
   });
 
   it('includes seasonal hooks only where they apply to the chosen region and period', () => {
@@ -117,6 +148,14 @@ describe('structured social calendar', () => {
     expect(next[1].caption).toBe('New caption');
     expect(next[1].date).toBe(rows[1].date);
     expect(next[0]).toBe(rows[0]);
+  });
+});
+
+describe('business playbook date validation', () => {
+  it('rejects a day that does not exist instead of shifting it', () => {
+    expect(() => runBusinessTool('business_playbook', { action: 'social_calendar', start_date: '2026-02-30', platform: 'linkedin' })).toThrow(/real date in YYYY-MM-DD/);
+    expect(() => runBusinessTool('business_playbook', { action: 'calendar_csv', end_date: '2026-04-31', platform: 'linkedin' })).toThrow(/real date in YYYY-MM-DD/);
+    expect(() => runBusinessTool('business_playbook', { action: 'social_calendar', start_date: '2026-02-28', platform: 'linkedin', weeks: '1' })).not.toThrow();
   });
 });
 

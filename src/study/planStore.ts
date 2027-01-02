@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isRealCalendarDay } from '../utils/realCalendarDay';
 import type { PlanExam } from './planner';
 
 interface PlanState {
@@ -22,6 +23,7 @@ export function parseExamLines(text: string): { exams: PlanExam[]; errors: strin
   text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((line, i) => {
     const [name, date, topics] = line.split('|').map((x) => x.trim());
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) { errors.push(`Line ${i + 1}: use  Name | YYYY-MM-DD | topic, topic`); return; }
+    if (!isRealCalendarDay(date)) { errors.push(`Line ${i + 1}: ${date} is not a real calendar date`); return; }
     exams.push({ name, date, topics: (topics ?? '').split(',').map((t) => t.trim()).filter(Boolean) });
   });
   return { exams, errors };

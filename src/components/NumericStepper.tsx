@@ -52,7 +52,8 @@ export const NumericStepper: React.FC<NumericStepperProps> = ({
 
   return (
     <View style={styles.row}>
-      <TouchableOpacity accessibilityLabel="Decrease"
+      <TouchableOpacity accessibilityLabel={label ? `Decrease ${label}` : 'Decrease'} accessibilityRole="button"
+        accessibilityState={{ disabled: !canDecrement }}
         testID={testID ? `${testID}-decrement` : undefined}
         onPress={decrement}
         disabled={!canDecrement}
@@ -72,7 +73,8 @@ export const NumericStepper: React.FC<NumericStepperProps> = ({
         </Text>
       )}
 
-      <TouchableOpacity accessibilityLabel="Increase"
+      <TouchableOpacity accessibilityLabel={label ? `Increase ${label}` : 'Increase'} accessibilityRole="button"
+        accessibilityState={{ disabled: !canIncrement }}
         testID={testID ? `${testID}-increment` : undefined}
         onPress={increment}
         disabled={!canIncrement}

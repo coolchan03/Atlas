@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { SOLAR_DERATE, fresnelRadiusM, requiredClearanceM, solarPanelWatts } from '../atlasTools/fieldCalc';
 import { headingDrift } from '../atlasTools/navDrift';
@@ -37,10 +38,10 @@ const SolarSection: React.FC<{ colors: Colors }> = ({ colors }) => {
   const watts = solarPanelWatts(numberOr(dailyWh, NaN), numberOr(sunHours, NaN));
   return (
     <View style={[styles.section, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-      <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Solar panel size</Text>
+      <Text accessibilityRole="header" style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Solar panel size</Text>
       <Field label="Energy used per day (Wh)" value={dailyWh} onChange={setDailyWh} colors={colors} testID="solar-wh" />
       <Field label="Peak sun hours per day" value={sunHours} onChange={setSunHours} colors={colors} testID="solar-sun" />
-      <Text testID="solar-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
+      <Text accessibilityLiveRegion="polite" testID="solar-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
         {Number.isFinite(watts) ? `${Math.ceil(watts)} W panel` : 'Enter a positive number for each field'}
       </Text>
       <CopyButton text={Number.isFinite(watts) ? `${Math.ceil(watts)} W panel` : ''} testID="solar-copy" />
@@ -63,10 +64,10 @@ const RadioSection: React.FC<{ colors: Colors }> = ({ colors }) => {
   const clearance = requiredClearanceM(d, f);
   return (
     <View style={[styles.section, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-      <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Radio line of sight</Text>
+      <Text accessibilityRole="header" style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Radio line of sight</Text>
       <Field label="Path length (km)" value={distance} onChange={setDistance} colors={colors} testID="radio-km" />
       <Field label="Frequency (GHz)" value={ghz} onChange={setGhz} colors={colors} testID="radio-ghz" />
-      <Text testID="radio-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
+      <Text accessibilityLiveRegion="polite" testID="radio-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
         {Number.isFinite(zone) ? `Clear ${clearance.toFixed(1)} m at the midpoint` : 'Enter a positive length and frequency'}
       </Text>
       <CopyButton text={Number.isFinite(zone) ? `Clear ${clearance.toFixed(1)} m at the midpoint` : ''} testID="radio-copy" />
@@ -86,10 +87,10 @@ const DriftSection: React.FC<{ colors: Colors }> = ({ colors }) => {
   const drift = headingDrift(numberOr(metres, NaN), numberOr(degrees, NaN));
   return (
     <View style={[styles.section, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-      <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Navigation drift</Text>
+      <Text accessibilityRole="header" style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Navigation drift</Text>
       <Field label="Distance walked on one heading (m)" value={metres} onChange={setMetres} colors={colors} testID="drift-m" />
       <Field label="Heading error (degrees)" value={degrees} onChange={setDegrees} colors={colors} testID="drift-deg" />
-      <Text testID="drift-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
+      <Text accessibilityLiveRegion="polite" testID="drift-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
         {drift ? `${Math.abs(drift.sideways).toFixed(0)} m off the line` : 'Enter a distance and an error from -180 to 180'}
       </Text>
       <CopyButton text={drift ? `${Math.abs(drift.sideways).toFixed(0)} m off the line` : ''} testID="drift-copy" />
@@ -106,10 +107,11 @@ const DriftSection: React.FC<{ colors: Colors }> = ({ colors }) => {
 /** Offline calculators. Each shows its formula and limits next to the result. */
 export const FieldCalcScreen: React.FC = () => {
   const { colors } = useTheme();
+  const wide = useWideLayout(960);
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <ScreenHeader title="Field calculators" colors={colors} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
         <SolarSection colors={colors} />
         <RadioSection colors={colors} />
         <DriftSection colors={colors} />

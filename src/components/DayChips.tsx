@@ -15,7 +15,7 @@ export const DayChips: React.FC<{ onPick: (day: string) => void; testID: string 
   return (
     <View style={styles.row}>
       {CHOICES.map((choice) => (
-        <TouchableOpacity key={choice.id} onPress={() => pick(choice.days)} style={styles.chip} accessibilityRole="button" testID={`${testID}-${choice.id}`}>
+        <TouchableOpacity key={choice.id} onPress={() => pick(choice.days)} style={styles.chip} accessibilityRole="button" testID={`${testID}-${choice.id}`} accessibilityLabel={choice.label}>
           <Text style={styles.text}>{choice.label}</Text>
         </TouchableOpacity>
       ))}

@@ -138,7 +138,10 @@ export const useProjectStore = create<ProjectState>()(
         if (selected?.pinVerifier && !isProtectedProjectUnlocked(id)) {
           throw new Error('Unlock this protected project before deleting it.');
         }
-        if (!opts?.keepDocuments) ragService.deleteProjectDocuments(id).catch((err) => logger.error(`Failed to delete RAG documents for project ${id}`, err));
+        if (!opts?.keepDocuments) {
+          require('../projects/projectCleanup').cleanupProjectRecords(id);
+          ragService.deleteProjectDocuments(id).catch((err) => logger.error(`Failed to delete RAG documents for project ${id}`, err));
+        }
         // Cascade: unfile the project's chats so none is left pointing at a project that
         // no longer exists (a dangling projectId isn't re-filable and still tripped the
         // KB-tool injection). The project store owns "what happens on delete" (like RAG

@@ -6,8 +6,10 @@ import { useNavigation } from '@react-navigation/native';
 import { AssistantAccessCard } from '../components/AssistantAccessCard';
 import { AppPermissionsCard } from '../components/AppPermissionsCard';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { NudgesCard } from '../components/NudgesCard';
 import { DefaultAssistantCard } from '../assistant/DefaultAssistantCard';
 import { ConnectButton } from '../connect/ConnectButton';
@@ -16,18 +18,19 @@ export const AssistantAccessScreen: React.FC = () => {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(920);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="assistant-access-screen">
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" testID="assistant-access-back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Shelly settings</Text>
         <View style={styles.backButton} />
         <ConnectButton />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         <DefaultAssistantCard onOpenLookUp={() => (navigation as any).navigate('LookUp')} />
         <NudgesCard group="Reminders and tips" />
         <AssistantAccessCard />
@@ -44,7 +47,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface,
   },
-  backButton: { width: 36, padding: SPACING.xs },
+  backButton: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
 });

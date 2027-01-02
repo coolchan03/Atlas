@@ -21,13 +21,15 @@ export function runCompanyWatchTool(args: Record<string, unknown>): string {
   const company = String(args.company ?? '').trim().slice(0, 80);
   if (!kind) return 'Say whether to watch earnings or news.';
   if (!company) return kind === 'earnings' ? 'Give the ticker, like AAPL.' : 'Give the company or product to follow.';
-  if (kind === 'earnings' && !/^[A-Za-z.\-]{1,8}$|^\d{1,10}$/.test(company)) return 'Earnings watches take a US ticker, like AAPL or BRK.B.';
+  if (kind === 'earnings' && !/^[A-Za-z.-]{1,8}$|^\d{1,10}$/.test(company)) return 'Earnings watches take a US ticker, like AAPL or BRK.B.';
   const { parseClock } = require('../schedule/due') as typeof import('../schedule/due');
-  const clock = parseClock(String(args.time ?? '08:00')) ?? { hour: 8, minute: 0 };
+  const clock = parseClock(String(args.time ?? '08:00'));
+  if (!clock) return 'The time was not clear. Give a time like 08:00.';
   const repeat = args.repeat === 'weekly' ? 'weekly' : 'daily';
   const { useSchedule } = require('../schedule/store') as typeof import('../schedule/store');
   const name = kind === 'earnings' ? `Earnings: ${company.toUpperCase()}` : `News: ${company}`;
-  useSchedule.getState().add({ name, kind, prompt: String(args.focus ?? '').trim(), url: kind === 'earnings' ? company.toUpperCase() : company, repeat, hour: clock.hour, minute: clock.minute, ...(repeat === 'weekly' ? { weekday: new Date().getDay() } : {}) });
+  useSchedule.getState().add({ name, kind, prompt: String(args.focus ?? '').trim().slice(0, 500), url: kind === 'earnings' ? company.toUpperCase() : company, repeat, hour: clock.hour, minute: clock.minute, ...(repeat === 'weekly' ? { weekday: new Date().getDay() } : {}) });
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `Watching ${kind === 'earnings' ? `${company.toUpperCase()}'s results filings` : `the news about ${company}`} ${repeat === 'weekly' ? 'every week' : 'every day'} at ${pad(clock.hour)}:${pad(clock.minute)}. The first check notes what is there now; after that only new items make a chat. It is on the Watchers screen.`;
+  const subject = kind === 'earnings' ? `${company.toUpperCase()}'s results filings` : `the news about ${company}`;
+  return `Watching ${subject} ${repeat === 'weekly' ? 'every week' : 'every day'} at ${pad(clock.hour)}:${pad(clock.minute)}. The first check notes what is there now; after that only new items make a chat. It is on the Watchers screen.`;
 }

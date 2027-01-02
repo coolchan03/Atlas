@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { ProgressSection } from './learningReliability/ProgressSection';
 import { ExamSection } from './learningReliability/ExamSection';
 import { ExportSection } from './learningReliability/ExportSection';
@@ -16,12 +17,14 @@ import { whatToTry } from '../utils/whatToTry';
 import { SourceDecayCard } from '../learning/SourceDecayCard';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
-import { FONT_SIZE } from '../constants';
+import { FONT_SIZE, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ICON_BUTTON } from '../constants/touch';
 
 /** Human-facing evidence ledger, deliberately not a self-certifying learning loop. */
 export function LearningReliabilityScreen() {
   const { colors } = useTheme();
+  const wide = useWideLayout(920);
   const agents = useAgentStore((s) => s.agents);
   const [snapshot, setSnapshot] = useState<ReliabilitySnapshot | null>(null);
   const [error, setError] = useState('');
@@ -56,6 +59,7 @@ export function LearningReliabilityScreen() {
     } catch (e: any) { Alert.alert('Review not saved', whatToTry(e)); }
   };
   const displayedClaims = focusedClaim ? [focusedClaim, ...(snapshot?.recent ?? []).filter(c => c.id !== focusedClaim.id)] : snapshot?.recent ?? [];
+  const canVerify = sources.some((source) => source.passage.trim());
   const stat = (status: keyof ReliabilitySnapshot['counts'], label: string) => (
     <View style={[styles.stat, { borderColor: colors.border }]}>
       <Text style={[styles.statValue, { color: colors.text }]}>{snapshot?.counts[status] ?? 0}</Text>
@@ -65,9 +69,9 @@ export function LearningReliabilityScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Learning reliability" right={
-        <TouchableOpacity style={ICON_BUTTON} onPress={refresh} accessibilityLabel="Refresh evidence"><Icon name="refresh-cw" size={18} color={colors.primary} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={refresh} accessibilityRole="button" accessibilityLabel="Refresh evidence"><Icon name="refresh-cw" size={18} color={colors.primary} /></TouchableOpacity>
       } />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, wide.column]}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>This shows candidate claims and supporting source records. An AI judge saying PASS does not make a claim verified. The label “verified” means a person explicitly reviewed a source passage; it is not a guarantee of truth.</Text>
         {Boolean(error) && <ErrorState message={String(error)} />}
         <View style={styles.stats}>
@@ -75,14 +79,14 @@ export function LearningReliabilityScreen() {
         </View>
         <ProgressSection refreshKey={refreshKey} onChanged={refresh} onReviewClaim={showSources} />
         <Text style={[styles.section, { color: colors.text }]}>Recent learning claims</Text>
-        {!displayedClaims.length && <EmptyState icon="list" title="No claim records yet" body="As Atlantis learns, candidates and their sources appear here." />}
+        {!displayedClaims.length && <EmptyState icon="list" title="No claim records yet" body="Start a learning subject and add sources. Candidate claims and their sources appear here for you to review." action={{ label: 'Refresh evidence', onPress: refresh }} />}
         {displayedClaims.map((c) => (
           <View key={c.id} style={[styles.claim, { borderColor: colors.border }]}>
             <Text style={[styles.strong, { color: colors.text }]}>{c.claim}</Text>
             <Text style={[styles.small, styles.meta, { color: colors.textSecondary }]}>
               {agents.find((a) => a.id === c.agentId)?.name || c.agentId || 'Agent not recorded'} · {c.topic} · {confidenceOf(c).label} · {c.citations} citations · {c.sourcePassages} source passages
             </Text>
-            <TouchableOpacity onPress={() => showSources(c.id)} style={styles.showEvidence} accessibilityLabel={`Review evidence for ${c.topic}`}>
+            <TouchableOpacity onPress={() => showSources(c.id)} style={styles.showEvidence} accessibilityRole="button" accessibilityLabel={`Review evidence for ${c.topic}`}>
               <Text style={{ color: colors.primary }}>{selected === c.id ? 'Evidence shown below' : 'Show evidence & review'}</Text>
             </TouchableOpacity>
             {selected === c.id && <View style={[styles.evidence, { borderTopColor: colors.border }]}>
@@ -92,12 +96,12 @@ export function LearningReliabilityScreen() {
                 <Text selectable style={[styles.small, { color: colors.textSecondary }]}>{src.locator || src.url || 'No locator supplied'}</Text>
                 <Text selectable style={[styles.small, styles.passage, { color: colors.textSecondary }]}>{src.passage || 'No source passage available'}</Text>
               </View>)}
-              <TextInput value={reason} onChangeText={setReason} maxLength={500} multiline placeholder="Why does this evidence support or contradict the claim?" placeholderTextColor={colors.textMuted}
+              <TextInput value={reason} onChangeText={setReason} maxLength={500} multiline accessibilityLabel="Why this evidence supports or contradicts the claim" placeholder="Why does this evidence support or contradict the claim?" placeholderTextColor={colors.textMuted}
                 style={[styles.reason, { color: colors.text, borderColor: colors.border }]}/>
               <View style={styles.actions}>
-                <TouchableOpacity onPress={() => review(c, 'verified')} disabled={!sources.some((s) => s.passage.trim())}><Text style={{ color: sources.some((s) => s.passage.trim()) ? colors.primary : colors.textMuted }}>Mark reviewed</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => review(c, 'disputed')}><Text style={{ color: colors.primary }}>Dispute</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => review(c, 'rejected')}><Text style={{ color: colors.error }}>Reject</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => review(c, 'verified')} disabled={!canVerify} accessibilityRole="button" accessibilityState={{ disabled: !canVerify }} accessibilityLabel={"Mark reviewed"} ><Text style={{ color: canVerify ? colors.primary : colors.textMuted }}>Mark reviewed</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => review(c, 'disputed')} accessibilityRole="button" accessibilityLabel={"Dispute"} ><Text style={{ color: colors.primary }}>Dispute</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => review(c, 'rejected')} accessibilityRole="button" accessibilityLabel={"Reject"} ><Text style={{ color: colors.error }}>Reject</Text></TouchableOpacity>
               </View>
             </View>}
           </View>
@@ -112,7 +116,7 @@ export function LearningReliabilityScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { padding: 15, paddingBottom: 60 },
+  body: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2 - SPACING.xs },
   intro: { lineHeight: 19 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 14 },
   stat: { minWidth: 98, padding: 11, borderWidth: 1, borderRadius: 10, margin: 3 },
@@ -122,10 +126,11 @@ const styles = StyleSheet.create({
   strong: { fontWeight: '400' },
   small: { fontSize: FONT_SIZE.small },
   meta: { marginTop: 5 },
-  showEvidence: { marginTop: 8 },
+  showEvidence: { marginTop: SPACING.sm, minHeight: SIZES.touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
   evidence: { borderTopWidth: 1, marginTop: 10, paddingTop: 10 },
   source: { paddingVertical: 7 },
   passage: { marginTop: 4 },
   reason: { borderWidth: 1, borderRadius: 8, padding: 10, marginVertical: 9 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  actionButton: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
 });

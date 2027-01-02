@@ -18,6 +18,7 @@ import { MissingFeatureNote } from '../../components/MissingFeatureNote';
 import { TextGenerationSection } from './TextGenerationSection';
 import { ModelRoutingSection } from './ModelRoutingSection';
 import { GenerationProfilesSection } from './GenerationProfilesSection';
+import { CapabilityProfileSection } from './CapabilityProfileSection';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { WhisperPickerSheet } from '../../components/models/WhisperPickerSheet';
 import { useWhisperStore } from '../../stores/whisperStore';
@@ -83,7 +84,7 @@ export const ModelSettingsScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityState={{ expanded: promptOpen }}
               testID="system-prompt-accordion"
-            >
+             accessibilityLabel={"Default System Prompt"} >
               <Text style={styles.accordionTitle}>Default System Prompt</Text>
               <Icon
                 name={promptOpen ? 'chevron-up' : 'chevron-down'}
@@ -104,7 +105,7 @@ export const ModelSettingsScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ expanded: imageOpen }}
             testID="image-generation-accordion"
-          >
+           accessibilityLabel={"Image Generation"} >
             <Text style={styles.accordionTitle}>Image Generation</Text>
             <Icon
               name={imageOpen ? 'chevron-up' : 'chevron-down'}
@@ -125,7 +126,7 @@ export const ModelSettingsScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ expanded: textOpen }}
             testID="text-generation-accordion"
-          >
+           accessibilityLabel={"Text Generation"} >
             <Text style={styles.accordionTitle}>Text Generation</Text>
             <Icon
               name={textOpen ? 'chevron-up' : 'chevron-down'}
@@ -133,7 +134,7 @@ export const ModelSettingsScreen: React.FC = () => {
               color={colors.textMuted}
             />
           </TouchableOpacity>
-          {textOpen && <><TextGenerationSection /><GenerationProfilesSection /><ModelRoutingSection /></>}
+          {textOpen && <><TextGenerationSection /><CapabilityProfileSection /><GenerationProfilesSection /><ModelRoutingSection /></>}
     </>
   );
   const sttBlock = (
@@ -147,7 +148,7 @@ export const ModelSettingsScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ expanded: sttOpen }}
             testID="transcription-accordion"
-          >
+           accessibilityLabel={"Transcription (Speech to Text)"} >
             <Text style={styles.accordionTitle}>Transcription (Speech to Text)</Text>
             <Icon name={sttOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
           </TouchableOpacity>
@@ -161,6 +162,8 @@ export const ModelSettingsScreen: React.FC = () => {
                 onPress={() => setWhisperOpen(true)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
+                accessibilityLabel={`Transcription model: ${sttModelName ?? 'none selected'}`}
+                accessibilityHint="Opens the transcription model picker"
                 testID="stt-open-picker"
               >
                 <View style={styles.toggleInfo}>
@@ -185,7 +188,7 @@ export const ModelSettingsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: ttsOpen }}
                 testID="tts-accordion"
-              >
+               accessibilityLabel={"Text to Speech"} >
                 <Text style={styles.accordionTitle}>Text to Speech</Text>
                 <Icon name={ttsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
               </TouchableOpacity>
@@ -201,7 +204,7 @@ export const ModelSettingsScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Model Settings</Text>
+        <Text style={styles.title} accessibilityRole="header">Model Settings</Text>
         <ConnectButton />
       </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column, twoPane && styles.contentWide]}>

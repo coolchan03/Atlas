@@ -158,20 +158,23 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
 
   const reportPicked = ({ unsupported, failed, big }: Awaited<ReturnType<typeof readPicked>>) => {
     if (unsupported.length) {
+      const names = unsupported.map(n => `"${n}"`).join(', ');
       setAlertState(showAlert(
         unsupported.length === 1 ? 'Unsupported File' : 'Unsupported Files',
-        `${unsupported.map(n => `"${n}"`).join(', ')} ${unsupported.length === 1 ? 'is' : 'are'} not supported. Supported: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, text, Markdown, CSV, JSON and code files.`,
+        `${names} ${unsupported.length === 1 ? 'is' : 'are'} not supported. Supported: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, text, Markdown, CSV, JSON and code files.`,
         [{ text: 'OK' }],
       ));
     } else if (failed.length) {
+      const failureNames = failed.map(f => `"${f.name}": ${f.reason}`).join('\n');
       setAlertState(failed.length === 1
         ? showAlert('Error', failed[0].reason, [{ text: 'OK' }])
-        : showAlert('Could not read', `${failed.map(f => `"${f.name}": ${f.reason}`).join('\n')}\nThe other files were added.`, [{ text: 'OK' }]));
+        : showAlert('Could not read', `${failureNames}\nThe other files were added.`, [{ text: 'OK' }]));
     } else if (big.length) {
       const total = big.reduce((sum, b) => sum + b.secs, 0);
+      const which = big.length === 1 ? `"${big[0].name}"` : `these ${big.length} files`;
       setAlertState(showAlert(
         'Big document',
-        `The AI will need about ${fmtSec(total)} to read ${big.length === 1 ? `"${big[0].name}"` : `these ${big.length} files`} before it starts answering. Very long files may also be cut short to fit its memory.`,
+        `The AI will need about ${fmtSec(total)} to read ${which} before it starts answering. Very long files may also be cut short to fit its memory.`,
         [{ text: 'Keep it' }, { text: 'Remove', style: 'destructive', onPress: () => setAttachments(prev => prev.filter(a => !big.some(b => b.id === a.id))) }],
       ));
     }
@@ -283,6 +286,9 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({ attachment
           {attachment.type === 'image' ? (
             <TouchableOpacity
               testID={`attachment-image-${attachment.id}`}
+              accessibilityRole="button"
+              accessibilityLabel="Open attached image"
+              accessibilityState={{ disabled: !onImagePress }}
               activeOpacity={0.8}
               disabled={!onImagePress}
               onPress={() => onImagePress?.(attachment.uri)}
@@ -314,8 +320,10 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({ attachment
             </View>
           )}
           <TouchableOpacity
+            accessibilityRole="button"
             accessibilityLabel="Remove attachment"
             testID={`remove-attachment-${attachment.id}`}
+            hitSlop={14}
             style={styles.removeAttachment}
             onPress={() => onRemove(attachment.id)}
           >

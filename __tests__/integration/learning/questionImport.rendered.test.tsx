@@ -52,6 +52,7 @@ it('reads a messy test into questions, lets the person drop one, and adds them w
   expect(view.getByText('3 questions found')).toBeTruthy(); // the one with an answer that is not an option was dropped
   expect(view.getByText(/Choices: Oxygen \/ Neon \/ Iron\. Answer: Neon/)).toBeTruthy(); // "b" became the option's own words
 
+  expect(view.getByLabelText('Remove Which is a noble gas?').props.accessibilityRole).toBe('button');
   rtl.fireEvent.press(view.getByLabelText('Remove Which is a noble gas?'));
   expect(view.getByText('2 questions found')).toBeTruthy();
 

@@ -22,5 +22,5 @@ it('shows a safe preview for Markdown or text with the file name as the title', 
   const screen = render(<CodePreviewScreen route={{ params: { language: 'markdown', code: '# Notes', title: 'README.md' } }} />);
   expect(screen.getByText('README.md')).toBeTruthy();
   expect(screen.getByTestId('code-preview-page')).toBeTruthy();
-  expect(screen.getByText('Scripts are off in this preview.')).toBeTruthy();
+  expect(screen.getByText('Scripts are off in this preview. Network access is allowed for images, styles and fonts.')).toBeTruthy();
 });

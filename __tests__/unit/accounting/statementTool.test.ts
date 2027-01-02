@@ -125,7 +125,7 @@ test('a statement cut short to fit the chat is read again in full from its file'
   useChatStore.getState().addMessage(id, { role: 'user', content: 'convert', attachments: [{ id: 'a1', type: 'document', uri: 'file:///long.pdf', fileName: 'long.pdf', textContent: cut }] });
   const reply = await runStatementTool({}, id);
   expect(copy).toHaveBeenCalledWith('file:///long.pdf', 'long.pdf', expect.any(Function));
-  expect(read).toHaveBeenCalledWith({ name: 'long.pdf', path: '/local/long.pdf' }, { year: 2026 });
+  expect(read).toHaveBeenCalledWith({ name: 'long.pdf', path: '/local/long.pdf' }, { year: new Date().getFullYear() });
   expect(reply).toMatch(/Read 300 transactions/);
   expect(reply).toMatch(/Ties out:/);
   copy.mockRestore();

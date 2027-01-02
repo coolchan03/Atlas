@@ -28,24 +28,27 @@ export const ComposerIconsRow: React.FC<ComposerIconsRowProps> = ({
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.pillIcons, { width: pillIconsExpandedWidth }]}>
-      <TouchableOpacity accessibilityLabel="Attach"
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Attach"
+        accessibilityState={{ disabled: !!disabled }}
         ref={attachTriggerRef}
         testID="attach-button"
         style={styles.pillIconButton}
         onPress={onAttachPress}
         disabled={disabled}
-        hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+        hitSlop={8}
       >
         <Icon name="plus" size={20} color={disabled ? colors.textMuted : colors.textSecondary} />
       </TouchableOpacity>
       <TouchableOpacity
         ref={quickSettingsTriggerRef}
         testID="quick-settings-button"
+        accessibilityRole="button"
         accessibilityLabel="Quick settings"
+        accessibilityState={{ disabled: !!disabled }}
         style={styles.pillIconButton}
         onPress={onQuickSettingsPress}
         disabled={disabled}
-        hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+        hitSlop={8}
       >
         <View style={styles.iconWrapper}>
           <Icon name="settings" size={18} color={disabled ? colors.textMuted : colors.textSecondary} />

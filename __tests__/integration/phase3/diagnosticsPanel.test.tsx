@@ -4,6 +4,9 @@ import { Clipboard } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { DiagnosticsPanel } from '../../../src/diagnostics/DiagnosticsPanel';
 import { buildDiagnosticsSnapshot } from '../../../src/diagnostics/diagnosticsCenter';
+import { shareItem } from '../../../src/utils/shareItem';
+
+jest.mock('../../../src/utils/shareItem', () => ({ shareItem: jest.fn(async () => true) }));
 
 it('shows diagnostics sections and copies a redacted diagnostic preview', async () => {
   const snapshot = buildDiagnosticsSnapshot({
@@ -33,5 +36,13 @@ it('shows diagnostics sections and copies a redacted diagnostic preview', async 
   expect(copied).not.toContain('sk-hidden12345678');
   expect(copied).not.toContain('/Users/sam');
   expect(view.getByTestId('diagnostics-copied').props.children).toBe('Diagnostic details copied (redacted).');
+
+  fireEvent.press(view.getByTestId('diagnostics-share'));
+  await waitFor(() => expect(shareItem).toHaveBeenCalledTimes(1));
+  const sharedText = (shareItem as jest.Mock).mock.calls[0][0].text as string;
+  expect(sharedText).toContain('Atlantis diagnostics');
+  expect(sharedText).not.toContain('sk-hidden12345678');
+  expect(sharedText).not.toContain('/Users/sam');
+  expect(view.getByTestId('diagnostics-shared').props.children).toContain('share sheet');
   copy.mockRestore();
 });

@@ -5,17 +5,19 @@ import { useProjectStore } from '../../stores/projectStore';
 import { useRemoteServerStore } from '../../stores/remoteServerStore';
 import { useBackupReminder } from '../../atlasTools/backupReminder';
 import { useFirstRunStore } from '../../stores/firstRunStore';
+import { useSkills } from '../../skills/skillsStore';
 import { nearbySync } from '../../services/nearbySync';
 import { pendingFirstRunSteps, type FirstRunFacts, type FirstRunStepId } from '../../services/firstRun/firstRunSteps';
 import { useTheme } from '../../theme';
 import { TYPOGRAPHY, SPACING, FONTS } from '../../constants';
 import { SIZES } from '../../design/tokens';
 
-/** The app's own state, read as the four first-run facts. A paired phone is asked of the sync service once on mount. */
+/** The app's own state, read as the five first-run facts. A paired phone is asked of the sync service once on mount. */
 export function useFirstRunFacts(): FirstRunFacts {
   const downloadedModels = useAppStore((s) => s.downloadedModels);
   const remoteServers = useRemoteServerStore((s) => s.servers);
   const hasProject = useProjectStore((s) => s.projects.some((p) => !p.id.startsWith('default-')));
+  const hasSkill = useSkills((s) => s.skills.length > 0);
   const hasBackup = useBackupReminder((s) => s.lastBackupAt !== null);
   const [hasPairedDevice, setHasPairedDevice] = useState(false);
 
@@ -30,6 +32,7 @@ export function useFirstRunFacts(): FirstRunFacts {
   return {
     hasModel: downloadedModels.length > 0 || remoteServers.length > 0,
     hasProject,
+    hasSkill,
     hasPairedDevice,
     hasBackup,
   };

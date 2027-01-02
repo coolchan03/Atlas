@@ -30,16 +30,19 @@ export const ChatSearchBar: React.FC<ChatSearchBarProps> = ({ query, onChangeQue
         placeholderTextColor={colors.textMuted}
         autoCorrect={false}
         autoFocus
+        returnKeyType="search"
+        onSubmitEditing={() => { if (hasMatches) onNext(); }}
+        accessibilityLabel="Find in this chat"
         testID="chat-search-input"
       />
-      <Text style={[styles.status, { color: colors.textSecondary }]} testID="chat-search-status">{status}</Text>
-      <TouchableOpacity onPress={onPrevious} disabled={!hasMatches} accessibilityLabel="Previous match" testID="chat-search-previous" style={styles.button}>
+      <Text style={[styles.status, { color: colors.textSecondary }]} testID="chat-search-status" accessibilityLiveRegion="polite">{status}</Text>
+      <TouchableOpacity onPress={onPrevious} disabled={!hasMatches} accessibilityRole="button" accessibilityLabel="Previous match" accessibilityState={{ disabled: !hasMatches }} testID="chat-search-previous" style={styles.button}>
         <Icon name="chevron-up" size={18} color={hasMatches ? colors.text : colors.textMuted} />
       </TouchableOpacity>
-      <TouchableOpacity onPress={onNext} disabled={!hasMatches} accessibilityLabel="Next match" testID="chat-search-next" style={styles.button}>
+      <TouchableOpacity onPress={onNext} disabled={!hasMatches} accessibilityRole="button" accessibilityLabel="Next match" accessibilityState={{ disabled: !hasMatches }} testID="chat-search-next" style={styles.button}>
         <Icon name="chevron-down" size={18} color={hasMatches ? colors.text : colors.textMuted} />
       </TouchableOpacity>
-      <TouchableOpacity onPress={onClose} accessibilityLabel="Close search" testID="chat-search-close" style={styles.button}>
+      <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close search" testID="chat-search-close" style={styles.button}>
         <Icon name="x" size={18} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>

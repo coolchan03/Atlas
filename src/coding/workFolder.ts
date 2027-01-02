@@ -114,6 +114,16 @@ export async function workRootForChat(conversationId: string | undefined): Promi
 }
 
 /**
+ * The saved work folder for a team or project reading code in a project, in the virtual form the file layer takes.
+ * Returns null when no work folder is chosen or this is not the Windows app.
+ */
+export async function workRootForProject(projectId: string | undefined): Promise<string | null> {
+  const folder = useWorkFolder.getState().folder;
+  if (!folder || !workFolderAvailable() || !projectId) return null;
+  return (await grant(folder)) ? virtualFolder(folder) : null;
+}
+
+/**
  * True for a path in the virtual form (/C:/code/shop/a.js) inside the saved work folder, on Windows only. The file layer accepts
  * these besides its own storage; the desktop side checks again that the folder was opened to it.
  */

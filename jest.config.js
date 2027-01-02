@@ -3,7 +3,7 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   testMatch: ['**/__tests__/**/*.test.ts', '**/__tests__/**/*.test.tsx'],
   testPathIgnorePatterns: [
-    '/node_modules/', '/android/', '/ios/', '/e2e/', 'App.test.tsx',
+    '/node_modules/', '/android/', '/ios/', '/e2e/',
   ],
   // Stale agent git-worktrees under .claude/worktrees/ each carry a full repo copy, which collide in Haste's
   // module map. Exclude them so they are not test-collected as duplicates.

@@ -55,7 +55,8 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
           style={styles.viewerBackdrop}
           activeOpacity={1}
           onPress={onClose}
-        />
+          accessible={false}
+         accessibilityLabel={"Image Details"} />
         {image && (
           <View style={styles.viewerContent}>
             {!showDetails && (
@@ -63,13 +64,14 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                 source={{ uri: localFileUri(image.imagePath) }}
                 style={styles.fullscreenImage}
                 resizeMode="contain"
+                accessibilityLabel={`Picture: ${image.prompt}`}
               />
             )}
             {showDetails && (
               <View style={styles.detailsSheet}>
                 <View style={styles.detailsSheetHeader}>
                   <Text style={styles.detailsSheetTitle}>Image Details</Text>
-                  <TouchableOpacity onPress={onToggleDetails}>
+                  <TouchableOpacity onPress={onToggleDetails} accessibilityRole="button" accessibilityLabel="Close image details" hitSlop={12}>
                     <Text style={styles.detailsSheetClose}>Done</Text>
                   </TouchableOpacity>
                 </View>
@@ -77,6 +79,7 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                   source={{ uri: localFileUri(image.imagePath) }}
                   style={styles.detailsPreview}
                   resizeMode="contain"
+                  accessibilityLabel={`Picture: ${image.prompt}`}
                 />
                 <ScrollView style={styles.detailsContent}>
                   <View style={styles.detailRow}>
@@ -114,6 +117,9 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
             )}
             <View style={styles.viewerActions}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Image details"
+                accessibilityState={{ expanded: showDetails }}
                 style={[styles.viewerButton, showDetails && styles.viewerButtonActive]}
                 onPress={onToggleDetails}
               >
@@ -122,7 +128,7 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                   Info
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.viewerButton} onPress={() => onStar(image)} accessibilityRole="button" accessibilityLabel={starred ? 'Remove star' : 'Star this picture'} testID="gallery-star">
+              <TouchableOpacity style={styles.viewerButton} onPress={() => onStar(image)} accessibilityRole="button" accessibilityLabel={starred ? 'Remove star' : 'Star this picture'} accessibilityState={{ selected: starred }} testID="gallery-star">
                 <Icon name="star" size={22} color={starred ? colors.primary : colors.text} />
                 <Text style={starred ? styles.viewerButtonTextPrimary : styles.viewerButtonText}>{starred ? 'Starred' : 'Star'}</Text>
               </TouchableOpacity>
@@ -130,15 +136,15 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                 <Icon name="edit-3" size={22} color={colors.text} />
                 <Text style={styles.viewerButtonText}>Edit</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.viewerButton} onPress={() => onSave(image)}>
+              <TouchableOpacity style={styles.viewerButton} onPress={() => onSave(image)} accessibilityRole="button" accessibilityLabel="Save this picture">
                 <Icon name="download" size={22} color={colors.text} />
                 <Text style={styles.viewerButtonText}>Save</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.viewerButton} onPress={() => onDelete(image)}>
+              <TouchableOpacity style={styles.viewerButton} onPress={() => onDelete(image)} accessibilityRole="button" accessibilityLabel="Delete this picture">
                 <Icon name="trash-2" size={22} color={colors.error} />
                 <Text style={styles.viewerButtonTextError}>Delete</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.viewerButton} onPress={onClose}>
+              <TouchableOpacity style={styles.viewerButton} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close picture viewer">
                 <Icon name="x" size={22} color={colors.text} />
                 <Text style={styles.viewerButtonText}>Close</Text>
               </TouchableOpacity>

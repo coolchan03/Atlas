@@ -1,14 +1,17 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY } from '../../constants';
+import { SIZES } from '../../design/tokens';
 import { createRemoteStyles } from './remoteStyles';
 
 const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   tabBar: {
     flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
     gap: 8,
+    minHeight: SIZES.touchTarget,
   },
   tab: {
     flex: 1,
@@ -20,6 +23,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderRadius: 10,
     backgroundColor: colors.surface,
     gap: 8,
+    minHeight: SIZES.touchTarget,
   },
   tabActive: {
     backgroundColor: `${colors.primary}20`,
@@ -92,11 +96,13 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   unloadButton: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
     backgroundColor: `${colors.error}15`,
     gap: 6,
+    minHeight: SIZES.touchTarget,
   },
   unloadButtonText: {
     ...TYPOGRAPHY.bodySmall,

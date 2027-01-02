@@ -26,8 +26,8 @@ export interface ScopedMember {
 export const DEFAULT_MEMBER_BUDGET: MemberBudget = { maxSteps: 12, maxSeconds: 300 };
 
 /** Tools whose arguments name a file or folder. */
-const FILE_TOOLS = new Set(['read_file', 'write_file', 'list_files', 'manage_document', 'read_attached_document', 'read_spreadsheet', 'create_spreadsheet', 'edit_spreadsheet']);
-const FILE_ARGS = ['path', 'file', 'file_path', 'source', 'target', 'folder', 'directory'];
+const FILE_TOOLS = new Set(['read_file', 'write_file', 'list_files', 'manage_document', 'read_attached_document', 'read_spreadsheet', 'create_spreadsheet', 'edit_spreadsheet', 'search_code']);
+const FILE_ARGS = ['path', 'file', 'file_path', 'source', 'target', 'folder', 'directory', 'path_filter'];
 
 /** True when the tool risk class needs network permission from the member scope. */
 const needsNetwork = (tool: string): boolean => {
@@ -99,6 +99,10 @@ export function checkScopedCall(member: TeamMember, scope: ScopedMember, call: {
     const refused = scope.refused.find((r) => r.tool === call.name);
     return { ok: false, reason: refused ? refused.reason : `The "${call.name}" tool is not one of this member's tools, so it was not run.` };
   }
+  if (call.name === 'search_code' && scope.files !== undefined) {
+    const filter = typeof call.arguments?.path_filter === 'string' ? call.arguments.path_filter.trim() : '';
+    if (!filter) return { ok: false, reason: 'This member may only search its approved files, so search_code needs path_filter inside an approved folder.' };
+  }
   if (FILE_TOOLS.has(call.name) && scope.files !== undefined) {
     const bad = filePathsInArgs(call.arguments).find((path) => !isApprovedPath(path, scope.files));
     if (bad) return { ok: false, reason: `"${bad}" is not an approved file for this member, so the "${call.name}" tool was not run.` };
@@ -119,7 +123,7 @@ export function isProtectedProject(projectId: string | undefined): boolean {
 
 /** Tools a broad team member-tools toggle must never pre-approve: sends, finance, deletes and commands always ask a person. */
 const SENSITIVE_TEAM_TOOL = /(^|_)(delete|remove|trash|destroy|drop|overwrite|pay|payment|purchase|transfer|bank|finance|financial|invoice|receipt|statement|tax|reconcile|email|send|post|comment|upload|publish|merge|pull|push|write|shell|ssh|exec|run|browse_click|browse_type|browse_key|autofill|submit|approve)($|_)/i;
-const NEVER_AUTO_APPROVED = new Set(['manage_document']);
+const NEVER_AUTO_APPROVED = new Set(['manage_document', 'move_file', 'copy_file', 'create_folder']);
 
 /** True when a team toggle may pre-approve this tool for its chat. Only reversible local writes qualify. */
 export function isAutoApprovedTeamTool(name: string): boolean {

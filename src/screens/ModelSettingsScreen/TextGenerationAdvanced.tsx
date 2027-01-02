@@ -25,6 +25,10 @@ import {
   CpuThreadsSlider,
   BatchSizeSlider,
 } from '../../components/settings/textGenAdvancedSections';
+import { boundedValue } from './modelValues';
+
+const TOP_P_RANGE = { min: 0.1, max: 1 } as const;
+const REPEAT_PENALTY_RANGE = { min: 1, max: 2 } as const;
 
 export const TextGenerationAdvanced: React.FC = () => {
   const { settings, updateSettings } = useAppStore();
@@ -35,7 +39,7 @@ export const TextGenerationAdvanced: React.FC = () => {
         testID="llama-top-p"
         label="Top P"
         description="Nucleus sampling threshold"
-        value={settings?.topP || 0.9}
+        value={boundedValue(settings?.topP, 0.9, TOP_P_RANGE)}
         min={0.1} max={1.0} step={0.05} decimals={2}
         onChange={(value) => updateSettings({ topP: value })}
       />
@@ -44,7 +48,7 @@ export const TextGenerationAdvanced: React.FC = () => {
         testID="repeat-penalty"
         label="Repeat Penalty"
         description="Penalize repeated tokens"
-        value={settings?.repeatPenalty || 1.1}
+        value={boundedValue(settings?.repeatPenalty, 1.1, REPEAT_PENALTY_RANGE)}
         min={1.0} max={2.0} step={0.05} decimals={2}
         onChange={(value) => updateSettings({ repeatPenalty: value })}
       />
@@ -74,7 +78,7 @@ export const LiteRTTextGenerationAdvanced: React.FC = () => {
         testID="litert-top-p"
         label="Top P"
         description="Nucleus sampling threshold"
-        value={settings?.liteRTTopP || 0.9}
+        value={boundedValue(settings?.liteRTTopP, 0.9, TOP_P_RANGE)}
         min={0.1} max={1.0} step={0.05} decimals={2}
         onChange={(value) => updateSettings({ liteRTTopP: value })}
       />

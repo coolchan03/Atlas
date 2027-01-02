@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { registerProjectCleaner } from '../stores/storeRefs';
 
 export interface BusinessProfile {
   businessName: string;
@@ -116,6 +117,8 @@ export const useBusinessProfiles = create<BusinessProfilesState>()(persist((set,
   storage: createJSONStorage(() => AsyncStorage),
   partialize: (s) => ({ byProject: s.byProject }),
 }));
+
+registerProjectCleaner('business-profile', (projectId) => useBusinessProfiles.getState().clearProfile(projectId));
 
 /** The saved profile for a project, or an empty profile. Never returns undefined. */
 export function getBusinessProfile(projectId?: string): BusinessProfile {

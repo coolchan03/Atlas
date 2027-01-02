@@ -84,13 +84,13 @@ export function FeynmanGame({ result, projectId, onOpenSource }: GameProps) {
       <Banner>Explain the idea in your own words, as if teaching a friend. You can type, or use the keyboard's microphone. The AI checks it against your documents.</Banner>
       <View style={uiStyles.conceptWrap}>
         {concepts.slice(0, 10).map((c) => (
-          <TouchableOpacity key={c} onPress={() => { setConcept(c); setGrade(null); setText(''); }} style={[uiStyles.conceptChip, { backgroundColor: concept === c ? colors.primary : colors.surface }]}>
+          <TouchableOpacity key={c} onPress={() => { setConcept(c); setGrade(null); setText(''); }} accessibilityRole="button" accessibilityLabel={`Explain ${c}`} accessibilityState={{ selected: concept === c }} style={[uiStyles.conceptChip, { backgroundColor: concept === c ? colors.primary : colors.surface }]}>
             <Text style={{ color: concept === c ? COLOR_FFF : colors.text }}>{c}</Text>
           </TouchableOpacity>
         ))}
       </View>
       <Title>Explain: {concept}</Title>
-      <TextInput value={text} onChangeText={setText} multiline placeholder="Start explaining..." placeholderTextColor={colors.textMuted}
+      <TextInput value={text} onChangeText={setText} multiline placeholder="Start explaining..." placeholderTextColor={colors.textMuted} accessibilityLabel={`Your explanation of ${concept}`}
         style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.explainInput]} />
       <GameButton label={busy ? 'Checking…' : 'Check my explanation'} disabled={busy || text.trim().split(/\s+/).length < 8} onPress={submit} />
       {busy && <Busy label="Comparing with your documents..." />}
@@ -163,7 +163,7 @@ export function TutorGame({ result }: GameProps) {
       </ScrollView>
       {!!error && <ErrorState message={String(error)} />}
       <View style={uiStyles.rowCentered}>
-        <TextInput value={text} onChangeText={setText} placeholder="Your answer" placeholderTextColor={colors.textMuted} onSubmitEditing={send}
+        <TextInput value={text} onChangeText={setText} placeholder="Your answer" placeholderTextColor={colors.textMuted} onSubmitEditing={send} accessibilityLabel="Your answer"
           style={[uiStyles.flexOne, { color: colors.text, backgroundColor: colors.surface }, uiStyles.chatInput]} />
         <GameButton label="Send" onPress={send} disabled={busy || !text.trim()} />
       </View>
@@ -198,7 +198,7 @@ export function LevelsGame({ result, projectId }: GameProps) {
       <Title>{topic}</Title>
       <View style={uiStyles.levelRow}>
         {LEVELS.map((l, i) => (
-          <TouchableOpacity key={l} onPress={() => setLevel(i)} accessibilityRole="button" accessibilityState={{ selected: level === i }}
+          <TouchableOpacity key={l} onPress={() => setLevel(i)} accessibilityRole="button" accessibilityLabel={l} accessibilityState={{ selected: level === i }}
             style={[uiStyles.levelButton, { backgroundColor: level === i ? colors.primary : colors.surface }, uiStyles.centered]}>
             <Text style={[{ color: level === i ? COLOR_FFF : colors.text }, uiStyles.levelText]}>{l}</Text>
           </TouchableOpacity>
@@ -236,7 +236,7 @@ export function MnemonicGame({ result, projectId }: GameProps) {
   return (
     <View>
       <Banner>Type a list you need to remember (steps, names, parts), in order. You get an acronym, a sentence, a rhyme and a story.</Banner>
-      <TextInput value={list} onChangeText={setList} multiline placeholder={'e.g.\nAirway\nBreathing\nCirculation'} placeholderTextColor={colors.textMuted}
+      <TextInput value={list} onChangeText={setList} multiline placeholder={'e.g.\nAirway\nBreathing\nCirculation'} placeholderTextColor={colors.textMuted} accessibilityLabel="Items to remember, one per line or separated by commas"
         style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.listInput]} />
       <GameButton label={busy ? 'Making…' : 'Make mnemonics'} onPress={make} disabled={busy} />
       {!!error && <ErrorState message={String(error)} />}
@@ -290,7 +290,7 @@ export function PalaceGame({ result, projectId, onOpenSource }: GameProps) {
         ) : (
           <View>
             <Text style={[{ color: colors.text }, uiStyles.palaceQuestion]}>What did you leave in the {st.room.toLowerCase()}?</Text>
-            <TextInput value={typed} onChangeText={setTyped} editable={checked === null} autoCapitalize="characters" placeholder="Term" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.background }, uiStyles.termInput]} />
+            <TextInput value={typed} onChangeText={setTyped} editable={checked === null} autoCapitalize="characters" placeholder="Term" placeholderTextColor={colors.textMuted} accessibilityLabel={`What you left in the ${st.room}`} style={[{ color: colors.text, backgroundColor: colors.background }, uiStyles.termInput]} />
             {checked !== null && <Text style={[{ color: checked ? GOOD : BAD }, uiStyles.checkedResult]}>{checked ? 'Yes!' : `It was ${st.term}: ${st.image}`}</Text>}
           </View>
         )}

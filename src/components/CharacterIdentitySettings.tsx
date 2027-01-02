@@ -38,8 +38,7 @@ function Chips<T extends string | boolean>({ options, value, onPick, testID }: {
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onPick(option.id)}
-            style={[styles.chip, on && styles.chipOn]}
-          >
+            style={[styles.chip, on && styles.chipOn]} accessibilityLabel={`${option.name}${option.hint ? `. ${option.hint}` : ""}`}>
             <Text style={[styles.chipText, on && styles.chipTextOn]}>{option.name}</Text>
             {!!option.hint && <Text style={styles.chipHint}>{option.hint}</Text>}
           </TouchableOpacity>

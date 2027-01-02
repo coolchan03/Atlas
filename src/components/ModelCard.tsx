@@ -153,11 +153,11 @@ const FailedSection: React.FC<{
         <Text style={styles.failedMessageText}>{errorMessage}</Text>
       </View>
       <View style={styles.failedActionsRow}>
-        <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
+        <TouchableOpacity style={styles.retryButton} onPress={onRetry} accessibilityLabel="Retry download">
           <Icon name="refresh-cw" size={13} color={colors.primary} />
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.removeButton} onPress={onRemove}>
+        <TouchableOpacity style={styles.removeButton} onPress={onRemove} accessibilityLabel="Remove failed download">
           <Icon name="trash-2" size={13} color={colors.error} />
           <Text style={styles.removeButtonText}>Remove</Text>
         </TouchableOpacity>
@@ -228,8 +228,7 @@ export const ModelCard: React.FC<ModelCardProps> = ({
       activeOpacity={0.7}
       disabled={!onPress}
       {...cardPressProps(onPress, model.name)}
-      testID={testID}
-    >
+      testID={testID} accessibilityLabel={`Open ${model.name}`}>
 <View style={styles.cardRow}>
         <View style={styles.cardContent}>
           {compact ? (

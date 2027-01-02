@@ -80,4 +80,17 @@ describe('people_crm tool', () => {
     expect(await runCrmTool({ action: 'log', name: 'Zed', note: 'x' })).toMatch(/No single person matches "Zed"/);
     await expect(runCrmTool({ action: 'log' })).rejects.toThrow('Missing required parameter: name');
   });
+
+  it('refuses impossible dates, negative check-in days and empty log notes', async () => {
+    await runCrmTool({ action: 'add', name: 'Ada Cole' });
+    await expect(runCrmTool({ action: 'next', name: 'Ada', next_step: 'call', next_date: '2026-02-30' })).rejects.toThrow(/YYYY-MM-DD/);
+    await expect(runCrmTool({ action: 'next', name: 'Ada', next_step: 'call', next_date: '2099-01-01' })).resolves.toContain('Next step for Ada Cole saved.');
+    await expect(runCrmTool({ action: 'add', name: 'Ben Ito', every_days: -2 })).rejects.toThrow(/every_days/);
+    await expect(runCrmTool({ action: 'add', name: 'Cara Lane', next_date: 'not-a-date' })).rejects.toThrow(/YYYY-MM-DD/);
+    await expect(runCrmTool({ action: 'log', name: 'Ada', note: '   ' })).rejects.toThrow(/note/i);
+    await expect(runCrmTool({ action: 'next', name: 'Ada' })).rejects.toThrow(/next_step/);
+    expect(useContacts.getState().contacts.map((c) => c.name)).toEqual(['Ada Cole']);
+    expect(useContacts.getState().contacts[0].nextDate).toBe(Date.parse('2099-01-01T00:00:00Z'));
+    expect(useContacts.getState().contacts[0].notes).toEqual([]);
+  });
 });

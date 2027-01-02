@@ -12,6 +12,7 @@ import { useSurvivalStore } from '../survival/store';
 import { speak, stop } from '../atlasVoice/tts';
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { prepareMessageForSpeech } from '../utils/messageContent';
+import { useMotionReduced } from '../design/motion';
 import { HUE, NIGHT, ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
@@ -66,8 +67,8 @@ function ManualImage({ src, alt, width, onZoom }: { src: string; alt: string; wi
   const w = Math.min(width, meta?.width ? meta.width * 1.6 : width);
   const h = meta?.width ? (w * meta.height) / meta.width : w * 0.6;
   return (
-    <TouchableOpacity activeOpacity={0.85} onPress={() => onZoom(src, alt)} style={uiStyles.figure}>
-      <Image source={mod} style={[{ width: w, height: h }, uiStyles.figureImage]} resizeMode="contain" accessibilityLabel={alt} />
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={alt || 'Survival manual picture'} accessibilityHint="Tap to enlarge" activeOpacity={0.85} onPress={() => onZoom(src, alt)} style={uiStyles.figure}>
+      <Image source={mod} style={[{ width: w, height: h }, uiStyles.figureImage]} resizeMode="contain" accessible={false} />
       {!!alt && <Text style={uiStyles.figureCaption}>{alt} (tap to enlarge)</Text>}
     </TouchableOpacity>
   );
@@ -86,6 +87,7 @@ function NotesBox({ id, colors }: { id: string; colors: any }) {
       onChangeText={setText}
       onBlur={save}
       placeholder="Add your own notes for this chapter (saved on this phone)"
+      accessibilityLabel="Your notes for this chapter"
       placeholderTextColor={colors.textMuted}
       multiline
       textAlignVertical="top"
@@ -114,6 +116,8 @@ export const SurvivalManualScreen: React.FC = () => {
   const [q, setQ] = useState('');
   const [size, setSize] = useState(width >= 720 ? 18 : 16);
   const scrollRef = useRef<ScrollView>(null);
+  const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reducedMotion = useMotionReduced();
   const speaking = useAtlasVoiceStore((s) => s.speakingKey !== null && s.speakingMessageId === 'survival-chapter');
   const colW = Math.min(width, 920) - 36;
   const cols = width >= 1000 ? 3 : width >= 600 ? 2 : 1;
@@ -143,6 +147,8 @@ export const SurvivalManualScreen: React.FC = () => {
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
   const lastSave = useRef(0);
 
+  React.useEffect(() => () => { if (scrollTimer.current) clearTimeout(scrollTimer.current); }, []);
+
   const openChapter = (id: string) => {
     const c = SURVIVAL_CHAPTERS.find((x) => x.id === id);
     if (!c) return;
@@ -150,7 +156,8 @@ export const SurvivalManualScreen: React.FC = () => {
     setChapter(c);
     // Pick up where you left off in this chapter.
     const y = useSurvivalStore.getState().pos[id] || 0;
-    setTimeout(() => scrollRef.current?.scrollTo({ y, animated: false }), 350);
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
+    scrollTimer.current = setTimeout(() => { scrollTimer.current = null; scrollRef.current?.scrollTo({ y, animated: false }); }, 350);
   };
 
   const snippetFor = (c: SurvivalChapter, term: string) => {
@@ -192,13 +199,13 @@ export const SurvivalManualScreen: React.FC = () => {
     return (
       <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
         <View style={[uiStyles.headerRow, { backgroundColor: bar(HUE.lime800) }]}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setChapter(null); }} style={uiStyles.headerButton}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={() => { stop(); setChapter(null); }} style={uiStyles.headerButton}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
           <Text style={uiStyles.headerTitle} numberOfLines={1}>{chapter.title}</Text>
-          <TouchableOpacity accessibilityLabel={speaking ? 'Stop reading' : 'Read aloud'} onPress={() => (speaking ? stop() : speak(prepareMessageForSpeech(chapter.md.replace(/!\[[^\]]*\]\([^)]*\)/g, '')), 'survival-chapter'))} style={uiStyles.headerAction}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={speaking ? 'Stop reading' : 'Read aloud'} onPress={() => (speaking ? stop() : speak(prepareMessageForSpeech(chapter.md.replace(/!\[[^\]]*\]\([^)]*\)/g, '')), 'survival-chapter'))} style={uiStyles.headerAction}>
             <Icon name={speaking ? 'volume-x' : 'volume-2'} size={20} color={ON_COLOR} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setSize((s) => Math.max(13, s - 2))} style={uiStyles.headerAction}><Text style={uiStyles.whiteText}>A-</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSize((s) => Math.min(28, s + 2))} style={uiStyles.headerAction}><Text style={uiStyles.headerActionLarge}>A+</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Smaller text" onPress={() => setSize((s) => Math.max(13, s - 2))} style={uiStyles.headerAction}><Text style={uiStyles.whiteText}>A-</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Larger text" onPress={() => setSize((s) => Math.min(28, s + 2))} style={uiStyles.headerAction}><Text style={uiStyles.headerActionLarge}>A+</Text></TouchableOpacity>
           <ConnectButton title="Survival Manual" color={ON_COLOR} />
         </View>
         <ScrollView
@@ -218,10 +225,10 @@ export const SurvivalManualScreen: React.FC = () => {
             From the Survival Manual (github.com/ligi/SurvivalManual), based on US Army FM 21-76. Community edited; not medical advice.
           </Text>
         </ScrollView>
-        <Modal visible={!!zoom} transparent={false} animationType="fade" onRequestClose={() => setZoom(null)}>
-          <TouchableOpacity activeOpacity={1} onPress={() => setZoom(null)} style={uiStyles.zoomModal}>
+        <Modal visible={!!zoom} transparent={false} animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={() => setZoom(null)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close enlarged picture" activeOpacity={1} onPress={() => setZoom(null)} style={uiStyles.zoomModal}>
             {!!zoom && !!SURVIVAL_IMAGES[zoom.src] && (
-              <Image source={SURVIVAL_IMAGES[zoom.src]} style={uiStyles.zoomImage} resizeMode="contain" />
+              <Image source={SURVIVAL_IMAGES[zoom.src]} style={uiStyles.zoomImage} resizeMode="contain" accessibilityLabel={zoom.alt || 'Survival manual picture'} />
             )}
             <Text style={uiStyles.zoomCaption}>{zoom?.alt} · tap to close (turn the phone sideways for more detail)</Text>
           </TouchableOpacity>
@@ -233,9 +240,9 @@ export const SurvivalManualScreen: React.FC = () => {
   return (
     <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={[uiStyles.headerRow, { backgroundColor: bar(HUE.lime800) }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.headerButton}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={() => navigation.goBack()} style={uiStyles.headerButton}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
         <Text style={uiStyles.listHeaderTitle}>Survival Manual</Text>
-        <TouchableOpacity onPress={() => setNight(!night)} style={uiStyles.headerAction} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={() => setNight(!night)} style={uiStyles.headerAction} accessibilityLabel="Red night mode" accessibilityState={{ selected: night }}><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
         <ConnectButton title="Survival Manual" color={ON_COLOR} />
       </View>
       <ScrollView contentContainerStyle={uiStyles.listContent} keyboardShouldPersistTaps="handled">
@@ -243,12 +250,15 @@ export const SurvivalManualScreen: React.FC = () => {
           value={q} onChangeText={setQ}
           placeholder="Search the manual: snare, purify, splint, shelter..."
           placeholderTextColor={colors.textMuted}
+          accessibilityLabel="Search the survival manual"
+          autoCorrect={false}
+          returnKeyType="search"
           style={[{ backgroundColor: colors.surface, color: colors.text }, uiStyles.searchInput]}
         />
         <View style={uiStyles.gridRow}>
           {results.map(({ c, count, titleHit }) => (
             <View key={c.id} style={[{ width: `${100 / cols}%` }, uiStyles.gridCell]}>
-              <TouchableOpacity onPress={() => openChapter(c.id)} style={[{ backgroundColor: colors.surface }, uiStyles.chapterCard]}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Open chapter: ${c.title}`} onPress={() => openChapter(c.id)} style={[{ backgroundColor: colors.surface }, uiStyles.chapterCard]}>
                 <Icon name={ICONS[c.id] || 'book-open'} size={22} color={HUE.lime800} />
                 <Text style={[{ color: colors.text }, uiStyles.chapterTitle]}>{c.title}</Text>
                 {(count > 0 || titleHit) && <Text style={[{ color: colors.textMuted }, uiStyles.matchCount]}>{titleHit ? 'title' : `${count}×`}</Text>}

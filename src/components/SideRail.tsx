@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { useChatStore } from '../stores';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
@@ -69,11 +70,11 @@ export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProject
         </TouchableOpacity>
       ) : null}
       {extra}
-      <Text style={[styles.label, { color: colors.textMuted }]}>Recent chats</Text>
+      <Text accessibilityRole="header" style={[styles.label, { color: colors.textMuted }]}>Recent chats</Text>
       <ScrollView style={styles.recent}>
         {recent.map((c) => {
           const row = (
-            <TouchableOpacity key={c.id} accessibilityRole="button" onPress={() => onOpenChat(c.id)} style={styles.item} testID={`side-rail-chat-${c.id}`}>
+            <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={`Open chat ${c.title}`} accessibilityHint="Opens this chat" onPress={() => onOpenChat(c.id)} style={styles.item} testID={`side-rail-chat-${c.id}`}>
               <Text style={[styles.itemText, { color: colors.text }]} numberOfLines={1}>{c.title}</Text>
             </TouchableOpacity>
           );
@@ -87,7 +88,7 @@ export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProject
 
 const styles = StyleSheet.create({
   rail: { width: RAIL_WIDTH, borderRightWidth: 1, paddingVertical: SPACING.md },
-  item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget },
   itemText: { ...TYPOGRAPHY.body, flexShrink: 1 },
   label: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACING.md, paddingTop: SPACING.md },
   recent: { flex: 1 },

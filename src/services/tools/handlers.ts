@@ -291,7 +291,7 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     }
     case 'schedule_task': {
       const { createScheduledTask } = require('../../schedule/createFromTool');
-      const saved: string = createScheduledTask(call.arguments ?? {});
+      const saved: string = createScheduledTask(call.arguments ?? {}, Date.now(), call.context?.projectId);
       if (!saved.startsWith('Saved the schedule')) return saved; // something was missing: nothing was saved, so nothing is claimed
       const { checkReminders, notificationNote } = require('../../schedule/alarms');
       return `${saved} ${notificationNote(await checkReminders())}`;

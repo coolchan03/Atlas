@@ -74,7 +74,7 @@ export function AppPermissionsCard() {
       {SPECIAL_PERMISSIONS.map(([name, hint]) => (
         <View key={name} style={[styles.row, { borderTopColor: colors.border }]}>
           <View style={styles.flex}><Text style={{ color: colors.text }}>{name}</Text><Text style={[styles.desc, { color: colors.textSecondary }]}>{hint}</Text></View>
-          <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openSettings().catch(() => undefined)}><Text style={{ color: colors.primary }}>Settings</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openSettings().catch(() => undefined)} accessibilityLabel="Open app settings"><Text style={{ color: colors.primary }}>Settings</Text></TouchableOpacity>
         </View>
       ))}
     </View>

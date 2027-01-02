@@ -81,9 +81,10 @@ describe('DocumentPreviewScreen', () => {
 
     it('shows error when file not found in any location', async () => {
       (RNFS.exists as jest.Mock).mockResolvedValue(false);
-      const { getByText } = render(<DocumentPreviewScreen />);
+      const { getByText, getByRole } = render(<DocumentPreviewScreen />);
       await flushPromises();
       expect(getByText(/File not found/)).toBeTruthy();
+      expect(getByRole('button', { name: 'Try again' })).toBeTruthy();
     });
 
     it('shows error when processDocument returns no text content', async () => {
@@ -156,8 +157,9 @@ describe('DocumentPreviewScreen', () => {
   describe('navigation', () => {
     it('calls goBack when back button pressed', async () => {
       (RNFS.exists as jest.Mock).mockResolvedValue(true);
-      const { getByText } = render(<DocumentPreviewScreen />);
+      const { getByText, getByRole } = render(<DocumentPreviewScreen />);
       await flushPromises();
+      expect(getByRole('button', { name: 'Go back' })).toBeTruthy();
       fireEvent.press(getByText('arrow-left'));
       expect(mockGoBack).toHaveBeenCalled();
     });

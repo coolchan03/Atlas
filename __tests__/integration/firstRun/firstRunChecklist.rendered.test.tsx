@@ -9,6 +9,7 @@ import { useFirstRunStore } from '../../../src/stores/firstRunStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { useBackupReminder } from '../../../src/atlasTools/backupReminder';
 import { useAppStore } from '../../../src/stores/appStore';
+import { useSkills } from '../../../src/skills/skillsStore';
 
 const mockRefreshPeers = jest.fn(async (): Promise<Array<{ id: string; address: string }>> => []);
 jest.mock('../../../src/services/nearbySync', () => ({
@@ -21,14 +22,15 @@ beforeEach(() => {
   useFirstRunStore.setState({ skipped: [] });
   useBackupReminder.setState({ lastBackupAt: null });
   useAppStore.setState({ downloadedModels: [] });
+  useSkills.setState({ skills: [] });
   useProjectStore.setState({ projects: useProjectStore.getState().projects.filter((p) => p.id.startsWith('default-')) });
 });
 
 describe('first-run checklist', () => {
-  it('lists the four steps, and each one disappears when it is done or skipped', async () => {
+  it('lists the five steps, and each one disappears when it is done or skipped', async () => {
     const onStepPress = jest.fn();
     const screen = render(<FirstRunChecklist onStepPress={onStepPress} />);
-    for (const id of ['pickModel', 'addProject', 'pairDevice', 'backupLocation']) {
+    for (const id of ['pickModel', 'addProject', 'trySkill', 'pairDevice', 'backupLocation']) {
       expect(screen.getByTestId(`first-run-${id}`)).toBeTruthy();
     }
 
@@ -39,6 +41,10 @@ describe('first-run checklist', () => {
     // A backup taken: the backup step leaves the list.
     act(() => { useBackupReminder.getState().markBackedUp(); });
     expect(screen.queryByTestId('first-run-backupLocation')).toBeNull();
+
+    // A skill added: the try-a-skill step leaves the list.
+    act(() => { useSkills.setState({ skills: [{ name: 'plain-helper', description: 'Help', body: 'Answer.', enabled: true, addedAt: 1 } as any] }); });
+    expect(screen.queryByTestId('first-run-trySkill')).toBeNull();
 
     // A phone paired over the local network is found when the checklist opens: that step leaves too.
     mockRefreshPeers.mockResolvedValue([{ id: 'peer-1', address: '192.168.1.5' }]);
@@ -57,5 +63,7 @@ describe('first-run checklist', () => {
     const screen = render(<FirstRunChecklist onStepPress={onStepPress} />);
     fireEvent.press(screen.getByText('Add a project'));
     expect(onStepPress).toHaveBeenCalledWith('addProject');
+    fireEvent.press(screen.getByText('Try a skill'));
+    expect(onStepPress).toHaveBeenCalledWith('trySkill');
   });
 });

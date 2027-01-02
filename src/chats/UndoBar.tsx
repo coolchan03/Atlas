@@ -27,7 +27,7 @@ export const UndoBar: React.FC = () => {
     return (
       <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-project-bar">
         <Text style={styles.text} numberOfLines={1}>{`Project "${project}" deleted`}</Text>
-        <TouchableOpacity onPress={undoDeleteProject} testID="undo-project" accessibilityLabel="Undo project delete"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+        <TouchableOpacity onPress={undoDeleteProject} testID="undo-project" accessibilityRole="button" accessibilityLabel="Undo project delete"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
       </View>
     );
   }
@@ -35,7 +35,7 @@ export const UndoBar: React.FC = () => {
     return (
       <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-edit-bar">
         <Text style={styles.text} numberOfLines={1}>Message edited</Text>
-        <TouchableOpacity onPress={() => undoChatEditNow()} testID="undo-edit" accessibilityLabel="Undo message edit"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => undoChatEditNow()} testID="undo-edit" accessibilityRole="button" accessibilityLabel="Undo message edit"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
       </View>
     );
   }
@@ -43,7 +43,7 @@ export const UndoBar: React.FC = () => {
     return (
       <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-merge-bar">
         <Text style={styles.text} numberOfLines={1}>{merged === 1 ? '2 chats merged' : `${merged} chats merged away`}</Text>
-        <TouchableOpacity onPress={undoMerge} testID="undo-merge" accessibilityLabel="Undo merge"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+        <TouchableOpacity onPress={undoMerge} testID="undo-merge" accessibilityRole="button" accessibilityLabel="Undo merge"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
       </View>
     );
   }
@@ -51,7 +51,7 @@ export const UndoBar: React.FC = () => {
     return (
       <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-bulk-bar">
         <Text style={styles.text} numberOfLines={1}>{bulkUndoLabel(bulk.kind, bulk.count)}</Text>
-        <TouchableOpacity onPress={() => undoBulkNow()} testID="undo-bulk" accessibilityLabel="Undo bulk action"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => undoBulkNow()} testID="undo-bulk" accessibilityRole="button" accessibilityLabel="Undo bulk action"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
       </View>
     );
   }
@@ -59,7 +59,7 @@ export const UndoBar: React.FC = () => {
   return (
     <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-bar">
       <Text style={styles.text} numberOfLines={1}>Chat deleted</Text>
-      <TouchableOpacity onPress={undoDeleteChat} testID="undo-delete" accessibilityLabel="Undo delete"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+      <TouchableOpacity onPress={undoDeleteChat} testID="undo-delete" accessibilityRole="button" accessibilityLabel="Undo delete"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
     </View>
   );
 };

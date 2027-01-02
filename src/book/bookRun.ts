@@ -7,6 +7,7 @@ import { withScreenAwake } from '../atlasTools/runtimePower';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { registerProjectCleaner } from '../stores/storeRefs';
 import { completeSmallTask } from '../services/engines';
 import { stripThinkingRemnants } from './bookTextClean';
 import { logIgnored } from '../utils/logIgnored';
@@ -66,6 +67,12 @@ export const useBookRuns = create<BookState>()(persist((set) => ({
     return { ...current, runs };
   },
 }));
+
+registerProjectCleaner('book-runs', (projectId) => {
+  useBookRuns.setState((state: any) => ({
+    runs: state.runs.filter((run: any) => run.projectId !== projectId),
+  }));
+});
 
 const stopped = new Set<string>();
 const driving = new Set<string>();

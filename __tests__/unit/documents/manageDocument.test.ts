@@ -2,6 +2,7 @@ const mockReadFile = jest.fn(async (path: string, offset: number) => `read ${pat
 const mockReadSpreadsheetText = jest.fn(async (path: string) => `csv ${path}`);
 const mockWriteFile = jest.fn(async (path: string, content: string, options: unknown) => `saved ${path} ${content.length} ${JSON.stringify(options)}`);
 const mockOpenFile = jest.fn(async (path: string) => `opened ${path}`);
+const mockWritePdfTool = jest.fn(async (..._args: unknown[]) => 'Saved the PDF.');
 
 jest.mock('../../../src/atlasTools/deviceTools', () => ({
   readFile: (...args: [string, number]) => mockReadFile(...args),
@@ -10,6 +11,7 @@ jest.mock('../../../src/atlasTools/deviceTools', () => ({
   openFile: (...args: [string]) => mockOpenFile(...args),
 }));
 jest.mock('../../../src/coding/workFolder', () => ({ pathForChat: async (path: string) => `chat-workspace/${path}` }));
+jest.mock('../../../src/services/pdf/pdfTool', () => ({ runWritePdfTool: (...args: unknown[]) => mockWritePdfTool(...args) }));
 
 import { runManageDocument } from '../../../src/documents/manageDocument';
 
@@ -33,5 +35,10 @@ describe('manage_document', () => {
   it('rejects empty saves rather than replacing a file with empty content', async () => {
     expect(await runManageDocument({ action: 'save', path: 'notes.txt', content: '  ' }, 'chat-2')).toMatch(/Nothing was written/);
     expect(mockWriteFile).not.toHaveBeenCalled();
+  });
+
+  it('saves a created PDF at the path the person gave', async () => {
+    expect(await runManageDocument({ action: 'create', format: 'pdf', path: 'report.pdf', title: 'Report', content: '# Report' }, 'chat-3')).toBe('Saved the PDF.');
+    expect(mockWritePdfTool).toHaveBeenCalledWith(expect.objectContaining({ title: 'Report', content: '# Report' }), { targetPath: 'chat-workspace/report.pdf' });
   });
 });

@@ -138,6 +138,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg,
   },
   button_large: {
+    minHeight: 48,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.xl,
   },

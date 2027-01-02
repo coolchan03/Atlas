@@ -17,4 +17,4 @@ export const ChatLink: React.FC<{ starter: string; tools: string[]; testID: stri
   );
 };
 
-const styles = StyleSheet.create({ row: { paddingVertical: SPACING.sm, alignSelf: 'flex-start' } });
+const styles = StyleSheet.create({ row: { paddingVertical: SPACING.sm, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' } });

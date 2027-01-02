@@ -50,3 +50,16 @@ it('shows each playground run with its outcome, and never shows typed text', asy
   expect(view.getAllByText('Failed').length).toBeGreaterThan(0);
   expect(view.queryByText(/hunter2/)).toBeNull();
 });
+
+it('offers a next step when there is no activity yet', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { AgentActivityScreen } = require('../../../src/screens/AgentActivityScreen');
+  const { agentActivity } = require('../../../src/services/agentActivity');
+
+  agentActivity.clear();
+  const view = rtl.render(React.createElement(AgentActivityScreen));
+  expect(view.getByTestId('activity-empty')).toBeTruthy();
+  expect(view.getByText('Open Chats')).toBeTruthy();
+});

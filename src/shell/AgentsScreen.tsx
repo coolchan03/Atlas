@@ -164,8 +164,16 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
         {menuScreenReady('AtlasHub') && <AtlasCard agent={atlas} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
         <AgentCleanupCard />
 
-        <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Find an agent" style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />
+        <View style={styles.searchRow}>
+          <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Find an agent" autoCorrect={false} returnKeyType="search"
+            style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />
+          {query.length > 0 && (
+            <Pressable testID="agent-search-clear" onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear agent search" style={styles.searchClear}>
+              <Icon name="x" size={SIZES.icon.sm} color={colors.textMuted} />
+            </Pressable>
+          )}
+        </View>
         <FilterRow agents={agents} filter={filter} onPick={setFilter} />
         <ViewToggle view={view} onPick={setView} />
 
@@ -186,8 +194,7 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
           </View>
         ))}
         {!sections.length && (
-          <Text testID={query.trim() ? 'agents-no-match' : 'agents-filter-empty'} style={[styles.hint, { color: colors.textMuted }]}>
-            {query.trim() ? `No agent matches "${query.trim()}".` : 'No agents in this filter yet.'}
+          <Text accessibilityLiveRegion="polite" testID={query.trim() ? 'agents-no-match' : 'agents-filter-empty'} style={[styles.hint, { color: colors.textMuted }]}>{query.trim() ? `No agent matches "${query.trim()}".` : 'No agents in this filter yet.'}
           </Text>
         )}
 
@@ -218,7 +225,9 @@ const styles = StyleSheet.create({
   btn: { minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.lg, alignItems: 'center', justifyContent: 'center' },
   outline: { borderWidth: 1 },
   btnText: { ...TYPOGRAPHY.label },
-  search: { borderWidth: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, marginBottom: SPACING.sm, ...TYPOGRAPHY.body },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, marginBottom: SPACING.sm },
+  search: { flex: 1, borderWidth: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, ...TYPOGRAPHY.body },
+  searchClear: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginBottom: SPACING.sm },
   filter: { borderWidth: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, justifyContent: 'center' },
   filterText: { ...TYPOGRAPHY.bodySmall },

@@ -33,4 +33,45 @@ describe('shell chrome', () => {
     fireEvent.press(view.getByText('Emergency'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it('top bar title long press is a button with a screen reader action', () => {
+    const onLongPress = jest.fn();
+    const view = render(
+      <ShellTopBar
+        brand
+        title="Chats"
+        onTitleLongPress={onLongPress}
+        titleLongPressHint="Opens or closes locked chats"
+      />,
+    );
+    const title = view.getByRole('button', { name: 'Chats' });
+    expect(title.props.accessibilityHint).toBe('Opens or closes locked chats');
+    expect(title.props.accessibilityActions).toEqual([
+      { name: 'longpress', label: 'Opens or closes locked chats' },
+    ]);
+
+    // A different screen-reader action must not run the long press.
+    fireEvent(title, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(onLongPress).not.toHaveBeenCalled();
+
+    fireEvent(title, 'accessibilityAction', { nativeEvent: { actionName: 'longpress' } });
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+
+    fireEvent(title, 'longPress');
+    expect(onLongPress).toHaveBeenCalledTimes(2);
+  });
+
+  it('non-brand top bar title supports the long press action and gives a default hint', () => {
+    const onLongPress = jest.fn();
+    const view = render(<ShellTopBar title="Garden plan" onTitleLongPress={onLongPress} />);
+    const title = view.getByRole('button', { name: 'Garden plan' });
+    expect(title.props.accessibilityHint).toBe('Shows more options');
+    fireEvent(title, 'accessibilityAction', { nativeEvent: { actionName: 'longpress' } });
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('a plain top bar title is not a button when it has no long press handler', () => {
+    const view = render(<ShellTopBar title="Settings" />);
+    expect(view.queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
 });

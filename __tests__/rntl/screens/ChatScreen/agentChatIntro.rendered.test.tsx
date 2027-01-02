@@ -133,6 +133,7 @@ describe('ApprovalAlertBar (AG-01)', () => {
     }] });
     const view = render(React.createElement(ApprovalAlertBar));
     expect(view.getByTestId('chat-urgent-approval')).toHaveTextContent(/Approval needed · 1 waiting/);
+    expect(view.getByText('Approval needed · 1 waiting').props.accessibilityLiveRegion).toBe('polite');
     fireEvent.press(view.getByTestId('chat-urgent-approval'));
     expect(view.getByTestId('chat-approvals-scroll')).toBeTruthy();
     expect(view.getByTestId('pending-approval-p1')).toHaveTextContent(/manage_document/);

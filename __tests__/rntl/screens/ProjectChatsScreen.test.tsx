@@ -279,6 +279,15 @@ describe('ProjectChatsScreen', () => {
       expect(getByText('Yesterday')).toBeTruthy();
     });
 
+    it('offers a More button and right-click wrapper for each project chat', () => {
+      const { getByTestId, getByText } = render(<ProjectChatsScreen />);
+      expect(getByTestId('project-chat-context-menu-conv1')).toBeTruthy();
+      const more = getByTestId('project-chat-more-conv1');
+      expect(more.props.accessibilityLabel).toBe('More options for Chat One');
+      fireEvent.press(more);
+      expect(getByText('Chat options')).toBeTruthy();
+    });
+
     it('formats date as weekday for last week', () => {
       mockConversations = [
         {

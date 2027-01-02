@@ -11,6 +11,7 @@ import { NearbySyncSettings } from '../components/settings/NearbySyncSettings';
 import { ExchangeFileSection } from '../components/settings/ExchangeFileSection';
 import {ScopedBackupSection} from '../components/settings/ScopedBackupSection';
 import { AutomaticBackupSection } from '../components/settings/AutomaticBackupSection';
+import { BackupStatusCard } from '../components/BackupStatusCard';
 import { HistoryImportSection } from '../components/settings/HistoryImportSection';
 import { ToolImportSection } from '../components/settings/ToolImportSection';
 import { ChatFileImportSection } from '../components/settings/ChatFileImportSection';
@@ -18,6 +19,7 @@ import { CompactLongChatsSection } from '../components/settings/CompactLongChats
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 import { whatToTry } from '../utils/whatToTry';
 import { getSlot, SLOTS } from '../bootstrap/slotRegistry';
 import { scrim } from '../design/hues';
@@ -87,8 +89,9 @@ export const BackupScreen: React.FC = () => {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <BackupStatusCard onManualBackup={() => { setBackupPassword(''); setBackupPasswordAction('export'); }} />
         <View style={styles.navSection}>
-          <TouchableOpacity style={styles.navItem} onPress={() => {
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => {
             Alert.alert('Unencrypted backup', 'This is a readable JSON file of projects and settings only. Project documents and chats are not included; use Encrypted backup to preserve project documents and ordinary chats. Never store plain backups in a shared location.', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Export anyway', onPress: async () => {
@@ -100,7 +103,7 @@ export const BackupScreen: React.FC = () => {
                 }
               } },
             ]);
-          }}>
+          }} accessibilityLabel={"Back up"} >
             <View style={styles.navItemIcon}><Icon name="save" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Back up</Text>
@@ -109,7 +112,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} onPress={() => { setBackupPassword(''); setBackupPasswordAction('export'); }}>
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => { setBackupPassword(''); setBackupPasswordAction('export'); }} accessibilityLabel={"Encrypted backup (chats + project files)"} >
             <View style={styles.navItemIcon}><Icon name="lock" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Encrypted backup (chats + project files)</Text>
@@ -118,7 +121,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} onPress={() => { setBackupPassword(''); setBackupPasswordAction('import'); }}>
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" onPress={() => { setBackupPassword(''); setBackupPasswordAction('import'); }} accessibilityLabel={"Restore encrypted backup"} >
             <View style={styles.navItemIcon}><Icon name="unlock" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Restore encrypted backup</Text>
@@ -127,10 +130,10 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} testID="backup-project-export" onPress={() => {
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" testID="backup-project-export" onPress={() => {
             if (!exportableProjects().length) { Alert.alert('No project to back up', 'Create a project first. PIN-protected projects are only in the full encrypted backup.'); return; }
             setPickingProject(true);
-          }}>
+          }} accessibilityLabel={"Back up one project"} >
             <View style={styles.navItemIcon}><Icon name="folder" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Back up one project</Text>
@@ -139,7 +142,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} testID="backup-project-import" onPress={() => { setBackupPassword(''); setBackupPasswordAction('importProject'); }}>
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" testID="backup-project-import" onPress={() => { setBackupPassword(''); setBackupPasswordAction('importProject'); }} accessibilityLabel={"Restore one project"} >
             <View style={styles.navItemIcon}><Icon name="folder-plus" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Restore one project</Text>
@@ -148,7 +151,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem} testID="backup-check" onPress={() => {
+          <TouchableOpacity style={styles.navItem} accessibilityRole="button" testID="backup-check" onPress={() => {
             Alert.alert('Check a backup file', 'Say what is inside a backup without restoring it, so you know it works before you need it.', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Encrypted file', onPress: () => { setBackupPassword(''); setBackupPasswordAction('check'); } },
@@ -157,7 +160,7 @@ export const BackupScreen: React.FC = () => {
                 catch (e: any) { if (!/cancel/i.test(whatToTry(e))) Alert.alert('Could not check it', whatToTry(e)); }
               } },
             ]);
-          }}>
+          }} accessibilityLabel={"Check a backup file"} >
             <View style={styles.navItemIcon}><Icon name="check-circle" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Check a backup file</Text>
@@ -166,7 +169,7 @@ export const BackupScreen: React.FC = () => {
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.navItem, styles.navItemLast]} onPress={() => {
+          <TouchableOpacity style={[styles.navItem, styles.navItemLast]} accessibilityRole="button" onPress={() => {
             Alert.alert('Restore backup?', 'This replaces your current agents, projects, chats and settings with the ones in the backup file.', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Choose file', onPress: async () => {
@@ -178,7 +181,7 @@ export const BackupScreen: React.FC = () => {
                 }
               } },
             ]);
-          }}>
+          }} accessibilityLabel={"Restore"} >
             <View style={styles.navItemIcon}><Icon name="upload" size={16} color={colors.textSecondary} /></View>
             <View style={styles.navItemContent}>
               <Text style={styles.navItemTitle}>Restore</Text>
@@ -221,8 +224,8 @@ export const BackupScreen: React.FC = () => {
 
       <Modal visible={pickingProject} transparent animationType="fade" onRequestClose={() => setPickingProject(false)}>
         <View style={styles.backupBackdrop}>
-          <View style={styles.backupSheet}>
-            <Text style={styles.backupTitle}>Which project?</Text>
+          <View style={styles.backupSheet} accessibilityViewIsModal>
+            <Text style={styles.backupTitle} accessibilityRole="header">Which project?</Text>
             <ScrollView keyboardShouldPersistTaps="handled" style={styles.projectList}>
               {exportableProjects().map((p) => (
                 <TouchableOpacity key={p.id} style={styles.navItem} accessibilityRole="button" accessibilityLabel={`Back up ${p.name}`}
@@ -238,12 +241,12 @@ export const BackupScreen: React.FC = () => {
 
       <Modal visible={backupPasswordAction !== null} transparent animationType="fade" onRequestClose={() => { if (!backupBusy) { setBackupPasswordAction(null); setBackupPassword(''); } }}>
         <View style={styles.backupBackdrop}>
-          <View style={styles.backupSheet}>
-            <Text style={styles.backupTitle}>{backupPasswordAction === 'export' || backupPasswordAction === 'exportProject' ? 'Protect your backup' : backupPasswordAction === 'check' ? 'Password to check the backup' : 'Unlock encrypted backup'}</Text>
+          <View style={styles.backupSheet} accessibilityViewIsModal>
+            <Text style={styles.backupTitle} accessibilityRole="header">{backupPasswordAction === 'export' || backupPasswordAction === 'exportProject' ? 'Protect your backup' : backupPasswordAction === 'check' ? 'Password to check the backup' : 'Unlock encrypted backup'}</Text>
             <Text style={{ color: colors.textSecondary }}>Use a password of at least 12 characters and keep it safe. Encrypted backups include chats (PIN-locked chats stay locked), project knowledge-base files and searchable text (up to 25 MB of project files), agents and settings. Protected projects are included only if they are unlocked when you back up: they stay sealed with their own PIN and open on a new phone with that PIN. Locked protected projects and downloaded models are not included. Restoring never deletes a protected project or locked chat that is only on this phone.</Text>
-            <TextInput placeholder="Backup password" placeholderTextColor={colors.textMuted} secureTextEntry value={backupPassword} onChangeText={setBackupPassword} autoCapitalize="none" autoCorrect={false} style={styles.backupInput} accessibilityLabel="Backup password" />
+            <TextInput placeholder="Backup password" placeholderTextColor={colors.textMuted} secureTextEntry value={backupPassword} onChangeText={setBackupPassword} autoCapitalize="none" autoCorrect={false} returnKeyType="done" style={styles.backupInput} accessibilityLabel="Backup password" />
             <View style={styles.backupActions}>
-              <TouchableOpacity disabled={backupBusy} onPress={() => { setBackupPassword(''); setBackupPasswordAction(null); }} accessibilityRole="button" accessibilityLabel="Cancel" style={styles.modalButton}>
+              <TouchableOpacity disabled={backupBusy} onPress={() => { setBackupPassword(''); setBackupPasswordAction(null); }} accessibilityRole="button" accessibilityLabel="Cancel" accessibilityState={{ disabled: backupBusy }} style={styles.modalButton}>
                 <Text style={{ color: colors.text }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity disabled={backupBusy} onPress={runEncryptedBackup} accessibilityRole="button" accessibilityLabel={backupBusy ? 'Working' : 'Continue'} accessibilityState={{ busy: backupBusy, disabled: backupBusy }} style={styles.modalButton}>
@@ -264,7 +267,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface,
   },
-  backButton: { width: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
+  backButton: { width: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
   navSection: { backgroundColor: colors.surface, borderRadius: 8, marginBottom: SPACING.lg, overflow: 'hidden' as const },
@@ -273,15 +276,15 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   navItemIcon: { width: 28, height: 28, borderRadius: 6, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: SPACING.md },
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, color: colors.text },
-  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
-  backupBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.55) },
-  backupSheet: { backgroundColor: colors.surface, borderRadius: 14, padding: 20, gap: 14 },
+  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: SPACING.xxs },
+  backupBackdrop: { flex: 1, justifyContent: 'center' as const, padding: SPACING.xl, backgroundColor: scrim(0.55) },
+  backupSheet: { backgroundColor: colors.surface, borderRadius: 14, padding: SPACING.lg + SPACING.xs, gap: SPACING.md + SPACING.xxs },
   projectList: { maxHeight: 320 },
   backupTitle: { color: colors.text, fontSize: FONT_SIZE.title, fontWeight: '400' as const },
-  backupInput: { color: colors.text, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
-  backupActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, alignItems: 'center' as const, gap: 12 },
-  modalButton: { minHeight: 44, minWidth: 44, paddingHorizontal: SPACING.sm, alignItems: 'center' as const, justifyContent: 'center' as const },
+  backupInput: { color: colors.text, padding: SPACING.md, borderWidth: 1, borderColor: colors.border, borderRadius: 8, minHeight: SIZES.touchTarget },
+  backupActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, alignItems: 'center' as const, gap: SPACING.md },
+  modalButton: { minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, paddingHorizontal: SPACING.sm, alignItems: 'center' as const, justifyContent: 'center' as const },
   backupContinueLabel: { color: colors.primary, fontWeight: '400' as const },
-  twoPane: { flexDirection: 'row' as const, gap: 16 },
+  twoPane: { flexDirection: 'row' as const, gap: SPACING.lg },
   paneHalf: { flex: 1 },
 });

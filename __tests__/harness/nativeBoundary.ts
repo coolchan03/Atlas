@@ -216,6 +216,18 @@ export interface CompletionMeta {
   tokens_predicted?: number;// == n_predict at the cap (device saw 1024)
 }
 
+export interface ScriptedCompletion {
+  text?: string;
+  toolCalls?: Array<{ name: string; arguments: Record<string, unknown> }>;
+  throwMessage?: string;
+  throwAfter?: string;
+  pauseAfter?: string;
+  holdBeforeStream?: boolean;
+  thinkingText?: string;
+  reasoning?: string;
+  completionMeta?: CompletionMeta;
+}
+
 export interface LlamaFake {
   /** Set the result the NEXT context.completion() resolves with (text drives the text tool-call parser).
    *  Pass { throwMessage } to make completion REJECT (e.g. a native context-overflow error).
@@ -223,7 +235,9 @@ export interface LlamaFake {
    *  enable_thinking===true the completion emits `thinkingText` (the model's reasoning-style output, as
    *  device B30 showed) instead of `text` — so a caller that fails to disable thinking gets the reasoning
    *  dump, EMERGENT from its own enable_thinking decision. With enable_thinking!==true it emits `text`. */
-  scriptCompletion(result: { text?: string; toolCalls?: Array<{ name: string; arguments: Record<string, unknown> }>; throwMessage?: string; throwAfter?: string; pauseAfter?: string; holdBeforeStream?: boolean; thinkingText?: string; reasoning?: string; completionMeta?: CompletionMeta }): void;
+  scriptCompletion(result: ScriptedCompletion): void;
+  /** Set one result per upcoming completion, in order; once used up, the last scriptCompletion result is used again. */
+  scriptCompletions(results: ScriptedCompletion[]): void;
   /** Release a stream held via scriptCompletion({ pauseAfter }). No-op if not paused. */
   releaseStream(): void;
   /** Make every GPU/HTP context init (initLlama with n_gpu_layers > 0) REJECT, as a real hung/timed-out
@@ -249,6 +263,7 @@ export interface LlamaFake {
 function makeLlamaFake(onRelease?: () => void, chatTemplate?: string): LlamaFake {
   const calls: LlamaFake['calls'] = { completion: [] };
   let pending: { text: string; toolCalls?: Array<{ name: string; arguments: Record<string, unknown> }>; throwMessage?: string; throwAfter?: string; pauseAfter?: string; holdBeforeStream?: boolean; thinkingText?: string; reasoning?: string; completionMeta?: CompletionMeta } = { text: '' };
+  const completionQueue: Array<typeof pending> = [];
   let releaseFn: (() => void) | null = null; // resolves a mid-stream pause
   // Faithful llama.rn stop semantics: stopCompletion() aborts the IN-FLIGHT completion — it stops
   // streaming further tokens, releases a held pause, and the completion RESOLVES with
@@ -270,6 +285,7 @@ function makeLlamaFake(onRelease?: () => void, chatTemplate?: string): LlamaFake
     // false (a real stop), because the service's own callback guards on `data.token` + isGenerating.
     completion: jest.fn(async (params: unknown, onToken?: (data: { token: string; content?: string; reasoning_content?: string }) => void) => {
       calls.completion.push([params]);
+      if (completionQueue.length) pending = completionQueue.shift()!;
       stopRequested = false; // per-completion abort flag — a fresh completion starts un-stopped
       if (pending.throwMessage) throw new Error(pending.throwMessage);
       // holdBeforeStream models PREFILL-in-progress: the completion is in flight but has emitted ZERO
@@ -423,6 +439,10 @@ function makeLlamaFake(onRelease?: () => void, chatTemplate?: string): LlamaFake
   return {
     module, calls,
     scriptCompletion: (r) => { pending = { text: r.text ?? '', toolCalls: r.toolCalls, throwMessage: r.throwMessage, throwAfter: r.throwAfter, pauseAfter: r.pauseAfter, holdBeforeStream: r.holdBeforeStream, thinkingText: r.thinkingText, reasoning: r.reasoning, completionMeta: r.completionMeta }; },
+    scriptCompletions: (results) => {
+      completionQueue.length = 0;
+      for (const r of results) completionQueue.push({ text: r.text ?? '', toolCalls: r.toolCalls, throwMessage: r.throwMessage, throwAfter: r.throwAfter, pauseAfter: r.pauseAfter, holdBeforeStream: r.holdBeforeStream, thinkingText: r.thinkingText, reasoning: r.reasoning, completionMeta: r.completionMeta });
+    },
     releaseStream: () => { const f = releaseFn; releaseFn = null; f?.(); },
     scriptGpuInitFailure: (fail = true) => { gpuInitFails = fail; },
     scriptInitFailure: (fail = true) => { initFails = fail; },

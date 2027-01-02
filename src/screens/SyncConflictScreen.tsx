@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles, type ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -27,11 +28,15 @@ const BULK_LABEL: Partial<Record<ResolutionAction, string>> = {
   original: 'Keep all originals', fork: 'Use all copies', both: 'Keep both for all', restore: 'Restore all earlier versions', dismiss: 'Dismiss all',
 };
 
+function dateLabel(date: Date): string {
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString() : '';
+}
+
 function shortDate(value?: string | number): string {
-  if (typeof value === 'number') return new Date(value).toLocaleDateString();
+  if (typeof value === 'number') return dateLabel(new Date(value));
   if (!value) return '';
   const time = Date.parse(value);
-  return Number.isFinite(time) ? new Date(time).toLocaleDateString() : '';
+  return Number.isFinite(time) ? dateLabel(new Date(time)) : '';
 }
 
 function leadText(activeCount: number): string {
@@ -91,7 +96,7 @@ const BulkPreviewPanel: React.FC<BulkPanelProps> = ({ copy, names, busy, onCance
       <Text style={[styles.subhead, { color: colors.text }]}>{copy.title}</Text>
       <Text style={[styles.note, { color: colors.textSecondary }]}>{copy.message}</Text>
       <View testID="sync-bulk-preview-list">
-        {shown.map((name) => <Text key={name} style={[styles.note, { color: colors.text }]}>{`• ${name}`}</Text>)}
+        {shown.map((name, index) => <Text key={`${name}-${index}`} style={[styles.note, { color: colors.text }]}>{`• ${name}`}</Text>)}
         {names.length > shown.length ? (
           <Text style={[styles.note, { color: colors.textMuted }]}>{`and ${names.length - shown.length} more`}</Text>
         ) : null}
@@ -172,6 +177,8 @@ interface StoreCardProps {
 const StoreConflictCard: React.FC<StoreCardProps> = ({ conflict, selected, view, busy, onSelect, onRestore, onDismiss, onDefer }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const when = shortDate(conflict.replacedAt);
+  const replaced = when ? ` on ${when}` : '';
   return (
     <View style={[styles.card, { borderColor: selected ? colors.primary : colors.border }]} testID={`sync-store-conflict-${conflict.id}`}>
       <View style={styles.cardHead}>
@@ -180,7 +187,7 @@ const StoreConflictCard: React.FC<StoreCardProps> = ({ conflict, selected, view,
         <ActionButton label={selected ? 'Shown' : 'Compare'} testID={`store-select-${conflict.id}`} onPress={onSelect} disabled={selected} />
       </View>
       <Text style={[styles.note, { color: colors.textSecondary }]}>
-        {`Sync replaced this app data on ${shortDate(conflict.replacedAt)}. Your earlier copy is kept on this phone.`}
+        {`Sync replaced this app data${replaced}. Your earlier copy is kept on this phone.`}
       </Text>
       <View style={styles.actions}>
         <ActionButton label="Restore earlier version" testID={`store-conflict-restore-${conflict.id}`} disabled={busy} onPress={onRestore} />
@@ -205,7 +212,7 @@ const SyncConflictContent: React.FC<ContentProps> = ({ data, actions, preview, o
   return (
     <>
       <Text testID="sync-conflict-lead" style={[styles.lead, { color: colors.textSecondary }]}>{leadText(activeCount)}</Text>
-      {notice ? <Text testID="sync-conflict-notice" style={[styles.notice, { color: colors.error }]}>{notice}</Text> : null}
+      {notice ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" testID="sync-conflict-notice" style={[styles.notice, { color: colors.error }]}>{notice}</Text> : null}
       {deferredCount > 0 ? (
         <View style={styles.deferredRow}>
           <Text testID="sync-deferred-count" style={[styles.note, { color: colors.textSecondary }]}>{deferredText}</Text>
@@ -274,6 +281,7 @@ const SyncConflictContent: React.FC<ContentProps> = ({ data, actions, preview, o
 };
 
 export const SyncConflictScreen: React.FC = () => {
+  const wide = useWideLayout(1100);
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const report = useSyncConflictCount((state) => state.report);
@@ -284,7 +292,7 @@ export const SyncConflictScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']} testID="sync-conflict-screen">
       <ScreenHeader title="Sync conflicts" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         <SyncConflictContent data={data} actions={actions} preview={preview} onPreview={onPreview} />
       </ScrollView>
     </SafeAreaView>

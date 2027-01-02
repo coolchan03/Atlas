@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   },
   label: { ...TYPOGRAPHY.bodySmall, flex: 1 },
   resumeButton: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 16,
+    flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, borderRadius: 16,
     paddingHorizontal: SPACING.sm, minHeight: SIZES.touchTarget,
   },
   resumeText: { ...TYPOGRAPHY.label },

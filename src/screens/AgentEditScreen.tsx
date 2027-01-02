@@ -277,7 +277,7 @@ export const AgentEditScreen: React.FC = () => {
           <Text style={styles.label}>Type</Text>
           <View style={styles.kindRow}>
             {([['agent', 'Agent', 'Own instructions, thinking skills and outside tools'], ['pal', 'Pal', 'A character to talk or role-play with only']] as const).map(([k, name, hint]) => (
-              <TouchableOpacity key={k} testID={`agent-kind-${k}`} accessibilityRole="button" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={[styles.kindCard, kind === k && styles.kindCardOn]}>
+              <TouchableOpacity key={k} testID={`agent-kind-${k}`} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={[styles.kindCard, kind === k && styles.kindCardOn]}>
                 <Text style={styles.kindName}>{name}</Text>
                 <Text style={styles.kindHint}>{hint}</Text>
               </TouchableOpacity>
@@ -414,7 +414,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   kindCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: SPACING.md, minHeight: SIZES.touchTarget },
   kindCardOn: { borderColor: colors.primary, backgroundColor: colors.surface },
   kindName: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
-  kindHint: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
+  kindHint: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: SPACING.xxs },
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -460,7 +460,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   contentContainer: {
     padding: SPACING.lg,
-    paddingBottom: 100,
+    paddingBottom: SPACING.xxl * 3 + SPACING.xs,
   },
   label: {
     ...TYPOGRAPHY.label,

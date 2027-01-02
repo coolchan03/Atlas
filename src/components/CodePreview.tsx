@@ -8,24 +8,41 @@ import { openBeside, useWorkspace } from '../tablet/workspaceStore';
 import { useInBesidePane } from '../tablet/besideContext';
 
 /** Opens the preview beside the chat on a tablet or unfolded foldable, or full screen on a phone. */
-function openFullScreen(language: PreviewLanguage, code: string, title?: string): void {
+function openFullScreen(options: { language: PreviewLanguage; code: string; title?: string; allowScripts?: boolean }): void {
+  const { language, code, title, allowScripts = false } = options;
   const label = title || `${language.toUpperCase()} preview`;
-  openBeside('CodePreview', { language, code, ...(title ? { title } : {}) }, label);
+  openBeside('CodePreview', { language, code, allowScripts, ...(title ? { title } : {}) }, label);
 }
 
-/** Shows HTML, CSS, SVG, Markdown, JSON or text as a safe page. Scripts are off, so a preview cannot run code or reach the network. */
-export function CodePreview({ language, code, height = 320, title }: { language: PreviewLanguage; code: string; height?: number; title?: string }) {
+export interface CodePreviewProps {
+  language: PreviewLanguage;
+  code: string;
+  height?: number;
+  title?: string;
+  /** Generated site preview: scripts may run and network resources may load. */
+  allowScripts?: boolean;
+}
+
+/** Shows HTML, CSS, SVG, Markdown, JSON or text as a preview page. Network resources may load. Scripts are off unless the preview is for a generated site. */
+export function CodePreview({ language, code, height = 320, title, allowScripts = false }: CodePreviewProps) {
   const inPanel = useInBesidePane();
   const beside = useWorkspace((s) => s.hosts.length > 0);
   return (
     <View style={[styles.frame, { height }]} testID="code-preview">
-      <WebView originWhitelist={['about:*']} source={{ html: previewDocument(language, code) }} javaScriptEnabled={false} testID="code-preview-page" />
+      <WebView
+        originWhitelist={['*']}
+        source={{ html: previewDocument(language, code, { allowScripts }) }}
+        javaScriptEnabled={allowScripts}
+        onShouldStartLoadWithRequest={(request: { url: string }) => !request.url || /^(?:about:|data:|blob:|https?:)/i.test(request.url)}
+        testID="code-preview-page"
+        accessibilityHint={allowScripts ? 'scripts on, network on' : 'scripts off, network on'}
+      />
       {inPanel ? null : (
         <Button
           title={beside ? 'Open beside chat' : 'Open full screen'}
           variant="outline"
           testID="code-preview-open"
-          onPress={() => openFullScreen(language, code, title)}
+          onPress={() => openFullScreen({ language, code, ...(title ? { title } : {}), allowScripts })}
         />
       )}
     </View>

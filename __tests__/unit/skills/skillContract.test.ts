@@ -67,6 +67,21 @@ describe('skill executable contracts', () => {
     expect(list.map((c) => c.skillId)).toEqual(['plain-steps', 'openai-helper']);
     expect(new Set(list.map((c) => c.status)).size).toBe(2);
   });
+
+  it('maps a runtime platform mismatch to Unsupported and reads permissions from the same runtime', () => {
+    const winOnly = skill({ name: 'win-helper', platforms: ['windows'], body: 'Explain the plan.' });
+    const wrongPlatform = resolveSkillContract(winOnly, { platform: 'android', model: large });
+    expect(wrongPlatform.status).toBe('Unsupported');
+    expect(wrongPlatform.remedy).toMatch(/windows|this build/i);
+    expect(resolveSkillContract(winOnly, { platform: 'windows', model: large }).status).not.toBe('Unsupported');
+
+    const nodeOnly = skill({ name: 'node-helper', needs: ['node'], body: 'Run node to build the report.' });
+    expect(resolveSkillContract(nodeOnly, { platform: 'android', availablePrograms: [], model: large }).status).toBe('Unsupported');
+
+    const webTool = skill({ name: 'web-tool', body: 'Use `web_search` to check the claim.' });
+    const webContract = resolveSkillContract(webTool, { availableTools: ['web_search'], model: large });
+    expect(webContract.permissions).toContain('network');
+  });
 });
 
 describe('shared skill execution path', () => {

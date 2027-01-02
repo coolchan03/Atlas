@@ -3,6 +3,7 @@ import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import { FONT_SIZE } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 export type ResearchDepth = 'quick' | 'deep';
 
@@ -27,7 +28,7 @@ export const ResearchSettingsSection: React.FC<ResearchSettingsSectionProps> = (
           <Icon name="book-open" size={19} color={colors.primary} />
         </View>
         <View style={styles.description}>
-          <Text style={[styles.title, { color: colors.text }]}>Deep Research</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Deep Research</Text>
           <Text style={[styles.hint, { color: colors.textMuted }]}>
             Search the web and prepare a source-cited report.
           </Text>
@@ -93,7 +94,7 @@ const styles = StyleSheet.create({
   depthButton: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10,
-    borderRadius: 9, minHeight: 40,
+    borderRadius: 9, minHeight: SIZES.touchTarget, justifyContent: 'center',
   },
   optionText: { fontSize: FONT_SIZE.small, fontWeight: '400' },
 });

@@ -12,7 +12,7 @@
  */
 
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
 
 const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
@@ -471,17 +471,21 @@ describe('ModelDownloadScreen', () => {
     expect(mockShowAlert).toHaveBeenCalledWith('Download Failed', 'Unexpected error');
   });
 
-  it('init error shows error alert', async () => {
+  it('init error shows a retry screen and recovers when Try again is pressed', async () => {
+    mockGetModelFiles.mockResolvedValue([MOCK_FILE]);
     mockHardwareService.getDeviceInfo.mockRejectedValueOnce(new Error('Hardware error'));
 
-    render(<ModelDownloadScreen navigation={mockNavigation} />);
+    const result = render(<ModelDownloadScreen navigation={mockNavigation} />);
 
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
+    await waitFor(() => expect(result.getByTestId('model-download-init-error')).toBeTruthy());
+    expect(result.getByText(/Atlantis could not read this device/)).toBeTruthy();
+    expect(result.queryByTestId('model-download-screen')).toBeNull();
     expect(mockShowAlert).not.toHaveBeenCalledWith('Error', 'Failed to initialize. Please try again.');
+
+    await act(async () => { fireEvent.press(result.getByText('Try again')); });
+    await waitFor(() => expect(result.getByTestId('model-download-screen')).toBeTruthy());
+    expect(result.queryByTestId('model-download-init-error')).toBeNull();
+    expect(mockHardwareService.getDeviceInfo).toHaveBeenCalledTimes(2);
   });
 
   // ===========================================================================

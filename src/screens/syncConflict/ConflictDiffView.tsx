@@ -120,7 +120,7 @@ export const StoreComparisonView: React.FC<{ comparison: StoreComparison }> = ({
 
 const createStyles = () => ({
   columns: { flexDirection: 'row' as const, gap: SPACING.sm, alignItems: 'flex-start' as const },
-  column: { flex: 1, borderWidth: 1, borderRadius: 8, padding: SPACING.sm, gap: 2, minWidth: 0 },
+  column: { flex: 1, borderWidth: 1, borderRadius: 8, padding: SPACING.sm, gap: SPACING.xxs, minWidth: 0 },
   columnTitle: { ...TYPOGRAPHY.label },
   meta: { ...TYPOGRAPHY.metaSmall },
   versionText: { ...TYPOGRAPHY.meta, fontFamily: 'monospace' },

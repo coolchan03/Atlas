@@ -19,9 +19,10 @@ export function teamChatTask(history: Pick<Message, 'role' | 'content'>[], quest
 export function openTeamChat(teamId: string, projectId?: string): { id: string } | { reason: string } {
   const team = useTeamStore.getState().teams.find((t) => t.id === teamId);
   if (!team) return { reason: 'This team no longer exists.' };
-  if (isProtectedProject(projectId)) return { reason: 'Team chats are off in locked projects, because team members may use tools.' };
+  const owner = projectId ?? team.projectId;
+  if (isProtectedProject(owner)) return { reason: 'Team chats are off in locked projects, because team members may use tools.' };
   const chats = useChatStore.getState();
-  const id = chats.createConversation(useAppStore.getState().activeModelId ?? '', `${team.name} chat`, projectId);
+  const id = chats.createConversation(useAppStore.getState().activeModelId ?? '', `${team.name} chat`, owner);
   chats.setConversationTeam(id, teamId);
   return { id };
 }

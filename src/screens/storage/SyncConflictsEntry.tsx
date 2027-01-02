@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   iconWrap: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1 },
   title: { ...TYPOGRAPHY.body },
-  desc: { ...TYPOGRAPHY.bodySmall, marginTop: 2 },
+  desc: { ...TYPOGRAPHY.bodySmall, marginTop: SPACING.xxs },
   badge: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: SPACING.xs, alignItems: 'center', justifyContent: 'center' },
   badgeText: { ...TYPOGRAPHY.label },
 });

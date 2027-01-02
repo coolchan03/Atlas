@@ -1,5 +1,6 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 const createLayoutStyles = (_colors: ThemeColors) => ({
   flex1: {
@@ -54,6 +55,7 @@ const createAccordionStyles = (colors: ThemeColors) => ({
     marginTop: SPACING.xl,
     marginBottom: SPACING.md,
     paddingVertical: SPACING.sm,
+    minHeight: SIZES.touchTarget,
   },
   accordionTitle: {
     ...TYPOGRAPHY.label,
@@ -128,6 +130,8 @@ const createSliderStyles = (colors: ThemeColors) => ({
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 6,
+    minHeight: SIZES.touchTarget,
+    justifyContent: 'center' as const,
   },
 });
 
@@ -140,6 +144,7 @@ const createActionStyles = (colors: ThemeColors) => ({
     borderRadius: 8,
     marginBottom: SPACING.sm,
     gap: SPACING.md,
+    minHeight: SIZES.touchTarget,
   },
   actionText: {
     ...TYPOGRAPHY.body,
@@ -158,6 +163,8 @@ const createActionStyles = (colors: ThemeColors) => ({
     alignItems: 'center' as const,
     borderWidth: 1,
     borderColor: colors.border,
+    minHeight: SIZES.touchTarget,
+    justifyContent: 'center' as const,
   },
   resetButtonText: {
     ...TYPOGRAPHY.body,
@@ -190,6 +197,7 @@ const createModelPickerStyles = (colors: ThemeColors) => ({
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: SPACING.sm,
+    minHeight: SIZES.touchTarget,
   },
   modelPickerContent: {
     flex: 1,
@@ -219,6 +227,7 @@ const createModelPickerStyles = (colors: ThemeColors) => ({
     padding: SPACING.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    minHeight: SIZES.touchTarget,
   },
   modelPickerItemActive: {
     backgroundColor: `${colors.primary}25`,
@@ -275,8 +284,10 @@ const createToggleStyles = (colors: ThemeColors) => ({
     borderRadius: 8,
     backgroundColor: 'transparent',
     alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 1,
     borderColor: colors.border,
+    minHeight: SIZES.touchTarget,
   },
   modeButtonActive: {
     backgroundColor: 'transparent',
@@ -304,6 +315,7 @@ const createToggleStyles = (colors: ThemeColors) => ({
     borderTopWidth: 1,
     borderTopColor: colors.border,
     gap: SPACING.xs,
+    minHeight: SIZES.touchTarget,
   },
   advancedToggleText: {
     ...TYPOGRAPHY.bodySmall,

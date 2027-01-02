@@ -6,8 +6,8 @@
  * tested without Electron.
  */
 
-const MIN_WIDTH = 480;
-const MIN_HEIGHT = 360;
+const MIN_WIDTH = 900;
+const MIN_HEIGHT = 600;
 
 const finite = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
 

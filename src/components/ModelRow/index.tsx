@@ -44,8 +44,7 @@ export const ModelRow: React.FC<ModelRowProps> = ({
       style={[styles.row, isActive && (isImage ? styles.rowSelectedImage : styles.rowSelectedText)]}
       onPress={onPress}
       disabled={disabled || !onPress}
-      testID={testID}
-    >
+      testID={testID} accessibilityLabel={`${name}, ${size}${quant ? `, ${quant}` : ""}${isVision ? ", has vision" : ""}${isActive ? ", selected" : ""}`}>
       <View style={styles.info}>
         <Text
           style={[styles.name, isActive && (isImage ? styles.nameSelectedImage : styles.nameSelectedText)]}

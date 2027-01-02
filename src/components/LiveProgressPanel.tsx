@@ -97,7 +97,7 @@ export const LiveProgressPanel: React.FC<{
     >
       {!hideStatus && <AgentStatusBadge compact status={current.status} detail={current.detail} testID={`${testID}-status`} />}
       {hidden > 0 && (
-        <TouchableOpacity onPress={() => setOpen(true)} accessibilityRole="button" testID={`${testID}-more`}>
+        <TouchableOpacity onPress={() => setOpen(true)} accessibilityRole="button" testID={`${testID}-more`} accessibilityLabel={`Show all ${hidden} earlier steps`}>
           <Text style={[styles.why, { color: colors.primary }]}>{hidden} earlier {hidden === 1 ? 'step' : 'steps'}; show all</Text>
         </TouchableOpacity>
       )}
@@ -145,7 +145,7 @@ export const RunSummaryCard: React.FC<{ runKey: string | null | undefined; testI
   const canContinue = !!onContinue && run.left.length > 0 && (failed.length > 0 || !!run.stopped);
   return (
     <View style={[styles.summary, { borderColor: colors.border }]} testID={testID}>
-      <TouchableOpacity style={styles.row} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`${testID}-toggle`}>
+      <TouchableOpacity style={styles.row} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`${testID}-toggle`} accessibilityLabel={`${open ? "Hide" : "Show"} run details: ${line}`}>
         {failed.length || run.stopped
           ? <ShellyArt size={24} variant="alert" decorative testID="shelly-alert-art" />
           : <ShellyArt size={24} variant="celebrate" testID="shelly-celebrate-art" />}
@@ -153,7 +153,7 @@ export const RunSummaryCard: React.FC<{ runKey: string | null | undefined; testI
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} />
       </TouchableOpacity>
       {canContinue && (
-        <TouchableOpacity style={styles.continueButton} onPress={onContinue} accessibilityRole="button" testID={`${testID}-continue`}>
+        <TouchableOpacity style={styles.continueButton} onPress={onContinue} accessibilityRole="button" testID={`${testID}-continue`} accessibilityLabel="Continue with the next step">
           <Icon name="play" size={12} color={colors.primary} />
           <Text style={[styles.line, { color: colors.primary }]}>Continue with the next step</Text>
         </TouchableOpacity>

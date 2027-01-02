@@ -19,10 +19,11 @@ describe('code page isolation', () => {
     expect(ISOLATED_PAGE_PROPS.onShouldStartLoadWithRequest).toBe(stayOnPage);
   });
 
-  it('lets the Python and TypeScript pages reach only the engine CDN', () => {
+  it('lets Python and TypeScript code use the network while engine scripts load only from the engine CDN', () => {
     expect(ENGINE_PAGE_POLICY).toContain("default-src 'none'");
-    expect(ENGINE_PAGE_POLICY).toContain('connect-src https://cdn.jsdelivr.net');
-    expect(ENGINE_PAGE_POLICY).not.toMatch(/connect-src[^;]*\*/);
+    expect(ENGINE_PAGE_POLICY).toContain('connect-src * http: https: ws: wss:');
+    expect(ENGINE_PAGE_POLICY).toContain("script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net");
+    expect(ENGINE_PAGE_POLICY).not.toMatch(/script-src[^;]*\*/);
     for (const page of [pyodidePage('r1', 'print(1)'), tsCompilerPage('r2', 'let a = 1')]) {
       const head = page.slice(0, page.indexOf('</head>'));
       expect(head).toContain('Content-Security-Policy');
@@ -36,8 +37,10 @@ describe('code page isolation', () => {
     expect(page.match(/<\/script>/g)).toHaveLength(2);
   });
 
-  it('blocks forms in the JavaScript playground', () => {
+  it('allows network in the JavaScript playground and blocks forms', () => {
     expect(SANDBOX_HTML).toContain("form-action 'none'");
-    expect(SANDBOX_HTML).toContain("default-src 'none'");
+    expect(SANDBOX_HTML).toContain('default-src * data: blob:');
+    expect(SANDBOX_HTML).toContain('connect-src * http: https: ws: wss:');
+    expect(SANDBOX_HTML).not.toContain("default-src 'none'");
   });
 });

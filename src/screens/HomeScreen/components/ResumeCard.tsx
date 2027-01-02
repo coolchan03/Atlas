@@ -66,6 +66,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({ navigation, focused = tr
   const items = useResumeItems(focused);
   const [expanded, setExpanded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const mounted = useRef(true);
 
@@ -78,9 +79,10 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({ navigation, focused = tr
   const shown = expanded ? items : items.slice(0, RESUME_CARD_LIMIT);
 
   const press = async (item: ResumeItem) => {
-    if (busyId) return;
+    if (busyRef.current || busyId) return;
     setNote(null);
     if (item.work) {
+      busyRef.current = item.id;
       setBusyId(item.id);
       try {
         const outcome = await runWorkItemAction(item.work.item, item.work.kind);
@@ -90,6 +92,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({ navigation, focused = tr
           setNote(error instanceof Error ? error.message : 'Could not resume this item. Open Work center to try again.');
         }
       } finally {
+        busyRef.current = null;
         if (mounted.current) setBusyId(null);
       }
       return;
@@ -158,7 +161,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({ navigation, focused = tr
           <Text style={[styles.link, { color: colors.primary }]}>{expanded ? 'Show fewer' : `Show all ${items.length}`}</Text>
         </Pressable>
       )}
-      {!!note && <Text testID="home-resume-note" style={[styles.note, { color: colors.textSecondary }]}>{note}</Text>}
+      {!!note && <Text testID="home-resume-note" accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>{note}</Text>}
     </View>
   );
 };

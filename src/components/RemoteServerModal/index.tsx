@@ -180,6 +180,7 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
+          accessibilityLabel="Server name"
         />
         {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
 
@@ -193,6 +194,7 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
+          accessibilityLabel="Endpoint URL"
         />
         {errors.endpoint && <Text style={styles.errorText}>{errors.endpoint}</Text>}
         {isPublicNetwork && (
@@ -230,6 +232,7 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
           onChangeText={setNotes}
           multiline
           numberOfLines={3}
+          accessibilityLabel="Notes about this server (optional)"
         />
 
         <TestResultSection testResult={testResult} discoveredModels={discoveredModels} styles={styles} />
@@ -244,6 +247,9 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
             style={[styles.testButton, isTesting && styles.testButtonDisabled]}
             onPress={handleTestConnection}
             disabled={isTesting}
+            accessibilityRole="button"
+            accessibilityLabel="Test connection"
+            accessibilityState={{ disabled: isTesting, busy: isTesting }}
           >
             {isTesting ? (
               <ActivityIndicator size="small" color={theme.colors.background} />
@@ -258,6 +264,9 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
             style={[styles.saveButton, !testResult?.success && styles.saveButtonDisabled]}
             onPress={handleSave}
             disabled={!testResult?.success}
+            accessibilityRole="button"
+            accessibilityLabel={server ? 'Update server' : 'Add server'}
+            accessibilityState={{ disabled: !testResult?.success }}
           >
             <Text style={[styles.saveButtonText, !testResult?.success && styles.saveButtonTextDisabled]}>
               {server ? 'Update Server' : 'Add Server'}

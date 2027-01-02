@@ -36,6 +36,9 @@ describe('Chat header actions', () => {
         setShowSettingsPanel={onSettings} setShowProjectSelector={jest.fn()} />,
     );
     expect(view.getByTestId('shelly-header-art')).toBeTruthy();
+    expect(view.getByRole('header', { name: 'Chat' })).toBeTruthy();
+    expect(view.getByTestId('shelly-activity').props.hitSlop).toBe(10);
+    expect(view.getByTestId('model-selector').props.hitSlop).toMatchObject({ top: 14, bottom: 14 });
     const actions = view.getByTestId('chat-header-actions');
     expect(within(actions).getByTestId('chat-voice-mode-button')).toBeTruthy();
     expect(within(actions).getByTestId('chat-settings-icon')).toBeTruthy();

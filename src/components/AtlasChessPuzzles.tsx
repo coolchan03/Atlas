@@ -45,13 +45,13 @@ export function AtlasChessPuzzles() {
       {Array.from({length:64},(_,index)=>{
         const row=Math.floor(index/8),col=index%8,cell=square(row,col);
         const piece=cell===puzzle.whiteQueen?'♕':cell===puzzle.whiteKing?'♔':cell===puzzle.blackKing?'♚':'';
-        return <TouchableOpacity key={index} onPress={()=>select(cell)} style={[uiStyles.square, { backgroundColor:(row+col)%2===0?colors.surface:colors.surfaceLight, borderWidth: cell===puzzle.whiteQueen&&selected ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor:colors.primary }]}>
+        return <TouchableOpacity key={index} onPress={()=>select(cell)} style={[uiStyles.square, { backgroundColor:(row+col)%2===0?colors.surface:colors.surfaceLight, borderWidth: cell===puzzle.whiteQueen&&selected ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor:colors.primary }]} accessibilityLabel={`${piece || "Empty"} square, row ${row + 1}, column ${col + 1}`}>
           <Text style={[{ color:colors.text }, uiStyles.piece]}>{piece}</Text>
         </TouchableOpacity>;
       })}
     </View>
     {!!message&&<Text style={{color:colors.text}}>{message}</Text>}
-    {solved&&<TouchableOpacity onPress={()=>{setLevel(i=>(i+1)%puzzles.length);setSelected(false);setSolved(false);setMessage('');}} style={[uiStyles.actionButton, { backgroundColor:colors.surface }]}><Text style={[{ color:colors.text }, uiStyles.actionText]}>Next puzzle</Text></TouchableOpacity>}
-    <TouchableOpacity onPress={()=>{setSelected(false);setSolved(false);setMessage('');}} style={[uiStyles.actionButton, { backgroundColor:colors.surface }]}><Text style={[{ color:colors.text }, uiStyles.actionText]}>Try again</Text></TouchableOpacity>
+    {solved&&<TouchableOpacity onPress={()=>{setLevel(i=>(i+1)%puzzles.length);setSelected(false);setSolved(false);setMessage('');}} style={[uiStyles.actionButton, { backgroundColor:colors.surface }]} accessibilityLabel="Next chess puzzle"><Text style={[{ color:colors.text }, uiStyles.actionText]}>Next puzzle</Text></TouchableOpacity>}
+    <TouchableOpacity onPress={()=>{setSelected(false);setSolved(false);setMessage('');}} style={[uiStyles.actionButton, { backgroundColor:colors.surface }]} accessibilityLabel="Try this chess puzzle again"><Text style={[{ color:colors.text }, uiStyles.actionText]}>Try again</Text></TouchableOpacity>
   </View>;
 }

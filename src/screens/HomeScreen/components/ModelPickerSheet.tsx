@@ -14,7 +14,7 @@ import { getMmProjFileSize } from '../../../utils/modelHelpers';
 import { DownloadedModel, ONNXImageModel, RemoteModel } from '../../../types';
 import { ModelPickerType, LoadingState } from '../hooks/useHomeScreen';
 import { useRemoteServerStore } from '../../../stores';
-import { FONT_SIZE } from '../../../constants';
+import { FONT_SIZE, SPACING } from '../../../constants';
 
 type Props = {
   pickerType: ModelPickerType;
@@ -53,7 +53,7 @@ const ImageTabContent: React.FC<ImageTabProps> = ({ downloadedImageModels, activ
   return (
     <>
       {activeImageModelId && (
-        <TouchableOpacity style={[styles.unloadButton, localStyles.unloadButtonMargin]} onPress={onUnloadImageModel} disabled={loadingState.isLoading}>
+        <TouchableOpacity style={[styles.unloadButton, localStyles.unloadButtonMargin]} onPress={onUnloadImageModel} disabled={loadingState.isLoading} accessibilityRole="button" accessibilityLabel="Unload current image model" accessibilityState={{ disabled: loadingState.isLoading }}>
           <Icon name="power" size={16} color={colors.error} />
           <Text style={styles.unloadButtonText}>Unload current model</Text>
         </TouchableOpacity>
@@ -171,7 +171,7 @@ export const ModelPickerSheet: React.FC<Props> = ({
               <>
                 <View style={localStyles.actionRow}>
                   {(activeModelId || activeRemoteTextModelId) ? (
-                    <TouchableOpacity accessibilityLabel="Unload the model"
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Unload the model" accessibilityState={{ disabled: loadingState.isLoading }}
                       testID="unload-text-model-button"
                       style={[styles.unloadButton, localStyles.actionRowButton, localStyles.iconOnlyButton]}
                       onPress={activeRemoteTextModelId ? onUnloadRemoteTextModel : onUnloadTextModel}
@@ -184,6 +184,8 @@ export const ModelPickerSheet: React.FC<Props> = ({
                   )}
                   <TouchableOpacity
                     testID="add-server-button"
+                    accessibilityRole="button"
+                    accessibilityLabel="Add Remote Server"
                     style={[styles.unloadButton, localStyles.actionRowButton, localStyles.addServerButton]}
                     onPress={() => { onClose(); onAddServer?.(); }}
                   >
@@ -242,6 +244,9 @@ export const ModelPickerSheet: React.FC<Props> = ({
                       <TouchableOpacity
                         key={`${model.serverId}-${model.id}`}
                         testID="remote-model-item"
+                        accessibilityRole="button"
+                        accessibilityLabel={`${model.name} on ${serverName}`}
+                        accessibilityState={{ selected: activeRemoteTextModelId === model.id && activeServerId === model.serverId, disabled: loadingState.isLoading }}
                         style={[styles.pickerItem, activeRemoteTextModelId === model.id && styles.pickerItemActive]}
                         onPress={() => onSelectRemoteTextModel(model)}
                         disabled={loadingState.isLoading}
@@ -282,7 +287,7 @@ export const ModelPickerSheet: React.FC<Props> = ({
         )}
       </ScrollView>
 
-      <TouchableOpacity style={styles.browseMoreButton} onPress={() => onBrowseModels(pickerType ?? 'text')}>
+      <TouchableOpacity style={styles.browseMoreButton} onPress={() => onBrowseModels(pickerType ?? 'text')} accessibilityRole="button" accessibilityLabel="Browse more models">
         <Text style={styles.browseMoreText}>Browse more models</Text>
         <Icon name="arrow-right" size={16} color={colors.textMuted} />
       </TouchableOpacity>
@@ -294,13 +299,13 @@ const TRANSPARENT = 'transparent' as const;
 
 const localStyles = StyleSheet.create({
   highlightBorder: { borderWidth: 2, borderRadius: 10 },
-  highlightHint: { fontSize: FONT_SIZE.caption, fontStyle: 'italic', paddingHorizontal: 12, paddingBottom: 4 },
-  actionRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  highlightHint: { fontSize: FONT_SIZE.caption, fontStyle: 'italic', paddingHorizontal: SPACING.md, paddingBottom: SPACING.xs },
+  actionRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
   actionRowButton: { flex: 1 },
   iconOnlyButton: { flex: 1 },
   addServerButton: { borderColor: TRANSPARENT },
-  unloadButtonMargin: { marginBottom: 12 },
-  emptyActions: { flexDirection: 'row' as const, gap: 10 },
-  scrollContent: { paddingBottom: 16 },
-  serverHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, marginBottom: 8 },
+  unloadButtonMargin: { marginBottom: SPACING.md },
+  emptyActions: { flexDirection: 'row' as const, gap: SPACING.sm + SPACING.xxs },
+  scrollContent: { paddingBottom: SPACING.lg },
+  serverHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs + SPACING.xxs, marginTop: SPACING.md, marginBottom: SPACING.sm },
 });

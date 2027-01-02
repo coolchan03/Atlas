@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
+const protectedPaths = require('./protectedPaths.cjs');
 
 const EOCD_SIG = 0x06054b50;
 const CENTRAL_SIG = 0x02014b50;
@@ -31,7 +32,9 @@ function safeEntryPath(name, destDir) {
   const parts = String(name).replace(/\\/g, '/').split('/').filter((part) => part && part !== '.');
   if (!parts.length) return '';
   if (parts.some((part) => part === '..' || part.includes(':'))) throw new Error('The update zip has an unsafe file name.');
-  return path.join(destDir, ...parts);
+  const out = path.join(destDir, ...parts);
+  protectedPaths.assertNotProtected(out);
+  return out;
 }
 
 function readEntry(fd, offset, compSize, method, uncompSize) {
@@ -106,6 +109,8 @@ async function downloadFile(url, file, options = {}) {
   const { onProgress, expectedSize = 0, fetchFn = fetch } = options;
   const res = await fetchFn(url);
   if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
+  protectedPaths.assertNotProtected(file);
+  protectedPaths.assertNotProtected(`${file}.part`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const part = `${file}.part`;
   let bytes = 0;
@@ -177,11 +182,13 @@ async function prepareUpdate(options) {
   if (kind === 'exe') {
     const targetExe = env.PORTABLE_EXECUTABLE_FILE;
     if (!targetExe) throw new Error('Atlantis cannot tell where the portable exe is. Open the release page to update by hand.');
+    protectedPaths.assertNotProtected(targetExe);
     return { kind, version: update.version, tempDir, stagedExe: file, targetExe, launchExe: targetExe, workDir: path.dirname(targetExe) };
   }
   const extracted = path.join(tempDir, 'app');
   extractZip(file, extracted);
   const appDir = path.dirname(execPath);
+  protectedPaths.assertNotProtected(appDir);
   const found = findAppDir(extracted, path.basename(execPath));
   return { kind, version: update.version, tempDir, stagedDir: found.dir, targetDir: appDir, launchExe: path.join(appDir, found.exeName), workDir: appDir };
 }

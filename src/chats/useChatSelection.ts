@@ -4,6 +4,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { showAlert, hideAlert, type AlertState } from '../utils/alertState';
 import { applyBulkChatAction, bulkChatIds, type BulkChatAction } from './bulkChats';
 import { offerBulkUndo, snapshotBulkChange } from './undoBulkChats';
+import { deleteChatPermanently } from './undoDelete';
 
 /**
  * Select mode for the chats list: which chats and project folders are picked, and the bulk actions on them. Selection
@@ -23,7 +24,7 @@ export function useChatSelection(
   const startSelectingProject = (projectId: string) => { setSelecting(true); setPickedProjects((prev) => new Set(prev).add(projectId)); };
   const api = {
     archive: (id: string, archived: boolean) => useChatStore.getState().setConversationArchived(id, archived),
-    remove: (id: string) => useChatStore.getState().deleteConversation(id),
+    remove: (id: string) => deleteChatPermanently(id),
     moveToProject: (id: string, projectId: string | null) => useChatStore.getState().setConversationProject(id, projectId),
   };
   const runBulk = (action: BulkChatAction) => {

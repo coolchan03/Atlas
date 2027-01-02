@@ -73,25 +73,25 @@ export function AppUpdateCard() {
       <Text style={state === 'error' ? styles.statusError : styles.status} testID="app-update-status">{label}</Text>
       <View style={styles.buttons}>
         {state === 'available' && update ? (
-          <TouchableOpacity onPress={install} testID="app-update-install" accessibilityRole="button" style={styles.primaryButton}>
+          <TouchableOpacity onPress={install} testID="app-update-install" accessibilityRole="button" style={styles.primaryButton} accessibilityLabel="Download and install update">
             <Text style={styles.primaryButtonText}>Download and install</Text>
           </TouchableOpacity>
         ) : state === 'downloading' ? (
           <>
             <ActivityIndicator color={colors.primary} />
-            <TouchableOpacity onPress={() => cancelRef.current()} testID="app-update-cancel" accessibilityRole="button" style={styles.cancelButton}>
+            <TouchableOpacity onPress={() => cancelRef.current()} testID="app-update-cancel" accessibilityRole="button" style={styles.cancelButton} accessibilityLabel="Cancel update download">
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
           </>
         ) : state === 'checking' ? <ActivityIndicator color={colors.primary} /> : (
-          <TouchableOpacity onPress={check} testID="app-update-check" accessibilityRole="button" style={styles.checkButton}>
+          <TouchableOpacity onPress={check} testID="app-update-check" accessibilityRole="button" style={styles.checkButton} accessibilityLabel="Check for updates">
             <Text style={styles.link}>Check for updates</Text>
           </TouchableOpacity>
         )}
       </View>
       {state === 'available' && !!update?.notes && (
         <View style={styles.notes}>
-          <TouchableOpacity onPress={() => setShowNotes((v) => !v)} testID="app-update-notes-toggle" accessibilityRole="button">
+          <TouchableOpacity onPress={() => setShowNotes((v) => !v)} testID="app-update-notes-toggle" accessibilityRole="button" accessibilityLabel="Show or hide what is new">
             <Text style={styles.notesToggle}>{showNotes ? 'Hide what is new' : 'What is new'}</Text>
           </TouchableOpacity>
           {showNotes && <Text selectable style={styles.notesText} testID="app-update-notes">{update.notes}</Text>}

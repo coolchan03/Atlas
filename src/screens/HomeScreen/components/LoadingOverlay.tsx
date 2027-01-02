@@ -182,22 +182,25 @@ export const LoadingOverlay: React.FC<Props> = ({ loadingState }) => {
       transparent
       animationType="fade"
       statusBarTranslucent
+      onRequestClose={() => undefined}
     >
-      <View style={styles.loadingOverlay}>
+      <View style={styles.loadingOverlay} testID="loading-overlay" accessibilityViewIsModal>
         <View style={styles.loadingCard}>
-          <Text style={styles.loadingTitle}>
+          <Text accessibilityRole="header" style={styles.loadingTitle} testID="loading-overlay-title">
             {getLoadingTitle(loadingState)}
           </Text>
-          <Text style={styles.loadingModelName} numberOfLines={2}>
+          <Text accessibilityLiveRegion="polite" style={styles.loadingModelName} numberOfLines={2}>
             {loadingState.modelName || 'Please wait…'}
           </Text>
 
-          <View style={styles.progressTrack}>
+          <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityLabel="Model loading progress"
+            accessibilityValue={{ text: getLoadingTitle(loadingState) }} testID="loading-overlay-progress">
             <Animated.View style={[styles.progressBar, { width: barWidth }]} />
           </View>
 
           <View style={styles.tipCard}>
             <MaterialIcon
+              accessible={false}
               name="lightbulb-outline"
               size={16}
               color={colors.primary}

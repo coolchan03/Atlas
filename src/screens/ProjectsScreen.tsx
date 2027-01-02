@@ -167,7 +167,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
         <AppTopHeader title="Projects" testID="projects-top-header" actions={headerAccessory} />
       ) : (
         <View style={styles.header}>
-          <Text style={[styles.title, staticStyles.fill]}>Projects</Text>
+          <Text accessibilityRole="header" style={[styles.title, staticStyles.fill]}>Projects</Text>
           {headerAccessory}
           <ConnectButton />
         </View>

@@ -173,7 +173,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           </Text>
         </View>
 
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Import a model file from this device" onPress={doImport} style={[card, styles.rowCenter]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Import a model file from this device" accessibilityState={{ disabled: !!busy }} disabled={!!busy} onPress={doImport} style={[card, styles.rowCenter]}>
           <Icon name="folder-plus" size={20} color={colors.primary} />
           <View style={styles.flexText}>
             <Text style={[styles.textBase, { color: colors.text }]}>Import a model file from this device</Text>
@@ -204,11 +204,11 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                     {m.fileName} · {fmtBytes(size)} · {onSd ? 'SD card' : 'phone'}{m.engine === 'litert' ? ' · LiteRT' : ''}{m.engine === 'llama' && ((m.draftPath && !m.draftDisabled) || m.embeddedMtp) ? ' · MTP' : ''}{vision ? ' · sees pictures' : ''}{m.id === activeId ? ' · in use' : ''}{speeds[m.id]?.decode ? ` · writes ~${Math.max(1, Math.round(speeds[m.id].decode * 0.75))} words/s` : ''}
                   </Text>
                   <View style={styles.actionRow}>
-                    <TouchableOpacity testID={`model-nickname-${m.id}`} style={btn(colors.primary)} onPress={() => openNickname(m.id, m.name)}>
+                    <TouchableOpacity testID={`model-nickname-${m.id}`} accessibilityRole="button" accessibilityLabel={`Give ${m.name} a nickname`} style={btn(colors.primary)} onPress={() => openNickname(m.id, m.name)}>
                       <Icon name="edit-2" size={14} color={colors.primary} /><Text style={[styles.actionLabel, { color: colors.primary }]}>Nickname</Text>
                     </TouchableOpacity>
                     {(sd || onSd) && (
-                      <TouchableOpacity testID={`model-move-${m.id}`} style={btn(colors.border)} disabled={!!busy} onPress={() => move(m, !onSd)}>
+                      <TouchableOpacity testID={`model-move-${m.id}`} accessibilityRole="button" accessibilityLabel={`${onSd ? 'Move model to phone' : 'Move model to SD card'}: ${m.name}`} accessibilityState={{ disabled: !!busy }} style={btn(colors.border)} disabled={!!busy} onPress={() => move(m, !onSd)}>
                         <Icon name={onSd ? 'smartphone' : 'hard-drive'} size={14} color={colors.text} />
                         <Text style={[styles.actionLabel, { color: colors.text }]}>{onSd ? 'Move to phone' : 'Move to SD card'}</Text>
                       </TouchableOpacity>
@@ -233,13 +233,13 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
               {fmtBytes(m.size || 0)} · {m.backend === 'sdcpp' ? `Original ${imageFamilyDisplay(m.nativeImageFamily)} weights` : (m.backend || 'model').toUpperCase()}
             </Text>
             <View style={styles.actionRow}>
-              <TouchableOpacity style={btn(colors.primary)} onPress={() => openNickname(m.id, m.name)}><Icon name="edit-2" size={14} color={colors.primary} /><Text style={[styles.actionLabel, { color: colors.primary }]}>Nickname</Text></TouchableOpacity>
-              <TouchableOpacity style={btn(colors.primary)} disabled={!!busy}
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Give ${m.name} a nickname`} style={btn(colors.primary)} onPress={() => openNickname(m.id, m.name)}><Icon name="edit-2" size={14} color={colors.primary} /><Text style={[styles.actionLabel, { color: colors.primary }]}>Nickname</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Test image model ${m.name}`} accessibilityState={{ disabled: !!busy }} style={btn(colors.primary)} disabled={!!busy}
                 onPress={() => navigation.navigate('ModelTest', { modelId: m.id, modelType: 'image' })}>
                 <Icon name="activity" size={14} color={colors.primary} />
                 <Text style={[styles.actionLabel, { color: colors.primary }]}>Test</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={btn(colors.error)} disabled={!!busy} onPress={() => delImage(m)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Delete image model ${m.name}`} accessibilityState={{ disabled: !!busy }} style={btn(colors.error)} disabled={!!busy} onPress={() => delImage(m)}>
                 <Icon name="trash-2" size={14} color={colors.error} />
                 <Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text>
               </TouchableOpacity>
@@ -295,7 +295,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             )}
             {m.backend === 'sdcpp' && (
               <View style={styles.blockTop}>
-                <TouchableOpacity style={[btn(colors.primary), styles.startSelf]} disabled={!!busy}
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Attach LoRA or support file to ${m.name}`} accessibilityState={{ disabled: !!busy }} style={[btn(colors.primary), styles.startSelf]} disabled={!!busy}
                   onPress={() => addImageSupport(m)}>
                   <Icon name="plus-circle" size={14} color={colors.primary} />
                   <Text style={[styles.actionLabel, { color: colors.primary }]}>Attach LoRA / support file</Text>
@@ -303,7 +303,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                 <Text style={[styles.hintText, { color: colors.textMuted }]}>
                   LoRAs modify style. RealESRGAN .pth is an upscaler. Native atlas-runtime.json changes supported sampler settings; other JSON is metadata, not model weights.
                 </Text>
-                <TouchableOpacity testID="native-image-config-example" accessibilityRole="button"
+                <TouchableOpacity testID="native-image-config-example" accessibilityRole="button" accessibilityLabel="Copy native JSON example"
                   style={[btn(colors.border), styles.startSelf]}
                   onPress={() => {
                     Clipboard.setString(ATLAS_NATIVE_IMAGE_CONFIG_SAMPLE);
@@ -319,23 +319,23 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                     <Text style={[styles.smallText, { color: colors.textMuted }]}>{file.kind.toUpperCase()} · {fmtBytes(file.size)}{file.kind === 'lora' ? ` · strength ${file.strength.toFixed(2)}` : ''} · {file.enabled ? 'enabled' : 'disabled'}</Text>
                     {file.kind === 'config' && <Text style={[styles.smallNoteTop, { color: colors.textMuted }]}>{imageJsonConfigHint(file.name)}</Text>}
                     <View style={styles.actionRow}>
-                      <TouchableOpacity style={btn(colors.primary)} disabled={!!busy}
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${file.enabled ? 'Disable' : 'Enable'} ${file.name}`} accessibilityState={{ disabled: !!busy }} style={btn(colors.primary)} disabled={!!busy}
                         onPress={() => changeImageSupport(m, file, { enabled: !file.enabled })}>
                         <Text style={{ color: colors.primary }}>{file.enabled ? 'Disable' : 'Enable'}</Text>
                       </TouchableOpacity>
                       {file.kind === 'lora' && (
                         <>
-                          <TouchableOpacity accessibilityLabel={`Lower the strength of ${file.name}`} style={btn(colors.border)} disabled={!!busy}
+                          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Lower the strength of ${file.name}`} accessibilityState={{ disabled: !!busy }} style={btn(colors.border)} disabled={!!busy}
                             onPress={() => changeImageSupport(m, file, { strength: Math.max(0, file.strength - 0.15) })}>
                             <Icon name="minus" size={15} color={colors.text} />
                           </TouchableOpacity>
-                          <TouchableOpacity accessibilityLabel={`Raise the strength of ${file.name}`} style={btn(colors.border)} disabled={!!busy}
+                          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Raise the strength of ${file.name}`} accessibilityState={{ disabled: !!busy }} style={btn(colors.border)} disabled={!!busy}
                             onPress={() => changeImageSupport(m, file, { strength: Math.min(2, file.strength + 0.15) })}>
                             <Icon name="plus" size={15} color={colors.text} />
                           </TouchableOpacity>
                         </>
                       )}
-                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${file.name}`} style={btn(colors.error)} disabled={!!busy}
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${file.name}`} accessibilityState={{ disabled: !!busy }} style={btn(colors.error)} disabled={!!busy}
                         onPress={() => confirm('Remove support file?', `${file.name  } will be detached and deleted from Atlantis.`, 'Remove',
                           () => { void changeImageSupport(m, file, { delete: true }); })}>
                         <Icon name="trash-2" size={14} color={colors.error} />
@@ -355,7 +355,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
               <Text style={[styles.textBase, { color: colors.text }]}>{w.name || w.id}</Text>
               {!!w.size && <Text style={[styles.smallText, { color: colors.textMuted }]}>{w.size} MB</Text>}
             </View>
-            <TouchableOpacity style={btn(colors.error)} onPress={() => delWhisper(w.id, w.name || w.id)}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Delete speech model ${w.name || w.id}`} style={btn(colors.error)} onPress={() => delWhisper(w.id, w.name || w.id)}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text></TouchableOpacity>
           </View>
         ))}
         <Text style={[styles.mutedNote, { color: colors.textMuted }]}>Natural voices are in Models → Voice. Library packs and encyclopedias are in Settings → Offline Library. Maps are in Atlas → Maps.</Text>
@@ -367,16 +367,17 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <Modal transparent visible={!!nicknameTarget} animationType="fade"
         onRequestClose={() => setNicknameTarget(null)}>
         <View style={styles.dialogScrim}>
-          <View style={[styles.dialogCard, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.dialogTitle, { color: colors.text }]}>Model nickname</Text>
+          <View style={[styles.dialogCard, { backgroundColor: colors.surface }]} accessibilityViewIsModal>
+            <Text style={[styles.dialogTitle, { color: colors.text }]} accessibilityRole="header">Model nickname</Text>
             <Text style={{ color: colors.textSecondary }}>Give {nicknameTarget?.name} a friendly name. The original filename and model weights stay unchanged.</Text>
             <TextInput autoFocus maxLength={80} value={nicknameText} onChangeText={setNicknameText}
               testID="model-nickname-input" placeholder={nicknameTarget?.name}
+              accessibilityLabel="Model nickname"
               placeholderTextColor={colors.textMuted}
               style={[styles.textInput, { color: colors.text, borderColor: colors.border }]} />
             <View style={styles.dialogActions}>
-              <TouchableOpacity accessibilityRole="button" style={styles.dialogAction} onPress={() => setNicknameTarget(null)}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" style={styles.dialogAction} onPress={() => {
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancel nickname change" style={styles.dialogAction} onPress={() => setNicknameTarget(null)}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save nickname" style={styles.dialogAction} onPress={() => {
                 if (nicknameTarget) setModelNickname(nicknameTarget.id, nicknameText.trim());
                 setNicknameTarget(null);
               }}><Text style={[styles.textBase, { color: colors.primary }]}>Save</Text></TouchableOpacity>
@@ -402,7 +403,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       {!inWideFrame && (
         <View style={styles.headerRow}>
           <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
-          <Text style={[styles.titleText, { color: colors.text }]}>My models</Text>
+          <Text style={[styles.titleText, { color: colors.text }]} accessibilityRole="header">My models</Text>
           <ConnectButton />
         </View>
       )}

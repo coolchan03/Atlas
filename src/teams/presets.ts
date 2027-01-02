@@ -32,18 +32,18 @@ export const TEAM_PRESETS: TeamPreset[] = [
   },
   BUSINESS_PRESET,
   {
-    id: 'parallel-workstreams',
-    name: 'Split the work',
-    description: 'Three workers each do a separate part. A reviewer puts the parts together and checks the result.',
-    mode: 'parallel',
+    id: 'code-deep-dive',
+    name: 'Code deep dive',
+    description: 'A lead and four reviewers go through the code for bugs, security, speed, tests and readability. The lead writes the first review, the others add findings in turn, then the lead gives a prioritized fix plan with checks.',
     members: [
-      { name: 'Writer', agentId: 'writer', teamRole: 'worker', rolePrompt: 'Draft your part of the task in plain language. Say what you produced and which files you changed.', tools: [...TEAM_TOOLKIT], scope: { network: true } },
-      { name: 'Researcher', teamRole: 'worker', rolePrompt: 'Find the facts your part of the task needs. Give a short report with sources where you have them.', tools: [...TEAM_TOOLKIT], scope: { network: true } },
-      { name: 'Checker', teamRole: 'worker', rolePrompt: 'Check the numbers, names and steps in your part of the task. Report errors and what you checked.', tools: [...TEAM_TOOLKIT], scope: { network: true } },
-      { name: 'Reviewer', teamRole: 'reviewer', rolePrompt: 'Resolve conflicting files and review the merged result against the task. Quote the passage for each finding.', tools: [...TEAM_TOOLKIT], scope: { network: true } },
+      { name: 'Lead reviewer', rolePrompt: 'Write the first full review and improvement plan from the task and the code supplied. List the biggest risks first, with the exact file, line or fragment for each. Then answer every finding, revise the plan, and end with a numbered fix list with checks that prove each fix.', tools: [...TEAM_TOOLKIT, 'run_code', 'search_code'], scope: { network: true } },
+      { name: 'Bug hunter', rolePrompt: 'Find real bugs and edge cases in the code supplied. Quote the exact file, line or fragment, say how it fails and give the smallest test that shows it. Do not invent code you cannot see.', tools: [...TEAM_TOOLKIT, 'run_code', 'search_code'], scope: { network: true } },
+      { name: 'Security reviewer', rolePrompt: 'Look for injection, unsafe input, secrets in code, missing access checks and unsafe file or network use. Quote the exact file, line or fragment and give the fix. Do not invent risks.', tools: [...TEAM_TOOLKIT, 'run_code', 'search_code'], scope: { network: true } },
+      { name: 'Speed reviewer', rolePrompt: 'Look for slow loops, repeated work, memory waste and blocking calls. Quote the exact file, line or fragment, give the change and say how to measure the gain. Do not promise a speedup without a measurement.', tools: [...TEAM_TOOLKIT, 'run_code', 'search_code'], scope: { network: true } },
+      { name: 'Test and readability reviewer', rolePrompt: 'Check names, structure, dead code and missing tests. Quote the exact file, line or fragment, give the change and name the test that should protect it.', tools: [...TEAM_TOOLKIT, 'run_code', 'search_code'], scope: { network: true } },
     ],
-    checks: [{ kind: 'banned', name: 'Banned words', words: ['utilize', 'leverage', 'delve'] }],
-    roundLimit: 1,
+    checks: [{ kind: 'banned', name: 'Banned words', words: [] }],
+    roundLimit: 2,
   },
   ...JOB_PRESETS,
   ...ROUNDTABLE_PRESETS,
@@ -60,7 +60,6 @@ export function instantiatePreset(preset: TeamPreset, newId: () => string, now: 
     checks: preset.checks.map((c) => ({ ...c, id: newId() }) as TeamCheck),
     createdAt: now,
     updatedAt: now,
-    ...(preset.mode ? { mode: preset.mode } : {}),
   };
 }
 

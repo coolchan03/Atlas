@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- device tool handlers share one path, calendar, reminder and notification table. */
 import { isAppPrivatePath, APP_PRIVATE_PATH_MESSAGE } from './appPrivatePaths';
 import { hasControlCharacter } from '../utils/controlCharacters';
 import { currentPath, filesDir, type FolderAccess } from './fileHome';
@@ -8,6 +9,7 @@ import { rememberBeforeChange } from '../services/undo/undoLog';
 import { markFileCheckpointApplied, saveFileCheckpoint } from '../services/checkpoints/fileCheckpoints';
 import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 import { changesText } from '../coding/lineDiff';
+import { takeCodingWriteApproval } from '../coding/codingWriteApproval';
 
 /**
  * Atlas assistant tools: files, web pages, calendar, memory.
@@ -32,12 +34,57 @@ export async function workspaceDir(): Promise<string> {
   return filesDir(await folderAccessNow());
 }
 
+interface HostBridge {
+  platform?: string;
+  pickFolder?: () => Promise<string | null>;
+  grantFolder?: (dir: string) => Promise<{ ok?: boolean } | undefined>;
+}
+const hostBridge = (): HostBridge | undefined => (globalThis as { atlasHost?: HostBridge }).atlasHost;
+const grantedWindowsFolders = new Set<string>();
+
+/**
+ * Asks the Windows host to open the Downloads folder (or a folder the person picked earlier) for a drive path.
+ * The host allows only Downloads without a dialog, so this never widens access to other folders.
+ */
+async function grantWindowsDrivePath(path: string): Promise<boolean> {
+  const host = hostBridge();
+  if (host?.platform !== 'win32' || typeof host.grantFolder !== 'function') return false;
+  const low = path.toLowerCase();
+  if ([...grantedWindowsFolders].some((dir) => low === dir.toLowerCase() || low.startsWith(`${dir.toLowerCase()}/`))) return true;
+  const parts = path.split('/').filter(Boolean);
+  // Try the path itself (it may be a folder), then each parent folder, never the drive root.
+  for (let i = parts.length; i >= 2; i -= 1) {
+    const dir = `/${parts.slice(0, i).join('/')}`;
+    try {
+      const reply = await host.grantFolder(dir);
+      if (reply?.ok) { grantedWindowsFolders.add(dir); return true; }
+    } catch { /* only Downloads or a folder picked in a dialog can be granted */ }
+  }
+  return false;
+}
+
+// eslint-disable-next-line complexity -- one containment path handles workspace, relative, absolute, URI and app-private checks.
 export async function resolvePath(p?: string): Promise<string> {
   const ws = await workspaceDir();
   if (!p || p === '.' || p === '/') return ws;
   let path = p.trim().replace(/^file:\/\//, '');
   // Encoded or alternative separators and dot segments are refused before any check, so they cannot slip past the containment test.
   try { if (/%/.test(path)) path = decodeURIComponent(path); } catch { throw new Error('Invalid path.'); }
+  const windowsApp = hostBridge()?.platform === 'win32';
+  const rawDrive = /^([A-Za-z]):[\\/](.*)$/.exec(path);
+  if (rawDrive) {
+    // Windows agent mode: a plain drive path such as C:\\Users\\You\\Downloads\\note.txt becomes the virtual form the file layer takes.
+    if (!windowsApp) throw new Error('Invalid characters in path.');
+    path = `/${rawDrive[1].toUpperCase()}:/${rawDrive[2].replace(/\\/g, '/')}`;
+  } else if (/^[A-Za-z]:/.test(path)) {
+    throw new Error('Give a full path, such as C:\\Users\\You\\Downloads\\note.txt.');
+  } else if (/^\/[A-Za-z]:[\\/]/.test(path)) {
+    if (path.includes('\\')) {
+      if (!windowsApp) throw new Error('Invalid characters in path.');
+      path = path.replace(/\\/g, '/');
+    }
+    path = `/${path[1].toUpperCase()}${path.slice(2)}`;
+  }
   if ((hasControlCharacter(path) || /[\\\u2215\u2216\uff0f\uff3c]/.test(path))) throw new Error('Invalid characters in path.');
   if (path.split('/').some((seg) => seg === '..')) throw new Error('Paths with .. are not allowed.');
   if (!path.startsWith('/')) path = `${ws}/${path}`;
@@ -47,8 +94,14 @@ export async function resolvePath(p?: string): Promise<string> {
   if (access.granted) path = await currentPath(path, access);
   const root = (await hasAllFiles()) ? await Native.storageRoot() : RNFS.ExternalDirectoryPath;
   const inside = (r: string) => path === r || path.startsWith(`${r}/`);
+  const drivePath = /^\/[A-Za-z]:\//.test(path);
   // The Windows coding work folder (a drive path in the /C:/ form). Required here, so the file layer stays out of the import cycle.
-  if ((require('../coding/workFolder') as typeof import('../coding/workFolder')).isWorkFolderPath(path)) return path;
+  if (drivePath && (require('../coding/workFolder') as typeof import('../coding/workFolder')).isWorkFolderPath(path)) return path;
+  // Other Windows drive paths work only when the desktop host opens them (your Downloads folder, or a folder picked in a dialog).
+  if (drivePath) {
+    if (await grantWindowsDrivePath(path)) return path;
+    throw new Error('Outside allowed storage. In the Windows app, the agent can reach your Downloads folder, the work folder, the Atlas folder and folders you picked in a dialog.');
+  }
   // The app's own records (other chats' attachments, protected and project documents, recordings, logs) are never file-tool targets.
   if (isAppPrivatePath(path, RNFS.DocumentDirectoryPath)) throw new Error(APP_PRIVATE_PATH_MESSAGE);
   if (!inside(root) && !inside(RNFS.ExternalDirectoryPath) && !inside(RNFS.DocumentDirectoryPath)) {
@@ -251,30 +304,43 @@ export async function writeApprovedFile(path: string, content: string, options: 
   return `Saved ${p} (${content.length} characters).${readBackNote(readBack)} ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }
 
-export async function createWebPage(name: string, html: string, conversationId?: string): Promise<string> {
-  const slug = (name || 'site').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'site';
-  const ws = await workspaceDir();
-  const page = /<html[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name}</title></head><body>${html}</body></html>`;
-  const res = await writeFile(`${ws}/Sites/${slug}/index.html`, page, conversationId ? { conversationId } : false);
-  // Only a page that really reached disk is previewed: a declined, too-large, unsafe or changed file says so.
-  if (!res.startsWith('Saved ')) return res;
-  const path = `${ws}/Sites/${slug}/index.html`;
-  return `${res}\n${await tryOpenPreview(path)} Path: ${path}`;
-}
+/** Escapes text put into the small generated page title. */
+const escapeTitle = (text: string): string => text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] ?? ch));
 
 /**
- * Opens a saved page for preview and says what really happened, apart from the saving. "Opened" only when the phone accepted the request;
- * otherwise the file is still saved and the sentence says the preview did not open (and why when it is known).
+ * Saves a one-file website in the chat's approved workspace and opens its real rendered result in the in-app preview.
+ * In a Windows coding chat with a work folder, the site goes under Sites/<name> in that folder. The preview blocks all
+ * network access, checks the page in the local sandbox, and reports runtime or structure errors to the caller and the person.
  */
-async function tryOpenPreview(path: string): Promise<string> {
-  if (typeof Native?.openFile !== 'function') return 'The file is saved, but this phone could not open a preview (no viewer is available).';
+export async function createWebPage(name: string, html: string, conversationId?: string): Promise<string> {
+  // Consume the gate approval before any early return, so it cannot apply to a later task.
+  const approved = takeCodingWriteApproval();
+  if (!html.trim()) return 'Nothing was saved: the page has no HTML.';
+  const slug = (name || 'site').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'site';
+  const ws = await workspaceDir();
+  let target = `${ws}/Sites/${slug}/index.html`;
   try {
-    await Native.openFile(path);
-    return 'The file is saved and a preview was requested.';
-  } catch (e: any) {
-    const why = String(e?.message ?? e ?? '').trim().slice(0, 160);
-    return `The file is saved, but the preview did not open${why ? ' ('.concat(String(why), ')') : ''}. Open it from the Files screen.`;
+    const { pathForChat } = require('../coding/workFolder') as typeof import('../coding/workFolder');
+    if (conversationId) target = await pathForChat(`Sites/${slug}/index.html`, conversationId);
+  } catch (error) {
+    return `Nothing was saved: ${error instanceof Error ? error.message : String(error)}`;
   }
+  const page = /<html[\s>]/i.test(html)
+    ? html
+    : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeTitle(name || 'Site')}</title></head><body>${html}</body></html>`;
+  // A coding run's approval covers its own files. A direct page tool call still asks once before writing.
+  const res = approved
+    ? await writeApprovedFile(target, page, conversationId ? { conversationId } : {})
+    : await writeFile(target, page, conversationId ? { conversationId } : false);
+  // Only a page that really reached disk is previewed: a declined, too-large, unsafe or changed file says so.
+  if (!res.startsWith('Saved ')) return res;
+  let savedPath = target;
+  try { savedPath = await resolvePath(target); } catch { /* the write above already confirmed the path */ }
+  const { verifyWebsiteFiles, openSitePreview, previewOpenLine } = require('../coding/websitePreview') as typeof import('../coding/websitePreview');
+  const files = [{ path: 'index.html', content: page }];
+  const check = await verifyWebsiteFiles(files);
+  const opened = openSitePreview(files, { title: name || slug, path: savedPath });
+  return [res, previewOpenLine(opened), check.message, `Path: ${savedPath}`].join('\n');
 }
 
 export async function openFile(path: string): Promise<string> {
@@ -309,11 +375,30 @@ export async function calendarEvents(daysAhead = 7, daysBack = 0): Promise<strin
   return ev.map((e) => `- ${f(e.begin, e.allDay)}${e.allDay ? ' (all day)' : ' to '.concat(String(new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))}: ${e.title}${e.location ? ' @ '.concat(String(e.location)) : ''}${e.id ? ` [ref: ${e.id}]` : ''}`).join('\n');
 }
 
+/** A real local date and time (YYYY-MM-DDTHH:MM, optional seconds); impossible days and times return undefined. */
+export function calendarDateTime(value: string | undefined): number | undefined {
+  const m = String(value ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return undefined;
+  const [year, month, day, hour, minute, second] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0)];
+  if (hour > 23 || minute > 59 || second > 59) return undefined;
+  const date = new Date(year, month - 1, day, hour, minute, second);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date.getTime() : undefined;
+}
+
+/** A real calendar day (YYYY-MM-DD); impossible days return false. */
+export function isRealCalendarDay(value: string | undefined): boolean {
+  const m = String(value ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return date.getFullYear() === Number(m[1]) && date.getMonth() === Number(m[2]) - 1 && date.getDate() === Number(m[3]);
+}
+
 export async function addCalendarEvent(title: string, start: string, more: { end?: string; location?: string; description?: string } = {}): Promise<string> {
   const { end, location = '', description = '' } = more;
-  const s = Date.parse(start);
-  if (isNaN(s)) return 'Could not understand the start time. Use a format like 2026-10-05T14:00.';
-  const e = end && !isNaN(Date.parse(end)) ? Date.parse(end) : s + 3600000;
+  const s = calendarDateTime(start);
+  if (s === undefined) return 'Could not understand the start time. Use a format like 2026-10-05T14:00.';
+  const endMs = calendarDateTime(end);
+  const e = endMs !== undefined ? endMs : s + 3600000;
   await Native.addCalendarEvent(title, s, e, location, description);
   return 'Opened the calendar with the event filled in. The user confirms and saves it there.';
 }
@@ -323,8 +408,8 @@ export interface CalendarEdit { ref?: string; match?: string; title?: string; st
 function calendarTime(value: string | undefined, label: string): number | undefined {
   const text = String(value ?? '').trim();
   if (!text) return undefined;
-  const ms = Date.parse(text);
-  if (isNaN(ms)) throw new Error(`Could not understand the ${label} time. Use a format like 2026-10-05T14:00.`);
+  const ms = calendarDateTime(text);
+  if (ms === undefined) throw new Error(`Could not understand the ${label} time. Use a format like 2026-10-05T14:00.`);
   return ms;
 }
 
@@ -365,7 +450,7 @@ export async function editCalendarEvent(edit: CalendarEdit): Promise<string> {
 }
 
 /** Pure: the repeat rule for a daily event, ending on a day (YYYY-MM-DD) when one is given. */
-export const dailyRule = (until?: string): string => `FREQ=DAILY${until && /^\d{4}-\d{2}-\d{2}$/.test(until) ? ';UNTIL='.concat(String(until.replace(/-/g, '')), 'T235959Z') : ''}`;
+export const dailyRule = (until?: string): string => `FREQ=DAILY${isRealCalendarDay(until) ? ';UNTIL='.concat(String(String(until).trim().replace(/-/g, '')), 'T235959Z') : ''}`;
 
 /**
  * Opens the calendar app with a daily study reminder filled in (19:00 by default, repeating until the exam day when there is one).

@@ -29,7 +29,7 @@ import { HUE } from '../../design/hues';
 import { useShellNav } from '../../design/useShellNav';
 import { tabTopEdges } from '../../phone/tabTopEdges';
 import { homeKindLabel, homeTileKind } from './homeTaxonomy';
-import { TYPOGRAPHY } from '../../constants';
+import { SPACING, TYPOGRAPHY } from '../../constants';
 
 type Props = { navigation: any; mode: LayoutMode };
 type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load' | 'agent' | 'coding'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
@@ -127,9 +127,11 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   // Home stays short: only the core tiles, favorites and widgets the person made show until they favorite more under Customize.
   const favorites = savedPrefs?.favorites ?? [];
   const prefs = { ...savedPrefs, favorites, hidden: savedPrefs?.hidden ?? defaultHiddenTiles(keys, favorites) };
-  const byKey = (k: string) => everything.find((d) => d.key === k)!;
+  const byKey = (k: string) => everything.find((d) => d.key === k);
   const shownKeys = arrangeTiles(keys, prefs, editing);
-  const items = (focus ? shownKeys.filter((k) => FOCUS.includes(k)) : shownKeys).map(byKey);
+  const items = (focus ? shownKeys.filter((k) => FOCUS.includes(k)) : shownKeys)
+    .map(byKey)
+    .filter((item): item is Destination => !!item);
   const hiddenSet = new Set(prefs?.hidden ?? []);
   const favoriteSet = new Set(favorites);
   const save = (next: { order?: string[]; hidden?: string[]; favorites?: string[] }) => updateSettings({
@@ -161,11 +163,11 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
     <SafeAreaView style={[staticStyles.h1, { backgroundColor: colors.background }]} edges={tabTopEdges(shell.kind)}>
       <ScreenBackground screenKey="Home" />
       <ScrollView testID={'home-' + mode} scrollEnabled={!drag.dragging} contentContainerStyle={[staticStyles.h14, { padding: look.screenPad }]}>
-        <Text style={[staticStyles.h2, { color: colors.text, fontSize: look.title }]}>Atlantis</Text>
+        <Text accessibilityRole="header" style={[staticStyles.h2, { color: colors.text, fontSize: look.title }]}>Atlantis</Text>
         <Text style={[staticStyles.h3, { color: colors.textSecondary, fontSize: look.sub, marginBottom: look.subGap }]}>
           {focus ? 'What do you want to do?' : simple ? 'What would you like to do?' : compact ? 'Quick access' : 'Choose something to explore'}
         </Text>
-        <HomeSearch navigation={navigation} tiles={available.map((d) => ({ key: d.key, label: d.label, hint: d.hint }))} onTile={(k) => go(byKey(k))} />
+        <HomeSearch navigation={navigation} tiles={available.map((d) => ({ key: d.key, label: d.label, hint: d.hint }))} onTile={(k) => { const item = byKey(k); if (item) go(item); }} />
         {/* The study and reminders card can be hidden for good; while customizing, a switch brings it back. */}
         {showStudy && <HomeStudyCard navigation={navigation} />}
         {editing && (
@@ -176,7 +178,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
               <Text style={{ color: colors.primary }}>{showStudy ? 'Hide the study and reminders card' : 'Show the study and reminders card'}</Text>
             </TouchableOpacity>
             {!showStudy && lastHiddenStudy && (
-              <TouchableOpacity testID="home-study-undo" accessibilityRole="button" onPress={() => { setNudge('homeStudy', true); setLastHiddenStudy(false); }} style={staticStyles.h15}>
+              <TouchableOpacity testID="home-study-undo" accessibilityRole="button" accessibilityLabel="Undo hiding the study and reminders card" onPress={() => { setNudge('homeStudy', true); setLastHiddenStudy(false); }} style={staticStyles.h15}>
                 <Icon name="rotate-ccw" size={18} color={colors.primary} />
                 <Text style={{ color: colors.primary }}>Undo hiding the study and reminders card</Text>
               </TouchableOpacity>
@@ -184,29 +186,38 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
           </>
         )}
         <View testID="home-tile-list" {...drag.listProps} style={[staticStyles.h4, { flexDirection: look.listDir, gap: look.listGap }]}>
-          {items.map(item => {
+          {items.map((item, itemIndex) => {
             const accent = item.color[isDark ? 1 : 0];
             const colored = colorful || grid;
+            const first = itemIndex === 0;
+            const last = itemIndex === items.length - 1;
+            const tileStyle = [staticStyles.h5, drag.dragging === item.key && staticStyles.lifted, { opacity: pick(editing && hiddenSet.has(item.key), 0.45, 1), flexDirection: look.tileDir, flexBasis: look.tileBasis, flexGrow: look.tileGrow, backgroundColor: colored ? (isDark ? item.tintDark : item.tint) : colors.surface, borderColor: colored ? accent : colors.border, borderRadius: look.tileRadius, padding, minHeight: look.tileHeight, gap: look.tileGap, justifyContent: look.tileJustify }];
             return (
-              <TouchableOpacity key={item.key} testID={'quick-home-' + item.key} {...drag.tileProps(item.key, !focus)}
-                accessibilityRole="button" accessibilityLabel={item.label + '. ' + item.hint}
-                onPress={() => (editing ? undefined : go(item))} style={[staticStyles.h5, drag.dragging === item.key && staticStyles.lifted, { opacity: pick(editing && hiddenSet.has(item.key), 0.45, 1), flexDirection: look.tileDir, flexBasis: look.tileBasis, flexGrow: look.tileGrow, backgroundColor: colored ? (isDark ? item.tintDark : item.tint) : colors.surface, borderColor: colored ? accent : colors.border, borderRadius: look.tileRadius, padding, minHeight: look.tileHeight, gap: look.tileGap, justifyContent: look.tileJustify }]}>
-                <View style={[staticStyles.h6, { width: look.badge, height: look.badge, backgroundColor: colored ? (isDark ? colors.surfaceLight : HUE.white) : colors.surfaceLight }]}>
-                  <Icon name={item.icon} size={simple ? 26 : grid ? 30 : 21} color={colored ? accent : colors.primary} />
-                </View>
-                <View style={{ flex: look.textFlex, alignItems: look.textAlign }}>
-                  <Text style={[staticStyles.h7, { fontSize, color: colors.text }]}>{item.label}</Text>
-                  {editing && <Text style={[staticStyles.h16, { color: colors.textSecondary }]} testID={'tile-kind-' + item.key}>{homeKindLabel(homeTileKind(item.key, item.action, !!item.widget))}</Text>}
-                  {(!tiles || (item.widget && launchingId === item.widget.id)) && <Text style={[staticStyles.h8, { color: colors.textSecondary, fontSize: look.hint }]} testID={item.widget && launchingId === item.widget.id ? 'widget-launch-status' : undefined}>{item.widget && launchingId === item.widget.id ? (launchStatus ?? 'Starting…') : item.hint}</Text>}
-                </View>
-                {!tiles && !editing && <Icon name="chevron-right" size={simple ? 23 : 19} color={colors.textMuted} />}
+              <View key={item.key} style={tileStyle}>
+                <TouchableOpacity testID={'quick-home-' + item.key} {...drag.tileProps(item.key, !focus && !editing)}
+                  disabled={editing}
+                  accessibilityRole="button" accessibilityLabel={item.label + '. ' + item.hint}
+                  accessibilityState={{ disabled: editing }}
+                  accessibilityHint={!focus && !editing ? 'Press and hold to move this tile' : undefined}
+                  onPress={() => go(item)}
+                  style={[staticStyles.tilePress, { flexDirection: look.tileDir, gap: look.tileGap, justifyContent: look.tileJustify }]}>
+                  <View style={[staticStyles.h6, { width: look.badge, height: look.badge, backgroundColor: colored ? (isDark ? colors.surfaceLight : HUE.white) : colors.surfaceLight }]}>
+                    <Icon name={item.icon} size={simple ? 26 : grid ? 30 : 21} color={colored ? accent : colors.primary} />
+                  </View>
+                  <View style={{ flex: look.textFlex, alignItems: look.textAlign }}>
+                    <Text style={[staticStyles.h7, { fontSize, color: colors.text }]}>{item.label}</Text>
+                    {editing && <Text style={[staticStyles.h16, { color: colors.textSecondary }]} testID={'tile-kind-' + item.key}>{homeKindLabel(homeTileKind(item.key, item.action, !!item.widget))}</Text>}
+                    {(!tiles || (item.widget && launchingId === item.widget.id)) && <Text style={[staticStyles.h8, { color: colors.textSecondary, fontSize: look.hint }]} testID={item.widget && launchingId === item.widget.id ? 'widget-launch-status' : undefined}>{item.widget && launchingId === item.widget.id ? (launchStatus ?? 'Starting…') : item.hint}</Text>}
+                  </View>
+                  {!tiles && !editing && <Icon name="chevron-right" size={simple ? 23 : 19} color={colors.textMuted} />}
+                </TouchableOpacity>
                 {editing && (
                   <View style={staticStyles.h9}>
-                    <TouchableOpacity testID={'tile-up-' + item.key} accessibilityRole="button" accessibilityLabel={'Move ' + item.label + ' up'} style={staticStyles.h17} onPress={() => save(moveTile(keys, prefs, { key: item.key, by: -1 }))}>
-                      <Icon name="arrow-up" size={20} color={colors.textSecondary} />
+                    <TouchableOpacity testID={'tile-up-' + item.key} disabled={first} accessibilityRole="button" accessibilityState={{ disabled: first }} accessibilityLabel={'Move ' + item.label + ' up'} style={staticStyles.h17} onPress={() => save(moveTile(keys, prefs, { key: item.key, by: -1 }))}>
+                      <Icon name="arrow-up" size={20} color={first ? colors.textDisabled : colors.textSecondary} />
                     </TouchableOpacity>
-                    <TouchableOpacity testID={'tile-down-' + item.key} accessibilityRole="button" accessibilityLabel={'Move ' + item.label + ' down'} style={staticStyles.h17} onPress={() => save(moveTile(keys, prefs, { key: item.key, by: 1 }))}>
-                      <Icon name="arrow-down" size={20} color={colors.textSecondary} />
+                    <TouchableOpacity testID={'tile-down-' + item.key} disabled={last} accessibilityRole="button" accessibilityState={{ disabled: last }} accessibilityLabel={'Move ' + item.label + ' down'} style={staticStyles.h17} onPress={() => save(moveTile(keys, prefs, { key: item.key, by: 1 }))}>
+                      <Icon name="arrow-down" size={20} color={last ? colors.textDisabled : colors.textSecondary} />
                     </TouchableOpacity>
                     {item.key !== 'settings' && !item.widget && (
                       <TouchableOpacity testID={'tile-fav-' + item.key} accessibilityRole="button" accessibilityState={{ selected: favoriteSet.has(item.key) }} accessibilityLabel={(favoriteSet.has(item.key) ? 'Remove from favorites: ' : 'Add to favorites: ') + item.label} style={staticStyles.h17} onPress={() => save(toggleFavoriteTile(prefs, item.key))}>
@@ -220,12 +231,12 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
                     )}
                   </View>
                 )}
-              </TouchableOpacity>
+              </View>
             );
           })}
         </View>
         {!focus && (
-          <TouchableOpacity testID="home-customize" onPress={() => setEditing((v) => !v)} accessibilityRole="button" style={staticStyles.h10}>
+          <TouchableOpacity testID="home-customize" onPress={() => setEditing((v) => !v)} accessibilityRole="button" accessibilityLabel={editing ? 'Done customizing your home screen' : 'Customize this screen'} accessibilityState={{ expanded: editing }} style={staticStyles.h10}>
             <Text style={[staticStyles.h11, { color: colors.primary }]}>{editing ? 'Done' : 'Customize this screen'}</Text>
           </TouchableOpacity>
         )}
@@ -248,20 +259,21 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
 const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
   h2: { fontWeight: '400' },
-  h3: { marginTop: 6 },
+  h3: { marginTop: SPACING.xs + SPACING.xxs },
   h4: { flexWrap: 'wrap' },
   h5: { alignItems: 'center', borderWidth: 1 },
+  tilePress: { flex: 1, alignSelf: 'stretch', alignItems: 'center' },
   h6: { borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   h7: { fontWeight: '400' },
-  h8: { marginTop: 4 },
-  h9: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  h10: { alignSelf: 'center', marginTop: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
+  h8: { marginTop: SPACING.xs },
+  h9: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs + SPACING.xxs },
+  h10: { alignSelf: 'center', marginTop: SPACING.md + SPACING.xxs, minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.md },
   h17: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   h11: { fontWeight: '400' },
-  h12: { textAlign: 'center', marginTop: 4 },
-  h13: { marginTop: 20, textAlign: 'center' },
-  h14: { paddingBottom: 44 },
+  h12: { textAlign: 'center', marginTop: SPACING.xs },
+  h13: { marginTop: SPACING.lg + SPACING.xs, textAlign: 'center' },
+  h14: { paddingBottom: SPACING.xxl + SPACING.md },
   lifted: { transform: [{ scale: 1.03 }], opacity: 0.8 },
-  h15: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  h16: { ...TYPOGRAPHY.meta, marginTop: 2 },
+  h15: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 48 },
+  h16: { ...TYPOGRAPHY.meta, marginTop: SPACING.xxs },
 });

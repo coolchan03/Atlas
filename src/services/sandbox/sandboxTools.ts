@@ -1,7 +1,7 @@
 /**
  * The playground tools the model calls:
  * - run_code: runs a program and returns its output, or runs test cases (new, or a saved suite) one by one.
- * - check_page: loads a web page it wrote with no network and reports its errors and visible text.
+ * - check_page: loads a web page it wrote with network access and reports its errors, visible text and control check.
  */
 import { sandboxLanguage, sandboxModeText, type SandboxLanguage } from './languages';
 import { pythonReport } from './pythonCheck';
@@ -10,6 +10,7 @@ import { cFamilyReport } from './cFamilyCheck';
 import { pythonSandbox } from './pythonSandbox';
 import { typescriptCompiler, typescriptReport } from './typescriptCompiler';
 import { codeSandbox, SandboxResult } from './codeSandbox';
+import type { SandboxControlReport } from './sandboxPage';
 import { MAX_TEST_CASES } from './limits';
 import { SuiteCase, findSuite, saveSuite, useTestSuites } from './testSuites';
 import { withActivity } from '../agentActivity';
@@ -159,11 +160,20 @@ function pageSummary(html: string): string {
   return title ? `page "${title}"` : `page (${html.length} characters)`;
 }
 
+/** One line about the controls the page check pressed, or '' when the page has none. */
+function controlsLine(controls: SandboxControlReport | undefined): string {
+  if (!controls || controls.total === 0) return '';
+  const inactive = controls.inactive.length ? ` No visible change: ${controls.inactive.join(', ')}.` : ' Every control changed the page.';
+  return `\nControls: ${controls.exercised} of ${controls.total} pressed or changed.${inactive}`;
+}
+
 async function dispatchCheckPage(html: string): Promise<string> {
-  const result = await codeSandbox.checkPage(html);
+  // Press every control the page shows, so a dead button, switch or slider is reported instead of hidden.
+  const result = await codeSandbox.checkPage(html, { exerciseControls: true });
   const text = result.output ? `\nVisible text:\n${result.output}` : '\nVisible text: (none)';
-  if (result.ok) return `The page loaded with no errors.${text}`;
-  return `The page reported problems:\n${result.error ?? 'Unknown error.'}${text}`;
+  const controls = controlsLine(result.controls);
+  if (result.ok) return `The page loaded with no errors.${controls}${text}`;
+  return `The page reported problems:\n${result.error ?? 'Unknown error.'}${controls}${text}`;
 }
 
 export function runCheckPageTool(args: Record<string, unknown>): Promise<string> {
@@ -174,7 +184,7 @@ export function runCheckPageTool(args: Record<string, unknown>): Promise<string>
 
 /**
  * run_checks: a build or test check for code the model wrote. It runs a saved suite or a list of cases in the same
- * playground (no network, a time limit per case, output captured) and ends with one verdict line the model acts on.
+ * playground (network access, a time limit per case, output captured) and ends with one verdict line the model acts on.
  */
 export function runChecksTool(args: Record<string, unknown>): Promise<string> {
   const hasSuite = args.suite !== undefined && args.suite !== '';

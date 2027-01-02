@@ -41,8 +41,8 @@ export function MemoryReviewCard() {
         <View key={m.id} style={[styles.item, { borderTopColor: colors.border }]}>
           <Text style={[styles.note, { color: colors.text }]}>{m.source === 'therapy' ? 'Therapy · review required' : 'Preference'}: {m.fact}</Text>
           <View style={styles.actions}>
-            <TouchableOpacity accessibilityRole="button" onPress={() => approve(m.id)}><Text style={{ color: colors.primary }}>Remember</Text></TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" onPress={() => dismiss(m.id)}><Text style={{ color: colors.textMuted }}>Dismiss</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" onPress={() => approve(m.id)} accessibilityLabel="Remember"><Text style={{ color: colors.primary }}>Remember</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" onPress={() => dismiss(m.id)} accessibilityLabel="Dismiss"><Text style={{ color: colors.textMuted }}>Dismiss</Text></TouchableOpacity>
           </View>
         </View>
       ))}

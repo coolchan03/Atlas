@@ -28,15 +28,16 @@ const columnsFor = (width: number): number => {
   return cls === 'medium' ? 2 : 3;
 };
 
-const Row: React.FC<{ icon: string; title: string; sub: string; onPress: () => void; testID: string; disabled?: boolean }> = ({ icon, title, sub, onPress, testID, disabled }) => {
+const Row: React.FC<{ icon: string; title: string; sub: string; onPress: () => void; testID: string; disabled?: boolean; busy?: boolean; live?: boolean }> = ({ icon, title, sub, onPress, testID, disabled, busy, live }) => {
   const { colors, shape } = useTheme();
   return (
     <Pressable testID={testID} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityHint={sub}
+      accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={({ pressed, focused }: any) => [styles.row, { backgroundColor: pressed ? colors.surfaceHover : colors.surface, borderColor: focused ? colors.borderFocus : colors.border, borderRadius: radius('lg', shape.radius) }]}>
       <Icon name={icon} size={SIZES.icon.md} color={colors.primary} />
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, { color: colors.text }]}>{title}</Text>
-        <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{sub}</Text>
+        <Text accessibilityLiveRegion={live ? 'polite' : undefined} style={[styles.rowSub, { color: colors.textSecondary }]}>{sub}</Text>
       </View>
       <Icon name="chevron-right" size={SIZES.icon.sm} color={colors.textMuted} />
     </Pressable>
@@ -68,7 +69,11 @@ export const AtlasWorkspaceScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const cols = columnsFor(width);
   const [hasCompass, setHasCompass] = useState(false);
-  useEffect(() => { void deviceHasCompass().then(setHasCompass).catch(() => setHasCompass(false)); }, []);
+  useEffect(() => {
+    let active = true;
+    void deviceHasCompass().then((value) => { if (active) setHasCompass(value); }).catch(() => { if (active) setHasCompass(false); });
+    return () => { active = false; };
+  }, []);
   const activeAgentId = useAgentStore((s) => s.activeAgentId);
   const setActiveAgent = useAgentStore((s) => s.setActiveAgent);
   const library = useOfflineLibrary((s) => s.files);
@@ -78,17 +83,19 @@ export const AtlasWorkspaceScreen: React.FC = () => {
 
   const askAtlas = () => { setActiveAgent(ATLAS_AGENT_ID); navigation.navigate('Main', { screen: 'ChatsTab' }); };
   const addCards = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       const r = await installAtlasStarter(setMsg);
-      setMsg(`Done: ${r.added} documents added${r.skipped ? `, ${r.skipped} already there` : ''}. Chats in the "Atlas - Emergency" project can quote them.`);
+      const skipped = r.skipped ? `, ${r.skipped} already there` : '';
+      setMsg(`Done: ${r.added} documents added${skipped}. Chats in the "Atlas - Emergency" project can quote them.`);
     } catch (e: any) { setMsg(`Could not add them: ${String(e?.message || e)}`); } finally { setBusy(false); }
   };
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.back}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" testID="atlas-back" onPress={() => navigation.goBack()} style={styles.back}>
           <Icon name="arrow-left" size={SIZES.icon.md} color={colors.text} />
         </Pressable>
         <View style={[styles.badge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -129,7 +136,7 @@ export const AtlasWorkspaceScreen: React.FC = () => {
           </View>
         ))}
 
-        <Row testID="atlas-add-cards" icon="download" onPress={addCards} disabled={busy}
+        <Row testID="atlas-add-cards" icon="download" onPress={addCards} disabled={busy} busy={busy} live={!!msg}
           title={busy ? 'Adding…' : 'Give the AI the emergency cards'}
           sub={msg ?? 'Creates the "Atlas - Emergency" project with all cards and the Survival Manual so answers can quote them. Takes a minute.'} />
       </ScrollView>

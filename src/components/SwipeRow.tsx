@@ -25,7 +25,7 @@ export function SwipeRow({ actions, title, onPress, children, testID }: { action
       <Swipeable ref={swipe as never} overshootRight={false} renderRightActions={() => (
         <View style={styles.actions}>
           {shown.map((a) => (
-            <TouchableOpacity key={a.id} onPress={() => run(a)} accessibilityLabel={a.label} testID={`swipe-action-${a.id}`}
+            <TouchableOpacity key={a.id} onPress={() => run(a)} accessibilityRole="button" accessibilityLabel={a.label} testID={`swipe-action-${a.id}`}
               style={[styles.action, { backgroundColor: a.destructive ? colors.error : colors.surfaceLight }]}>
               <Icon name={a.icon} size={18} color={a.destructive ? colors.background : colors.text} />
               <Text style={[styles.actionText, { color: a.destructive ? colors.background : colors.text }]} numberOfLines={1}>{a.label}</Text>
@@ -33,21 +33,21 @@ export function SwipeRow({ actions, title, onPress, children, testID }: { action
           ))}
         </View>
       )}>
-        <Pressable onPress={onPress} onLongPress={() => setSheet(true)} delayLongPress={400} testID={testID} accessibilityHint="Swipe sideways or press and hold for more options">
+        <Pressable onPress={onPress} onLongPress={() => setSheet(true)} delayLongPress={400} testID={testID} accessibilityRole={onPress ? 'button' : undefined} accessibilityHint="Swipe sideways or press and hold for more options" accessibilityLabel={title ?? "List item"}>
           {children}
         </Pressable>
       </Swipeable>
       <Modal visible={sheet} transparent animationType="fade" onRequestClose={() => setSheet(false)}>
-        <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setSheet(false)} testID="row-sheet-backdrop">
-          <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+        <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setSheet(false)} accessible={false} testID="row-sheet-backdrop" accessibilityLabel="Close actions">
+          <View testID="row-sheet" style={[styles.sheet, { backgroundColor: colors.surface }]} onStartShouldSetResponder={() => true} accessibilityViewIsModal>
             {!!title && <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{title}</Text>}
             {actions.map((a) => (
-              <TouchableOpacity key={a.id} onPress={() => run(a)} accessibilityLabel={a.label} testID={`sheet-action-${a.id}`} style={styles.sheetRow}>
+              <TouchableOpacity key={a.id} onPress={() => run(a)} accessibilityRole="button" accessibilityLabel={a.label} testID={`sheet-action-${a.id}`} style={styles.sheetRow}>
                 <Icon name={a.icon} size={18} color={a.destructive ? colors.error : colors.primary} />
                 <Text style={[styles.sheetText, { color: a.destructive ? colors.error : colors.text }]}>{a.label}</Text>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity onPress={() => setSheet(false)} accessibilityLabel="Cancel" testID="sheet-cancel" style={styles.sheetRow}>
+            <TouchableOpacity onPress={() => setSheet(false)} accessibilityRole="button" accessibilityLabel="Cancel" testID="sheet-cancel" style={styles.sheetRow}>
               <Icon name="x" size={18} color={colors.textMuted} />
               <Text style={[styles.sheetText, { color: colors.textMuted }]}>Cancel</Text>
             </TouchableOpacity>

@@ -48,14 +48,19 @@ export function teamForDecision(session: Session): { teamId: string; task: strin
   return { teamId: team.id, task: decisionTask(session) };
 }
 
-/** The same people who sat at this table, the chair checking last. A table the person arranged has no ready preset. */
+/** The same people who sat at this table, taking turns: the chair writes first and the others review. A table the person arranged has no ready preset. */
 function teamFromTable(session: Session, presetId: string): Team | null {
   const chair = chairOfFormat(session.formatId);
   // A conclusion saved without its seats (an old or imported one) uses the format's own.
   const seated = (session.roles ?? formatById(session.formatId)!.roles('')).filter((r) => !r.human);
   if (seated.length < 2) return null;
-  const members = [...seated.filter((r) => r.id !== chair), ...seated.filter((r) => r.id === chair)]
-    .map((r) => ({ ...teamMember(r.name, r.persona, r.id === chair ? 'reviewer' : 'worker'), id: generateId() }));
+  const ordered = [...seated.filter((r) => r.id === chair), ...seated.filter((r) => r.id !== chair)];
+  const members = ordered.map((r, index) => ({
+    ...teamMember(r.name, index === 0
+      ? `${r.persona} Write the first full answer, then answer every finding and revise until the open points close.`
+      : `${r.persona} Review the draft against the task and the notes. Quote the exact passage for each finding and say what to change.`),
+    id: generateId(),
+  }));
   const now = new Date().toISOString();
-  return { id: generateId(), name: '', presetId, members, checks: [], roundLimit: 1, mode: 'parallel', createdAt: now, updatedAt: now };
+  return { id: generateId(), name: '', presetId, members, checks: [], roundLimit: 1, createdAt: now, updatedAt: now };
 }

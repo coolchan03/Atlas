@@ -9,10 +9,11 @@ import { TeamChatScreen } from './TeamChatScreen';
 export const ChatScreen: React.FC<object> = (props) => {
   const params = useRoute().params as { conversationId?: string; starter?: string } | undefined;
   const asked = params?.conversationId;
+  const conversationId = useChatStore((s) => asked ?? s.activeConversationId);
   const teamId = useChatStore((s) => {
-    const conv = s.conversations.find((c) => c.id === (asked ?? s.activeConversationId));
+    const conv = s.conversations.find((c) => c.id === conversationId);
     return conv && !conv.pinVerifier ? conv.teamId : undefined;
   });
   const team = useTeamStore((s) => (teamId ? s.teams.find((t) => t.id === teamId) : undefined));
-  return team && asked ? <TeamChatScreen conversationId={asked} team={team} starter={params?.starter} /> : <SoloChatScreen {...props} />;
+  return team && conversationId ? <TeamChatScreen conversationId={conversationId} team={team} starter={params?.starter} /> : <SoloChatScreen {...props} />;
 };

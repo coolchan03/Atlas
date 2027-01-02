@@ -980,7 +980,20 @@ describe('DownloadManagerScreen', () => {
     // (the falsy branch of `item.quantization &&` at line 423)
     // The size is shown without any quantization badge text
     expect(queryByText('Unknown')).toBeNull();
+    });
+
+  it('filter chips expose selected state and row actions expose button roles and labels', () => {
+    setupSingleModelState();
+    const view = render(<DownloadManagerScreen />);
+    expect(view.getByTestId('dm-filter-all').props.accessibilityRole).toBe('button');
+    expect(view.getByTestId('dm-filter-all').props.accessibilityState).toEqual({ selected: true });
+    expect(view.getByTestId('dm-filter-text').props.accessibilityState).toEqual({ selected: false });
+    const deleteButton = view.getAllByTestId('delete-model-button')[0];
+    expect(deleteButton.props.accessibilityRole).toBe('button');
+    expect(deleteButton.props.accessibilityLabel).toMatch(/^Delete /);
+    expect(view.getByTestId('back-button').props.accessibilityRole).toBe('button');
+    fireEvent.press(view.getByTestId('dm-filter-image'));
+    expect(view.getByTestId('dm-filter-image').props.accessibilityState).toEqual({ selected: true });
+    expect(view.getByTestId('dm-filter-all').props.accessibilityState).toEqual({ selected: false });
   });
-
-
 });

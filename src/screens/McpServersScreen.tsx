@@ -91,12 +91,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         <View style={styles.credentialBox} testID={`mcp-credential-needed-${server.id}`}>
           <Text style={[styles.note, { color: colors.error }]}>{need.note}</Text>
           {need.getKeyUrl ? (
-            <TouchableOpacity
-              style={styles.keyLink}
-              onPress={() => { void keyLink.open(need.getKeyUrl); }}
-              accessibilityRole="link"
-              testID={`mcp-get-key-${server.id}`}
-            >
+            <TouchableOpacity style={styles.keyLink} onPress={() => { void keyLink.open(need.getKeyUrl); }} accessibilityRole="link" accessibilityLabel={need.getKeyLabel ?? 'Get an API key'} testID={`mcp-get-key-${server.id}`} >
               <Icon name="external-link" size={15} color={colors.primary} />
               <Text style={[styles.note, { color: colors.primary }]}>{need.getKeyLabel ?? 'Get an API key'}</Text>
             </TouchableOpacity>
@@ -286,8 +281,9 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
   };
 
   const addGate = useActionGate({ screen: 'McpServers', action: 'add-remote-server', onPress: handleAdd, disabled: adding });
+  const jsonImportDisabled = adding || !jsonText.trim();
   const importGate = useActionGate({
-    screen: 'McpServers', action: 'add-remote-server', onPress: handleImport, disabled: adding || !jsonText.trim(),
+    screen: 'McpServers', action: 'add-remote-server', onPress: handleImport, disabled: jsonImportDisabled,
   });
   if (screenGuard.checked && !screenGuard.allowed) {
     return (
@@ -302,10 +298,10 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
     <SafeAreaView style={styles.container} edges={embedded ? [] : ['top', 'bottom']}>
       {!embedded && (
         <View style={styles.header}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle} numberOfLines={1}>MCP tool servers</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">MCP tool servers</Text>
           <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} testID="mcp-refresh-all">
             {refreshingAll ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="refresh-cw" size={18} color={colors.text} />}
           </TouchableOpacity>
@@ -323,10 +319,10 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
           <TextInput value={url} onChangeText={setUrl} placeholder="Address, https://example.com/mcp" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} keyboardType="url" accessibilityLabel="Server address" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="mcp-add-url" />
           <TextInput value={token} onChangeText={setToken} placeholder="Access token (if the server needs one)" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} secureTextEntry accessibilityLabel="Access token" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="mcp-add-token" />
           <View style={styles.actions}>
-            <TouchableOpacity style={[styles.primaryButton, adding && styles.buttonDisabled]} disabled={adding} onPress={addGate.onPress} testID="mcp-add-button" accessibilityRole="button" accessibilityLabel="Add and check server">
+            <TouchableOpacity style={[styles.primaryButton, adding && styles.buttonDisabled]} disabled={adding} onPress={addGate.onPress} testID="mcp-add-button" accessibilityRole="button" accessibilityLabel="Add and check server" accessibilityState={{ disabled: adding, busy: adding }}>
               {adding ? <ActivityIndicator size="small" color={colors.background} /> : <Text style={[styles.primaryButtonText, { color: colors.background }]}>Add and check</Text>}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.linkButton} onPress={() => setJsonOpen((v) => !v)} testID="mcp-json-toggle" accessibilityRole="button">
+            <TouchableOpacity style={styles.linkButton} onPress={() => setJsonOpen((v) => !v)} testID="mcp-json-toggle" accessibilityRole="button" accessibilityLabel={jsonOpen ? 'Hide JSON import' : 'Import from a JSON config'} accessibilityState={{ expanded: jsonOpen }}>
               <Text style={[styles.linkButtonText, { color: colors.primary }]}>{jsonOpen ? 'Hide JSON import' : 'Import from a JSON config'}</Text>
             </TouchableOpacity>
           </View>
@@ -337,8 +333,8 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
           <View style={styles.card} testID="mcp-json-card">
             <Text style={[styles.cardTitle, { color: colors.text }]}>Import servers from JSON</Text>
             <Text style={[styles.note, { color: colors.textSecondary }]}>Paste the mcpServers part of a Claude or OpenClaw config. Web (url) servers are added, and their custom headers are kept.{JSON_LOCAL_NOTE}</Text>
-            <TextInput value={jsonText} onChangeText={setJsonText} multiline placeholder={'{"mcpServers":{"my-server":{"url":"https://example.com/mcp"}}}'} placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.jsonInput, { color: colors.text, borderColor: colors.border }]} testID="mcp-json-input" />
-            <TouchableOpacity style={[styles.primaryButton, (adding || !jsonText.trim()) && styles.buttonDisabled]} disabled={adding || !jsonText.trim()} onPress={importGate.onPress} testID="mcp-json-import" accessibilityRole="button" accessibilityLabel="Import servers from JSON">
+            <TextInput value={jsonText} onChangeText={setJsonText} multiline placeholder={'{"mcpServers":{"my-server":{"url":"https://example.com/mcp"}}}'} placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="MCP server config JSON" style={[styles.input, styles.jsonInput, { color: colors.text, borderColor: colors.border }]} testID="mcp-json-input" />
+            <TouchableOpacity style={[styles.primaryButton, jsonImportDisabled && styles.buttonDisabled]} disabled={jsonImportDisabled} onPress={importGate.onPress} testID="mcp-json-import" accessibilityRole="button" accessibilityLabel="Import servers from JSON" accessibilityState={{ disabled: jsonImportDisabled, busy: adding }}>
               <Text style={[styles.primaryButtonText, { color: colors.background }]}>Import servers</Text>
             </TouchableOpacity>
             <ActionGateNotice message={importGate.notice} testID="mcp-json-gate" />

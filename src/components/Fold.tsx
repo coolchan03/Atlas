@@ -10,7 +10,7 @@ export function Fold({ title, children, defaultOpen = false, testID }: { title: 
   const [open, setOpen] = useState(defaultOpen);
   return (
     <View testID={testID}>
-      <TouchableOpacity onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={testID ? `${testID}-toggle` : undefined} style={styles.row}>
+      <TouchableOpacity onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={testID ? `${testID}-toggle` : undefined} style={styles.row} accessibilityLabel={title}>
         <Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.primary} />
         <Text style={[styles.title, { color: colors.primary }]}>{title}</Text>
       </TouchableOpacity>

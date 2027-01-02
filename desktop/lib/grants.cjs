@@ -27,8 +27,8 @@ const IGNORED_KEYS = new Set(['approved', 'enabled', 'grantId', 'id']);
 /** Actions the native host can approve. Keep in step with the IPC endpoints that call authorize(). */
 const ACTIONS = new Set([
   'shell:run', 'shell:start',
-  'screen:look', 'screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag',
-  'screen:launch', 'screen:focus', 'screen:wait', 'screen:window', 'screen:clipboard', 'screen:frame',
+  'screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag',
+  'screen:launch', 'screen:focus', 'screen:window', 'screen:clipboard', 'screen:frame',
   'file:open', 'mail:send', 'vscode:open', 'voice:start',
   'connected:save', 'connected:remove', 'ocr:provision',
 ]);

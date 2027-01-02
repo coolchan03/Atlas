@@ -110,15 +110,30 @@ export const SettingsScreen: React.FC = () => {
         </View>
       )}
       <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
-        <TextInput
-          testID="settings-search"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search settings"
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Search settings"
-          style={[styles.search, { color: colors.text, borderColor: colors.border }]}
-        />
+        <View style={styles.searchWrap}>
+          <TextInput
+            testID="settings-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search settings"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Search settings"
+            returnKeyType="search"
+            autoCorrect={false}
+            style={[styles.search, { color: colors.text, borderColor: colors.border }]}
+          />
+          {!!query && (
+            <TouchableOpacity
+              testID="settings-search-clear"
+              accessibilityRole="button"
+              accessibilityLabel="Clear settings search"
+              onPress={() => setQuery('')}
+              style={styles.searchClear}
+            >
+              <Icon name="x" size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
         {!searching && <SettingsPresetsCard />}
         {!searching && (
           <TouchableOpacity
@@ -180,15 +195,15 @@ export const SettingsScreen: React.FC = () => {
         {__DEV__ && (
           <AnimatedEntry index={11} staggerMs={40} trigger={focusTrigger}>
             <View style={styles.devButtonGroup}>
-              <TouchableOpacity style={styles.devButton} onPress={handleResetOnboarding}>
+              <TouchableOpacity style={styles.devButton} onPress={handleResetOnboarding} accessibilityRole="button" accessibilityLabel="Reset onboarding" testID="settings-dev-reset-onboarding">
                 <Icon name="rotate-ccw" size={14} color={colors.textMuted} />
                 <Text style={styles.devButtonText}>Reset Onboarding</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.devButton} onPress={resetChecklist}>
+              <TouchableOpacity style={styles.devButton} onPress={resetChecklist} accessibilityRole="button" accessibilityLabel="Reset onboarding checklist" testID="settings-dev-reset-checklist">
                 <Icon name="list" size={14} color={colors.textMuted} />
                 <Text style={styles.devButtonText}>Reset Onboarding Checklist</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.devButton} onPress={() => setShowDebugLogs(true)}>
+              <TouchableOpacity style={styles.devButton} onPress={() => setShowDebugLogs(true)} accessibilityRole="button" accessibilityLabel="Open debug logs" testID="settings-dev-debug-logs">
                 <Icon name="terminal" size={14} color={colors.textMuted} />
                 <Text style={styles.devButtonText}>Debug Logs</Text>
               </TouchableOpacity>
@@ -212,7 +227,9 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   title: { ...TYPOGRAPHY.h2, color: colors.text },
   scrollView: { flex: 1 },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
-  search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48, marginBottom: SPACING.md },
+  searchWrap: { position: 'relative' as const, marginBottom: SPACING.md },
+  search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingRight: SPACING.xxl, minHeight: SIZES.touchTarget },
+  searchClear: { position: 'absolute' as const, right: 0, top: 0, bottom: 0, width: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   advancedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, minHeight: 48 },
   advancedToggleText: { ...TYPOGRAPHY.meta },
   navSection: {
@@ -238,12 +255,12 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, fontWeight: '400' as const, color: colors.text },
-  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
+  navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: SPACING.xxs },
   devButton: {
     flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const,
     gap: SPACING.sm, paddingVertical: SPACING.md, marginTop: SPACING.lg, minHeight: 48,
     borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' as const, borderRadius: 6,
   },
-  devButtonGroup: { gap: 12 },
+  devButtonGroup: { gap: SPACING.md },
   devButtonText: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
 });

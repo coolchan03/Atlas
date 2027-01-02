@@ -62,7 +62,7 @@ export const ChatStatusStrip: React.FC<ChatStatusStripProps> = (props) => {
     if (announcedRef.current === stageKey) return;
     announcedRef.current = stageKey;
     if (Platform.OS === 'ios' && typeof AccessibilityInfo.announceForAccessibility === 'function') {
-      AccessibilityInfo.announceForAccessibility(`${stage.label}${stage.detail ? `, ${stage.detail}` : ''}`);
+      AccessibilityInfo.announceForAccessibility(stage.detail ? `${stage.label}, ${stage.detail}` : stage.label);
     }
   }, [stage, stageKey]);
 
@@ -126,9 +126,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
   label: { ...TYPOGRAPHY.bodySmall, flexShrink: 1 },
   detail: { ...TYPOGRAPHY.meta, flexShrink: 1, flex: 1, minWidth: 0 },
-  pauseButton: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.sm, minHeight: SIZES.touchTarget },
+  pauseButton: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.sm, minHeight: SIZES.touchTarget },
   pauseText: { ...TYPOGRAPHY.meta },
   elapsed: { ...TYPOGRAPHY.meta, marginLeft: 'auto' },
-  detailsButton: { width: 36, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  detailsButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   details: { paddingBottom: SPACING.xs },
 });

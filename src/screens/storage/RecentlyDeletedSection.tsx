@@ -3,7 +3,8 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Card } from '../../components';
 import { useTheme } from '../../theme';
 import { restoreFromTrash, trashItemRecoverable, TRASH_DAYS, useTrash } from '../../trash/trash';
-import { FONT_SIZE } from '../../constants';
+import { FONT_SIZE, SPACING } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 /** Chats, courses, projects and agents deleted in the last days, with Restore. Protected and private items are never listed (their deletion is permanent). */
 export const RecentlyDeletedSection: React.FC = () => {
@@ -21,7 +22,7 @@ export const RecentlyDeletedSection: React.FC = () => {
       {items.map((i) => {const allowed=trashItemRecoverable(i);const label=allowed?i.title:'Restricted item';return (
         <View key={i.id} style={styles.row} testID={`trash-${i.id}`}>
           <Text style={[styles.grow, { color: colors.text }]} numberOfLines={1}>{KIND_LABEL[i.kind]}: {label}</Text>
-          <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={!allowed} accessibilityLabel={`Restore ${label}`} testID={`trash-restore-${i.id}`}
+          <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={!allowed} accessibilityState={{ disabled: !allowed }} accessibilityLabel={`Restore ${label}`} testID={`trash-restore-${i.id}`}
             onPress={() => { const why = restoreFromTrash(i.id); if (why) Alert.alert('Not restored', why); }}>
             <Text style={{ color: colors.primary }}>Restore</Text>
           </TouchableOpacity>
@@ -38,10 +39,10 @@ export const RecentlyDeletedSection: React.FC = () => {
 const KIND_LABEL = { chat: 'Chat', course: 'Course', project: 'Project', agent: 'Agent' } as const;
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 16, marginBottom: 12 },
+  card: { marginHorizontal: SPACING.lg, marginBottom: SPACING.md },
   title: { fontSize: FONT_SIZE.subtitle },
-  note: { marginTop: 4, marginBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  note: { marginTop: SPACING.xs, marginBottom: SPACING.xs + SPACING.xxs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: SIZES.touchTarget },
   grow: { flex: 1 },
-  button: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  button: { minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACING.xs + SPACING.xxs },
 });

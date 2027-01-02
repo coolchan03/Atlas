@@ -1,5 +1,4 @@
 import { logIgnored } from '../utils/logIgnored';
-
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { matchChats } from '../chats/chatSearch';
 import { hasChatFilters } from '../chats/chatFilters';
@@ -7,7 +6,7 @@ import { useChatListFilters } from '../chats/useChatListFilters';
 import { ChatSearchFilters } from '../chats/ChatSearchFilters';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useWideLayout } from '../hooks/useWideLayout';
-import { View, Text, FlatList, TouchableOpacity, Platform, Modal, TextInput, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, Platform, TextInput, StyleSheet } from 'react-native';
 import { unlockChat, onProtectedChatsRelocked } from '../stores/encryptedChatStorage';
 import { useChatOptions } from '../components/ChatOptions';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
@@ -28,8 +27,10 @@ import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ChatsListScreen.styles';
-import { SPACING , FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY } from '../constants';
 import { startCodingChat } from '../chats/startCodingChat';
+import { ChatsVaultModal } from '../chats/ChatsVaultModal';
+import { ContextMenu } from '../windowsHost/ContextMenu';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
 import { ChatsEmptyState } from './ChatsEmptyState';
 import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
@@ -54,7 +55,7 @@ import { decideDraftRecovery } from '../chats/draftRecovery';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { DuplicateChatsBanner } from '../chats/DuplicateChatsBanner';
 import { formatChatDate } from '../utils/formatChatDate';
-import { scrim } from '../design/hues';
+import { SIZES } from '../design/tokens';
 import { useShellNav } from '../design/useShellNav';
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ChatsTab'>,
@@ -120,6 +121,8 @@ function ProjectFolderRow({ row, open, selecting, picked, showingArchived, style
     <View style={[styles.chatItem, { gap: SPACING.sm, borderWidth: BORDER, borderColor: colors.border }]}>
       <TouchableOpacity testID={`project-chat-folder-${row.projectId}`} style={staticStyles.folderMain}
         accessibilityRole="button" accessibilityLabel={row.locked ? 'Locked project' : `${row.name}, ${row.count} ${row.count === 1 ? 'chat' : 'chats'}. Open project`}
+        accessibilityHint={row.locked ? undefined : 'Press and hold to select'}
+        accessibilityState={selecting ? { selected: picked } : undefined}
         onPress={onPress} onLongPress={onLongPress}>
         <Icon name={icon} size={21} color={colors.primary} testID={`project-chat-folder-icon-${row.projectId}`} />
         <View style={staticStyles.h1}>
@@ -137,6 +140,7 @@ function ProjectFolderRow({ row, open, selecting, picked, showingArchived, style
         ? <Icon name={picked ? 'check-circle' : 'circle'} size={18} color={picked ? colors.primary : colors.textMuted} testID={`project-chat-folder-check-${row.projectId}`} />
         : (
           <TouchableOpacity onPress={onToggle} accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} chats in ${row.name}`}
+            accessibilityState={{ expanded: open }}
             testID={`project-chat-folder-expand-${row.projectId}`} style={staticStyles.h4} hitSlop={8}>
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.textMuted} />
           </TouchableOpacity>
@@ -166,26 +170,34 @@ export const ChatsListScreen: React.FC = () => {
   const [vaultPrompt, setVaultPrompt] = useState(false);
   const [vaultPin, setVaultPin] = useState('');
   const [vaultError, setVaultError] = useState('');
+  const [vaultBusy, setVaultBusy] = useState(false);
   useEffect(() => onProtectedChatsRelocked(() => setVaultOpen(false)), [setVaultOpen]);
   // Chats still titled by the start of their first message get a real name when the list is opened (only while the AI is free).
   useEffect(() => { try { void require('../services/autoChatTitle').nameChatsInBackground(); } catch (skippedError) { /* naming is optional */ logIgnored('ChatsListScreen.tsx line 69')(skippedError); } }, [focusTrigger]);
+  const closeVault = () => { if (vaultBusy) return; setVaultPrompt(false); setVaultError(''); };
   /** Opens the hidden vault: unlocks every locked chat that uses this PIN. */
   const openVault = async () => {
-    const wait = await pinWaitRemaining('chat');
-    if (wait > 0) { setVaultError(`Too many wrong PINs. Try again in ${formatWait(wait)}.`); return; }
-    let opened = 0;
-    for (const chat of useChatStore.getState().conversations.filter(c => c.pinVerifier)) {
-      try { await unlockChat(chat.id, vaultPin); opened++; } catch (skippedError) { /* other PIN */ logIgnored('ChatsListScreen.tsx line 76')(skippedError); }
+    if (vaultBusy || vaultPin.length < 4) return;
+    setVaultBusy(true);
+    try {
+      const wait = await pinWaitRemaining('chat');
+      if (wait > 0) { setVaultError(`Too many wrong PINs. Try again in ${formatWait(wait)}.`); return; }
+      let opened = 0;
+      for (const chat of useChatStore.getState().conversations.filter(c => c.pinVerifier)) {
+        try { await unlockChat(chat.id, vaultPin); opened++; } catch (skippedError) { /* other PIN */ logIgnored('ChatsListScreen.tsx line 76')(skippedError); }
+      }
+      setVaultPin('');
+      if (!opened) {
+        // Same answer for "no chats" and "wrong PIN", so the vault cannot be probed.
+        const next = await recordPinFailure('chat');
+        setVaultError(next > 0 ? `Nothing opened. Wait ${formatWait(next)}.` : 'Nothing opened with that PIN.');
+        return;
+      }
+      await recordPinSuccess('chat');
+      setVaultError(''); setVaultPrompt(false); setVaultOpen(true);
+    } finally {
+      setVaultBusy(false);
     }
-    setVaultPin('');
-    if (!opened) {
-      // Same answer for "no chats" and "wrong PIN", so the vault cannot be probed.
-      const next = await recordPinFailure('chat');
-      setVaultError(next > 0 ? `Nothing opened. Wait ${formatWait(next)}.` : 'Nothing opened with that PIN.');
-      return;
-    }
-    await recordPinSuccess('chat');
-    setVaultError(''); setVaultPrompt(false); setVaultOpen(true);
   };
   const { projects, getProject } = useProjectStore();
   const [expandedProjectIds, setExpandedProjectIds] = useState<string[]>([]);
@@ -300,44 +312,44 @@ export const ChatsListScreen: React.FC = () => {
     }
   };
 
-
-
-
-
   const renderChat = ({ item, index, nested = false }: { item: Conversation; index: number; nested?: boolean }) => {
     const project = item.projectId ? getProject(item.projectId) : null;
     const title = item.pinVerifier ? 'Locked conversation' : item.title;
     const selected = selecting && picked.has(item.id);
     const label = [title, item.isPrivate ? 'incognito' : '', project ? ['project', project.name].join(' ') : '', selected ? 'selected' : ''].filter(Boolean).join(', ');
 
-    return (
+    const row = (
       <Swipeable enabled={!selecting} overshootRight={false} renderRightActions={() => <ChatSwipeActions chat={item} index={index} onDelete={chatOptions.confirmDelete} onMore={chatOptions.open} />}>
-        <AnimatedListItem
-          index={index}
-          trigger={focusTrigger}
-          style={[styles.chatItem, nested && { marginLeft: SPACING.lg }]}
-          onPress={() => handleChatPress(item)}
-          onLongPress={() => { if (!selecting) startSelecting(item.id); }}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          testID={`conversation-item-${index}`}
-        >
-          <ChatRowContent item={item} nested={nested} project={project} styles={styles} colors={colors} />
-          {!!item.isPinned && <Icon name="star" size={15} color={colors.primary} />}
-          {selecting
-            ? <Icon name={picked.has(item.id) ? 'check-circle' : 'circle'} size={20} color={picked.has(item.id) ? colors.primary : colors.textMuted} testID={`conversation-check-${index}`} />
-            : (
-              <View style={staticStyles.rowActions}>
-                <TouchableOpacity testID={`conversation-more-${index}`} accessibilityRole="button" accessibilityLabel={`More options for ${title}`} style={staticStyles.h4} hitSlop={8}
-                  onPress={(event) => { event?.stopPropagation?.(); chatOptions.open(item); }}>
-                  <Icon name="more-vertical" size={20} color={colors.textMuted} />
-                </TouchableOpacity>
-                <Icon name="chevron-right" size={20} color={colors.textMuted} />
-              </View>
-            )}
-        </AnimatedListItem>
+        <View style={[styles.chatItem, nested && { marginLeft: SPACING.lg }]} testID={`conversation-row-${index}`}>
+          <AnimatedListItem
+            index={index}
+            trigger={focusTrigger}
+            style={staticStyles.chatMain}
+            onPress={() => handleChatPress(item)}
+            onLongPress={() => { if (!selecting) startSelecting(item.id); }}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ selected }}
+            accessibilityHint={selecting ? undefined : 'Press and hold to select'}
+            testID={`conversation-item-${index}`}
+          >
+            <ChatRowContent item={item} nested={nested} project={project} styles={styles} colors={colors} />
+            {!!item.isPinned && <Icon name="star" size={15} color={colors.primary} testID={`conversation-pin-${index}`} />}
+            {selecting ? <Icon name={picked.has(item.id) ? 'check-circle' : 'circle'} size={20} color={picked.has(item.id) ? colors.primary : colors.textMuted} testID={`conversation-check-${index}`} /> : null}
+          </AnimatedListItem>
+          {!selecting && (
+            <View style={staticStyles.rowActions}>
+              <TouchableOpacity testID={`conversation-more-${index}`} accessibilityRole="button" accessibilityLabel={`More options for ${title}`} accessibilityHint="Opens chat actions" style={staticStyles.h4}
+                onPress={(event) => { event?.stopPropagation?.(); chatOptions.open(item); }}>
+                <Icon name="more-vertical" size={20} color={colors.textMuted} />
+              </TouchableOpacity>
+              <Icon name="chevron-right" size={20} color={colors.textMuted} />
+            </View>
+          )}
+        </View>
       </Swipeable>
     );
+    return <ContextMenu testID={`conversation-context-menu-${index}`} items={() => chatOptions.contextMenuItems(item)}>{row}</ContextMenu>;
   };
 
   // The search runs once the typing pauses, and only again when the chats or the words change (not on every unrelated render).
@@ -374,7 +386,7 @@ export const ChatsListScreen: React.FC = () => {
         hideLocked={hideLocked}
         searchOpen={searchOpen}
         onCloseVault={() => setVaultOpen(false)}
-        onOpenVaultPrompt={() => { setVaultError(''); setVaultPin(''); setVaultPrompt(true); }}
+        onOpenVaultPrompt={() => { setVaultError(''); setVaultPin(''); setVaultBusy(false); setVaultPrompt(true); }}
         onToggleSearch={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); }}
         onNewChat={() => handleNewChat()}
         onNewCoding={handleNewCodingChat}
@@ -384,9 +396,17 @@ export const ChatsListScreen: React.FC = () => {
 
       {searchOpen && (
         <View style={[staticStyles.h5, { marginHorizontal: SPACING.lg, borderColor: colors.border, backgroundColor: colors.surface }]}>
-          <TextInput autoFocus value={searchText} onChangeText={setSearchText}
-            testID="search-chats-input" placeholder="Search chats and projects" accessibilityLabel="Search chats and projects"
-            placeholderTextColor={colors.textMuted} style={[staticStyles.h6, { color: colors.text }]} />
+          <View style={staticStyles.searchRow}>
+            <TextInput autoFocus value={searchText} onChangeText={setSearchText}
+              testID="search-chats-input" placeholder="Search chats and projects" accessibilityLabel="Search chats and projects"
+              placeholderTextColor={colors.textMuted} style={[staticStyles.h6, staticStyles.searchInput, { color: colors.text }]}
+              returnKeyType="search" autoCorrect={false} />
+            {!!searchText && (
+              <TouchableOpacity testID="clear-chats-search" accessibilityRole="button" accessibilityLabel="Clear chat search" style={staticStyles.h14} onPress={clearSearch}>
+                <Icon name="x" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            )}
+          </View>
           <ChatSearchFilters filters={chatFilterState.chatFilters} onChange={chatFilterState.setChatFilters} projects={chatFilterState.choices.projects} agents={chatFilterState.choices.agents} />
         </View>
       )}
@@ -401,7 +421,7 @@ export const ChatsListScreen: React.FC = () => {
               ? <ProjectFolderRow row={item} open={searchExpanded.has(item.projectId)} selecting={selecting} picked={pickedProjects.has(item.projectId)} showingArchived={showArchived} styles={styles} colors={colors} onPress={() => onFolderPress(item)} onToggle={() => onFolderToggle(item, searchExpanded.has(item.projectId))} onLongPress={() => { if (!selecting && !item.locked) startSelectingProject(item.projectId); }} onArchive={() => archiveVisibleFolder(sortedConversations, item.projectId)} />
               : renderChat({ item: item.conversation, index, nested: item.nested });
             const heading = headings.get(item.id);
-            return heading ? <><Text style={[staticStyles.heading, { color: colors.textMuted }]} testID="chat-list-heading">{heading}</Text>{row}</> : row;
+            return heading ? <><Text style={[staticStyles.heading, { color: colors.textMuted }]} accessibilityRole="header" testID="chat-list-heading">{heading}</Text>{row}</> : row;
           }}
           keyExtractor={(item) => item.id}
           contentContainerStyle={[styles.list, wide.column]}
@@ -423,19 +443,8 @@ export const ChatsListScreen: React.FC = () => {
           <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" style={staticStyles.fabInAnchor} />
         </AttachStep>
       )}
-      <Modal visible={vaultPrompt} transparent animationType="fade" onRequestClose={() => setVaultPrompt(false)}>
-        <View style={staticStyles.h7}>
-          <View style={[staticStyles.h8, { backgroundColor: colors.surface }]}>
-            <Text style={[staticStyles.h9, { color: colors.text }]}>Enter PIN</Text>
-            <TextInput value={vaultPin} onChangeText={v => setVaultPin(v.replace(/\D/g, '').slice(0, 12))} placeholder="4–12 digits" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" autoFocus style={[staticStyles.h10, { color: colors.text, borderColor: colors.border }]} accessibilityLabel="Vault PIN" />
-            {!!vaultError && <Text style={{ color: colors.error }}>{vaultError}</Text>}
-            <View style={staticStyles.h11}>
-              <TouchableOpacity testID="vault-cancel" accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => setVaultPrompt(false)} style={staticStyles.h13}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity testID="vault-open" accessibilityRole="button" accessibilityLabel="Open vault" accessibilityState={{ disabled: vaultPin.length < 4 }} disabled={vaultPin.length < 4} onPress={openVault} style={staticStyles.h13}><Text style={[staticStyles.h12, { color: colors.primary }]}>Open</Text></TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <ChatsVaultModal visible={vaultPrompt} pin={vaultPin} error={vaultError} busy={vaultBusy}
+        onPin={setVaultPin} onClose={closeVault} onOpen={() => { void openVault(); }} />
       {chatOptions.element}
       <CustomAlert
         visible={alertState.visible}
@@ -472,24 +481,20 @@ export const ChatsListScreen: React.FC = () => {
 
 /** One pixel borders and the dim layer behind dialogs. */
 const BORDER = 1;
-const SCRIM = scrim(0.55);
 const staticStyles = StyleSheet.create({
   heading: { ...TYPOGRAPHY.meta, paddingVertical: SPACING.xs },
-  folderMain: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, minWidth: 0 },
+  chatMain: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, minWidth: 0 },
+  folderMain: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, minWidth: 0, minHeight: SIZES.touchTarget },
+  searchRow: { flexDirection: 'row' as const, alignItems: 'center' as const },
+  searchInput: { flex: 1 },
   h1: { flex: 1 },
   titleRow: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
   titleText: { flexShrink: 1 },
   rowActions: { flexDirection: 'row' as const, alignItems: 'center' as const },
   h4: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
+  h14: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   h5: { marginTop: 10, marginBottom: 8, borderWidth: 1, borderRadius: 9 },
   h6: { paddingHorizontal: 13, paddingVertical: 10, minHeight: 48 },
-  h7: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: SCRIM },
-  h8: { padding: 20, borderRadius: 14, gap: 14 },
-  h9: { fontSize: FONT_SIZE.title, fontWeight: '400' },
-  h10: { borderWidth: 1, padding: 12, borderRadius: 8 },
-  h11: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
-  h12: { fontWeight: '400' },
-  h13: { minWidth: 64, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 8 },
   fabAnchor: { position: 'absolute' as const, right: 20, bottom: 20, width: 56, height: 56, zIndex: 20, elevation: 20, alignItems: 'center' as const, justifyContent: 'center' as const },
   fabInAnchor: { position: 'relative' as const, right: 0, bottom: 0, width: 56, height: 56 },
 });

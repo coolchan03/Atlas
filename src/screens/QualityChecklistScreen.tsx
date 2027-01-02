@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Clipboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWideLayout } from '../hooks/useWideLayout';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -32,6 +34,7 @@ const formatMs = (ms: number): string => (ms < 1000 ? `${ms} ms` : `${(ms / 1000
 
 /** Runs automated tests for the main features on this device and shows what passed, failed or was skipped. */
 export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: Check[] }> = ({ checks, reviewSuite }) => {
+  const wide = useWideLayout();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [results, setResults] = useState<CheckResult[]>([]);
@@ -101,7 +104,7 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScreenHeader title="Feature tests" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, wide.column]}>
         <View style={styles.artWrap}>
           <ShellyArt size={96} variant={shellyVariant} testID="shelly-review-art" />
         </View>
@@ -136,7 +139,7 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
         {results.map((r) => (
           <Card key={r.id} style={styles.card} testID={`quality-check-${r.id}`}>
             <View style={styles.head}>
-              <Icon name={ICON[r.status]} size={18} color={colorFor(r.status)} />
+              <Icon name={ICON[r.status]} size={18} color={colorFor(r.status)} accessibilityLabel={statusWord(r.status)} />
               <Text style={styles.name}>{r.name}</Text>
               <Text style={styles.time} testID={`quality-check-${r.id}-time`}>{formatMs(r.ms)}</Text>
             </View>
@@ -167,6 +170,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   name: { ...TYPOGRAPHY.h3, color: colors.text, flex: 1 },
   time: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
   detail: { color: colors.textSecondary },
-  copyButton: { alignSelf: 'flex-start' as const, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 44, justifyContent: 'center' as const },
+  copyButton: { alignSelf: 'flex-start' as const, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   copyText: { ...TYPOGRAPHY.body, color: colors.text },
 });

@@ -40,7 +40,7 @@ export function MemoryCompressor() {
   };
   const undo = () => { if (before) useAboutMe.getState().setMemories(before); setBefore(null); setStatus('Your earlier facts are back.'); };
   const link = ([label, testID]: [string, string], onPress: () => void, disabled = false) => (
-    <TouchableOpacity accessibilityRole="button" testID={testID} onPress={onPress} disabled={disabled} style={styles.link}>
+    <TouchableOpacity accessibilityRole="button" testID={testID} onPress={onPress} disabled={disabled} style={styles.link} accessibilityLabel={label}>
       <Text style={[TYPOGRAPHY.body, { color: disabled ? colors.textMuted : colors.primary }]}>{label}</Text>
     </TouchableOpacity>
   );

@@ -51,7 +51,10 @@ export const PulsatingIcon: React.FC<PulsatingIconProps> = ({ onPress }) => {
   return (
     <TouchableOpacity
       onPress={onPress}
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      accessibilityRole="button"
+      accessibilityLabel="Open Atlantis setup tips"
+      accessibilityHint="Shows the remaining setup steps"
+      hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
       style={styles.container}
     >
       <Animated.View

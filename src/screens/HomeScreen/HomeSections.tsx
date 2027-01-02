@@ -103,10 +103,12 @@ export const HomeTasksSection: React.FC<{ navigation: Nav }> = ({ navigation }) 
   const open = unfinishedTasks(tasks);
   if (!open.length) return null;
   const label = (t: (typeof open)[number]) => {
-    if (t.status === 'failed') return `Failed${t.error ? `: ${t.error}` : ''}`;
+    if (t.status === 'failed') return t.error ? `Failed: ${t.error}` : 'Failed';
     if (t.status === 'interrupted') return 'Stopped when the app closed. Open to retry';
     const pct = progressPercent(t);
-    return `${t.status === 'queued' ? 'Waiting' : 'Running'}${pct !== null ? `, ${pct}%` : t.stage ? `: ${t.stage}` : ''}`;
+    const state = t.status === 'queued' ? 'Waiting' : 'Running';
+    if (pct !== null) return `${state}, ${pct}%`;
+    return t.stage ? `${state}: ${t.stage}` : state;
   };
   return (
     <Card testID="home-tasks">
@@ -146,11 +148,11 @@ export const HomeReviewNotice: React.FC<{ onReview: () => void }> = ({ onReview 
   if (!notice) return null;
   return (
     <Card testID="home-review-banner">
-      <Text style={[styles.itemTitle, { color: colors.text }]}>Home layout was updated</Text>
+      <Text accessibilityRole="header" style={[styles.itemTitle, { color: colors.text }]}>Home layout was updated</Text>
       <Text style={[styles.itemSub, { color: colors.textSecondary }]}>Check the section order and what is shown. You can change it in Customize.</Text>
       <View style={styles.linkRow}>
-        <Pressable testID="home-review-open" onPress={onReview} accessibilityRole="button" style={styles.linkBtn}><Text style={[styles.link, { color: colors.primary }]}>Review sections</Text></Pressable>
-        <Pressable testID="home-review-dismiss-banner" onPress={dismiss} accessibilityRole="button" style={styles.linkBtn}><Text style={[styles.link, { color: colors.textSecondary }]}>Dismiss</Text></Pressable>
+        <Pressable testID="home-review-open" onPress={onReview} accessibilityRole="button" accessibilityLabel="Review Home sections" style={styles.linkBtn}><Text style={[styles.link, { color: colors.primary }]}>Review sections</Text></Pressable>
+        <Pressable testID="home-review-dismiss-banner" onPress={dismiss} accessibilityRole="button" accessibilityLabel="Dismiss Home layout update" style={styles.linkBtn}><Text style={[styles.link, { color: colors.textSecondary }]}>Dismiss</Text></Pressable>
       </View>
     </Card>
   );
@@ -182,14 +184,14 @@ export const HomeCustomizePanel: React.FC<{ onDone: () => void }> = ({ onDone })
       {!!layout.reviewNotice && (
         <View style={[styles.notice, { borderColor: colors.border, backgroundColor: colors.surfaceHover }]} testID="home-review-notice">
           <Text style={[styles.itemSub, styles.flex, { color: colors.text }]}>Saved layout reviewed? Hidden sections now sit in their own tray, and arrows move visible sections only.</Text>
-          <Pressable testID="home-review-dismiss" onPress={dismissReview} accessibilityRole="button" style={styles.linkBtn}><Text style={[styles.link, { color: colors.primary }]}>Dismiss</Text></Pressable>
+          <Pressable testID="home-review-dismiss" onPress={dismissReview} accessibilityRole="button" accessibilityLabel="Dismiss Home layout notice" style={styles.linkBtn}><Text style={[styles.link, { color: colors.primary }]}>Dismiss</Text></Pressable>
         </View>
       )}
       <View style={styles.panelActions}>
-        <Pressable testID="home-undo" disabled={!previous} onPress={undo} accessibilityRole="button" accessibilityState={{ disabled: !previous }} style={styles.linkBtn}>
+        <Pressable testID="home-undo" disabled={!previous} onPress={undo} accessibilityRole="button" accessibilityLabel="Undo Home layout change" accessibilityState={{ disabled: !previous }} style={styles.linkBtn}>
           <Text style={[styles.link, { color: previous ? colors.primary : colors.textDisabled }]}>Undo</Text>
         </Pressable>
-        <Pressable testID="home-customize-reset" onPress={reset} accessibilityRole="button" style={styles.linkBtn}>
+        <Pressable testID="home-customize-reset" onPress={reset} accessibilityRole="button" accessibilityLabel="Back to the default Home" style={styles.linkBtn}>
           <Text style={[styles.link, { color: colors.primary }]}>Back to the default Home</Text>
         </Pressable>
       </View>
@@ -202,16 +204,16 @@ export const HomeCustomizePanel: React.FC<{ onDone: () => void }> = ({ onDone })
           </View>
           <Text style={[styles.itemSub, { color: colors.textSecondary }]}>{def(id).hint}</Text>
           <View style={styles.rowActions}>
-            <Pressable testID={`home-top-${id}`} disabled={i === 0} onPress={() => setLayout(moveHomeSectionTo(layout, id, 'top'))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} to the top`} style={styles.iconBtn}>
+            <Pressable testID={`home-top-${id}`} disabled={i === 0} onPress={() => setLayout(moveHomeSectionTo(layout, id, 'top'))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} to the top`} accessibilityState={{ disabled: i === 0 }} style={styles.iconBtn}>
               <Icon name="chevrons-up" size={SIZES.icon.sm} color={i === 0 ? colors.textDisabled : colors.textSecondary} />
             </Pressable>
-            <Pressable testID={`home-up-${id}`} disabled={i === 0} onPress={() => setLayout(moveHomeSection(layout, id, -1))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} up`} style={styles.iconBtn}>
+            <Pressable testID={`home-up-${id}`} disabled={i === 0} onPress={() => setLayout(moveHomeSection(layout, id, -1))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} up`} accessibilityState={{ disabled: i === 0 }} style={styles.iconBtn}>
               <Icon name="arrow-up" size={SIZES.icon.sm} color={i === 0 ? colors.textDisabled : colors.textSecondary} />
             </Pressable>
-            <Pressable testID={`home-down-${id}`} disabled={i === visible.length - 1} onPress={() => setLayout(moveHomeSection(layout, id, 1))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} down`} style={styles.iconBtn}>
+            <Pressable testID={`home-down-${id}`} disabled={i === visible.length - 1} onPress={() => setLayout(moveHomeSection(layout, id, 1))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} down`} accessibilityState={{ disabled: i === visible.length - 1 }} style={styles.iconBtn}>
               <Icon name="arrow-down" size={SIZES.icon.sm} color={i === visible.length - 1 ? colors.textDisabled : colors.textSecondary} />
             </Pressable>
-            <Pressable testID={`home-bottom-${id}`} disabled={i === visible.length - 1} onPress={() => setLayout(moveHomeSectionTo(layout, id, 'bottom'))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} to the bottom`} style={styles.iconBtn}>
+            <Pressable testID={`home-bottom-${id}`} disabled={i === visible.length - 1} onPress={() => setLayout(moveHomeSectionTo(layout, id, 'bottom'))} accessibilityRole="button" accessibilityLabel={`Move ${def(id).title} to the bottom`} accessibilityState={{ disabled: i === visible.length - 1 }} style={styles.iconBtn}>
               <Icon name="chevrons-down" size={SIZES.icon.sm} color={i === visible.length - 1 ? colors.textDisabled : colors.textSecondary} />
             </Pressable>
           </View>
@@ -219,7 +221,7 @@ export const HomeCustomizePanel: React.FC<{ onDone: () => void }> = ({ onDone })
       ))}
       {hidden.length > 0 && (
         <View style={[styles.tray, { borderColor: colors.border }]} testID="home-hidden-sections">
-          <Text style={[styles.trayTitle, { color: colors.textSecondary }]}>Hidden sections</Text>
+          <Text accessibilityRole="header" style={[styles.trayTitle, { color: colors.textSecondary }]}>Hidden sections</Text>
           {hidden.map((id) => (
             <View key={id} style={styles.hiddenRow} testID={`home-hidden-${id}`}>
               <Text style={[styles.itemTitle, styles.flex, { color: colors.textSecondary }]}>{def(id).title}</Text>
@@ -232,7 +234,7 @@ export const HomeCustomizePanel: React.FC<{ onDone: () => void }> = ({ onDone })
       )}
       {(hiddenCards.length > 0 || !!cardUndo) && (
         <View style={[styles.tray, { borderColor: colors.border }]} testID="home-hidden-cards">
-          <Text style={[styles.trayTitle, { color: colors.textSecondary }]}>Hidden cards</Text>
+          <Text accessibilityRole="header" style={[styles.trayTitle, { color: colors.textSecondary }]}>Hidden cards</Text>
           {hiddenCards.map((card) => (
             <View key={card.id} style={styles.hiddenRow} testID={`home-hidden-card-${card.id}`}>
               <Text style={[styles.itemTitle, styles.flex, { color: colors.textSecondary }]}>{card.title}</Text>
@@ -242,7 +244,7 @@ export const HomeCustomizePanel: React.FC<{ onDone: () => void }> = ({ onDone })
             </View>
           ))}
           {!!cardUndo && (
-            <Pressable testID="home-cards-undo" onPress={() => useHomeHidden.getState().undo()} accessibilityRole="button" style={styles.linkBtn}>
+            <Pressable testID="home-cards-undo" onPress={() => useHomeHidden.getState().undo()} accessibilityRole="button" accessibilityLabel="Undo last card change" style={styles.linkBtn}>
               <Text style={[styles.link, { color: colors.primary }]}>Undo last card change</Text>
             </Pressable>
           )}

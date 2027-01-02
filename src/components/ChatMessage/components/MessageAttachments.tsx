@@ -32,6 +32,10 @@ function FadeInImage({ uri, imageStyle, testID, wrapperTestID, onPress }: FadeIn
     <Animated.View style={[fadeInImageStyles.wrapper, fadeStyle]}>
       <TouchableOpacity
         testID={wrapperTestID}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={onPress ? 'Open image attachment' : undefined}
+        accessibilityState={{ disabled: !onPress }}
+        disabled={!onPress}
         style={fadeInImageStyles.wrapper}
         onPress={onPress}
         activeOpacity={0.8}
@@ -109,6 +113,10 @@ export function MessageAttachments({
           <TouchableOpacity
             key={attachment.id}
             testID={`document-badge-${index}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${attachment.fileName || 'document'} attachment`}
+            accessibilityState={{ disabled: !attachment.uri }}
+            disabled={!attachment.uri}
             style={[
               styles.documentBadge,
               isUser ? styles.documentBadgeUser : styles.documentBadgeAssistant,

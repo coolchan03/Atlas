@@ -27,12 +27,27 @@ interface Props {
   brand?: boolean;
   /** Long press on the page name, such as the long press that opens locked chats. */
   onTitleLongPress?: () => void;
+  /** Screen-reader hint for the title long press. Also used as the label of the screen-reader long-press action. */
+  titleLongPressHint?: string;
 }
 
-export const ShellTopBar: React.FC<Props> = ({ title, subtitle, actions, emergency = true, safeTop = true, brand = false, onTitleLongPress }) => {
+export const ShellTopBar: React.FC<Props> = ({ title, subtitle, actions, emergency = true, safeTop = true, brand = false, onTitleLongPress, titleLongPressHint }) => {
   const { colors, mood } = useTheme();
   const insets = useSafeAreaInsets();
   const sub = subtitle;
+  const longPressHint = titleLongPressHint ?? 'Shows more options';
+  // A long press alone is invisible to a screen reader, so the title also becomes a button with a named
+  // long-press action. Activating that action (VoiceOver/TalkBack) runs the same handler as the touch gesture.
+  const titleLongPressProps = onTitleLongPress ? {
+    onLongPress: onTitleLongPress,
+    accessible: true,
+    accessibilityRole: 'button' as const,
+    accessibilityHint: longPressHint,
+    accessibilityActions: [{ name: 'longpress', label: longPressHint }],
+    onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
+      if (event.nativeEvent.actionName === 'longpress') onTitleLongPress();
+    },
+  } : {};
   const frame = { paddingTop: safeTop ? insets.top : 0, backgroundColor: colors.surface, borderBottomColor: colors.border };
   const glass = aeroGlass(colors, mood);
   return (
@@ -47,12 +62,12 @@ export const ShellTopBar: React.FC<Props> = ({ title, subtitle, actions, emergen
         <View style={styles.inline}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>Atlantis</Text>
           {title ? (
-            <Text style={[styles.page, { color: colors.textSecondary }]} numberOfLines={1} onLongPress={onTitleLongPress}>{title}</Text>
+            <Text style={[styles.page, { color: colors.textSecondary }]} numberOfLines={1} {...titleLongPressProps}>{title}</Text>
           ) : null}
         </View>
       ) : (
         <View style={styles.place}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title || 'Atlantis'}</Text>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} {...titleLongPressProps}>{title || 'Atlantis'}</Text>
           {sub ? <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>{sub}</Text> : null}
         </View>
       )}

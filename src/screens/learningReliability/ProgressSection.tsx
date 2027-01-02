@@ -49,7 +49,14 @@ export const ProgressSection: React.FC<{ refreshKey: number; onChanged: () => vo
   }, [refreshKey, days])); // eslint-disable-line react-hooks/exhaustive-deps
   const resolve = (c: OpenContradiction) => Alert.alert('Mark this conflict as resolved?', 'Do this after you reviewed both claims below. It records that you settled it.', [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Resolved', onPress: () => { learningKnowledgeDb.resolveContradiction(c.id, 'Settled by the device owner after review'); onChanged(); } },
+    { text: 'Resolved', onPress: () => {
+      try {
+        learningKnowledgeDb.resolveContradiction(c.id, 'Settled by the device owner after review');
+        onChanged();
+      } catch (e: any) {
+        Alert.alert('Conflict not settled', String(e?.message || e));
+      }
+    } },
   ]);
   if (problem) return <ErrorState message={problem} retry={{ onPress: onChanged }} />;
   if (!data) return null;

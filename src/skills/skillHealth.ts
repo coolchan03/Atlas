@@ -343,9 +343,9 @@ export function evaluateSkillHealth(skill: ParsedSkill, runtime: SkillRuntime = 
   const merged: SkillRuntime = { ...defaultSkillRuntime(), ...runtime };
   const rt = liveRuntime(merged);
   const capability = analyzeSkillCapability(skill, rt);
-  const executable = !capability.instructionOnly || (skill.mcpRequirements?.length ?? 0) > 0 || (skill.requiresSecrets?.length ?? 0) > 0;
+  const executable = !capability.instructionOnly || (skill.mcpRequirements?.length ?? 0) > 0 || (skill.requiresSecrets?.length ?? 0) > 0 || skill.requiresApproval === true;
   const setup = buildSkillSetup(skill, rt, capability);
-  const permissions = skillPermissionManifest(skill);
+  const permissions = skillPermissionManifest(skill, rt);
   const license = licenseFinding(skill, rt, executable);
   const findings: Finding[] = [license.finding];
   const platform = platformFinding(skill, capability, rt);

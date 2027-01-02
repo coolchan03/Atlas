@@ -13,6 +13,7 @@ import { Answer } from '../components/ExerciseAnswer';
 import { good, st, type Colors } from '../components/practiceStyles';
 const uiStyles = StyleSheet.create({
   wrongNoteInput: { minHeight: 50 },
+  target: { minHeight: 48, justifyContent: 'center' },
 });
 
 
@@ -22,7 +23,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 const DrillPicker: React.FC<{ kinds: DrillKind[]; onPick: (k: DrillKind) => void; colors: Colors }> = ({ kinds, onPick, colors }) => (
   <View style={st.wrap} testID="drill-picker">
     {kinds.map((k) => (
-      <TouchableOpacity key={k} testID={`drill-${k}`} onPress={() => onPick(k)} style={[st.pill, { borderColor: colors.border }]}>
+      <TouchableOpacity key={k} testID={`drill-${k}`} onPress={() => onPick(k)} accessibilityRole="button" accessibilityLabel={`${DRILL_LABELS[k]} drill`} style={[st.pill, uiStyles.target, { borderColor: colors.border }]}>
         <Text style={[st.small13, { color: colors.text }]}>{DRILL_LABELS[k]}</Text>
       </TouchableOpacity>
     ))}
@@ -53,13 +54,13 @@ export const ExamRunner: React.FC<{ exam: Exam; questions: Exercise[]; answers: 
       <Text testID="exam-prompt" style={[st.prompt, { color: colors.text }]}>{q.kind === 'testlet' ? 'Answer all parts' : q.prompt}</Text>
       <Answer ex={q} value={answers[q.id]} onChange={(v) => onAnswer(q.id, v)} colors={colors} />
       <View style={st.wrap}>
-        <TouchableOpacity onPress={flag} accessibilityRole="checkbox" accessibilityState={{ checked: flagged.has(q.id) }} testID="exam-flag"><Text style={[st.top10, { color: colors.primary }]}>{flagged.has(q.id) ? 'Flagged to come back to' : 'Flag to come back to'}</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setListing((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: listing }} testID="exam-list"><Text style={[st.gap, st.top10, { color: colors.primary }]}>{listing ? 'Hide question list' : 'All questions'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={flag} accessibilityRole="checkbox" accessibilityLabel={flagged.has(q.id) ? 'Remove flag from this question' : 'Flag this question to come back to'} accessibilityState={{ checked: flagged.has(q.id) }} style={uiStyles.target} testID="exam-flag"><Text style={[st.top10, { color: colors.primary }]}>{flagged.has(q.id) ? 'Flagged to come back to' : 'Flag to come back to'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setListing((v) => !v)} accessibilityRole="button" accessibilityLabel={listing ? 'Hide question list' : 'Show question list'} accessibilityState={{ expanded: listing }} style={uiStyles.target} testID="exam-list"><Text style={[st.gap, st.top10, { color: colors.primary }]}>{listing ? 'Hide question list' : 'All questions'}</Text></TouchableOpacity>
       </View>
       {listing ? (
         <View style={st.wrap}>
           {questions.map((x, i) => (
-            <TouchableOpacity key={x.id} onPress={() => leave(i)} accessibilityRole="button" accessibilityLabel={`Question ${i + 1}, ${isBlank(x.id) ? 'blank' : 'answered'}${flagged.has(x.id) ? ', flagged' : ''}`} style={[st.pill, { borderColor: i === index ? colors.primary : colors.border }]} testID={`exam-jump-${i + 1}`}>
+            <TouchableOpacity key={x.id} onPress={() => leave(i)} accessibilityRole="button" accessibilityLabel={`Question ${i + 1}, ${isBlank(x.id) ? 'blank' : 'answered'}${flagged.has(x.id) ? ', flagged' : ''}`} accessibilityState={{ selected: i === index }} style={[st.pill, uiStyles.target, { borderColor: i === index ? colors.primary : colors.border }]} testID={`exam-jump-${i + 1}`}>
               <Text style={[st.small13, { color: isBlank(x.id) ? colors.textMuted : colors.text }]}>{`${i + 1}${flagged.has(x.id) ? ' flagged' : ''}`}</Text>
             </TouchableOpacity>
           ))}
@@ -97,7 +98,7 @@ export const Flashcards: React.FC<{ cards: Exercise[]; onGotIt: (id: string) => 
   return (
     <View>
       <Text style={[st.small12, { color: colors.textMuted }]}>{cards.length} card{cards.length === 1 ? '' : 's'} left{card.topic ? ` - ${card.topic}` : ''}</Text>
-      <TouchableOpacity testID="card" onPress={() => setFlipped(!flipped)} style={[st.choice, { borderColor: colors.border }]}>
+      <TouchableOpacity testID="card" onPress={() => setFlipped(!flipped)} accessibilityRole="button" accessibilityLabel={`Flashcard. ${flipped ? 'Answer shown' : 'Tap to see the answer'}`} accessibilityState={{ expanded: flipped }} style={[st.choice, { borderColor: colors.border }]}>
         <Text style={{ color: colors.text }}>{front}</Text>
         {flipped && <Text testID="card-answer" style={[st.top10, { color: good }]}>{back}</Text>}
         {flipped && !!card.explain && <Text testID="card-explain" style={[st.top6, { color: colors.textSecondary }]}>{card.explain}</Text>}
@@ -115,7 +116,7 @@ export const Flashcards: React.FC<{ cards: Exercise[]; onGotIt: (id: string) => 
 
 /** A note on why a question was missed; kept with the question and shown when it comes back. */
 const WhyWrong: React.FC<{ value?: string; onChange: (t: string) => void; colors: Colors }> = ({ value, onChange, colors }) => (
-  <TextInput testID="why-wrong" value={value ?? ''} onChangeText={onChange} placeholder="Why did I get this wrong? (a note for next time)" placeholderTextColor={colors.textMuted} multiline style={[st.input, st.top10, [{ borderColor: colors.border, color: colors.text }, uiStyles.wrongNoteInput]]} />
+  <TextInput testID="why-wrong" value={value ?? ''} onChangeText={onChange} accessibilityLabel="Why did I get this wrong" placeholder="Why did I get this wrong? (a note for next time)" placeholderTextColor={colors.textMuted} multiline style={[st.input, st.top10, [{ borderColor: colors.border, color: colors.text }, uiStyles.wrongNoteInput]]} />
 );
 
 export interface HomeProps {
@@ -136,7 +137,7 @@ export const PracticeHome: React.FC<HomeProps> = (p) => (
         <Button key={d.label} title={d.label} variant={p.level === d.id ? 'primary' : 'outline'} size="small" onPress={() => p.setLevel(d.id)} testID={`practice-level-${d.id ?? 'all'}`} style={st.top6} />
       ))}
     </View>
-    <TextInput testID="practice-topic" value={p.topic} onChangeText={p.setTopic} placeholder="Topic or chapter (optional)" placeholderTextColor={p.colors.textMuted} style={[st.input, st.top8, { borderColor: p.colors.border, color: p.colors.text }]} />
+    <TextInput testID="practice-topic" value={p.topic} onChangeText={p.setTopic} accessibilityLabel="Topic or chapter" placeholder="Topic or chapter (optional)" placeholderTextColor={p.colors.textMuted} style={[st.input, st.top8, { borderColor: p.colors.border, color: p.colors.text }]} />
     <Button title={p.busy ? 'Writing questions…' : 'Make questions from my documents'} onPress={p.onMake} loading={p.busy} disabled={p.busy} testID="practice-make" style={st.top10} />
     <Text style={[st.small12, st.top10, { color: p.colors.textMuted }]}>Quick session: questions that fit the time, missed and due ones first.</Text>
     <View style={st.wrap}>
@@ -163,7 +164,7 @@ export const PracticeHome: React.FC<HomeProps> = (p) => (
       <View style={st.top18}>
         <Text style={[st.semi, { color: p.colors.text }]}>Score by topic (weakest first)</Text>
         {p.scores.map((s) => (
-          <TouchableOpacity key={s.topic} onPress={() => p.onStart(s.topic)} style={st.pad8}>
+          <TouchableOpacity key={s.topic} onPress={() => p.onStart(s.topic)} accessibilityRole="button" accessibilityLabel={`Practise ${s.topic}, ${s.percent} percent, ${s.attempts} tries`} style={[st.pad8, uiStyles.target]}>
             <Text style={{ color: s.percent < 60 ? p.colors.error : p.colors.text }}>{s.topic}: {s.percent}% ({s.attempts} tries)</Text>
           </TouchableOpacity>
         ))}

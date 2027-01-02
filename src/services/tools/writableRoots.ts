@@ -106,8 +106,16 @@ const WRITE_ACTIONS = new Set(['save', 'edit', 'create']);
 const WRITE_TOOLS = new Set([
   'write_file', 'manage_document', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf',
   'create_document', 'create_spreadsheet', 'create_presentation', 'write_pdf', 'update_project_document',
+  'pdf_form_fill', 'move_file', 'copy_file', 'create_folder',
 ]);
 const PATH_KEYS = ['path', 'file', 'filePath', 'filename', 'target', 'destination', 'folder'];
+/** File tools on Windows use from/to for move and copy, and path for a new folder. */
+const TOOL_PATH_KEYS: Record<string, string[]> = {
+  move_file: ['from', 'to'],
+  copy_file: ['from', 'to'],
+  create_folder: ['path'],
+  pdf_form_fill: ['path', 'output'],
+};
 
 function isWriteCall(call: ToolCall): boolean {
   if (call.name === 'manage_document') return WRITE_ACTIONS.has(String(call.arguments?.action ?? '').toLowerCase());
@@ -116,7 +124,7 @@ function isWriteCall(call: ToolCall): boolean {
 
 function targetPaths(call: ToolCall): string[] {
   const args = call.arguments ?? {};
-  const keys = call.name === 'run_shell' ? ['folder', 'cwd', 'workdir'] : PATH_KEYS;
+  const keys = call.name === 'run_shell' ? ['folder', 'cwd', 'workdir'] : (TOOL_PATH_KEYS[call.name] ?? PATH_KEYS);
   const found: string[] = [];
   for (const key of keys) {
     const value = args[key];

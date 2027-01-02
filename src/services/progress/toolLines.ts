@@ -32,7 +32,10 @@ const LINES: Record<string, Lines> = {
   browse_open: { now: (a) => `Opening ${host(a.url)} in the browser`, done: (a) => `Opened ${host(a.url)}` },
   browse_read: { now: () => 'Reading the page in the browser', done: () => 'Read the page' },
   browse_click: { now: () => 'Clicking on the page', done: () => 'Clicked on the page' },
+  browse_click_text: { now: (a) => `Looking for${quoted(a.text)} on the page`, done: (a) => `Pressed${quoted(a.text)}` },
   browse_type: { now: () => 'Typing into a field on the page', done: () => 'Typed into a field' },
+  browse_fill: { now: (a) => `Filling the field${quoted(a.label)}`, done: (a) => `Filled${quoted(a.label)}` },
+  browse_wait: { now: (a) => `Waiting for ${named(a.text ?? a.url_contains, 'the page')}`, done: () => 'Checked the page' },
   read_file: { now: (a) => `Reading ${fileName(a.path)}`, done: (a) => `Read ${fileName(a.path)}` },
   write_file: { now: (a) => `Writing ${fileName(a.path)}`, done: (a) => `Wrote ${fileName(a.path)}` },
   create_web_page: { now: (a) => `Building the web page${quoted(a.name)}`, done: (a) => `Built the web page${quoted(a.name)}` },
@@ -73,6 +76,9 @@ const LINES: Record<string, Lines> = {
   edit_presentation: { now: (a) => `Editing ${fileName(a.path ?? a.file)}`, done: (a) => `Edited ${fileName(a.path ?? a.file)}` },
   schedule_task: { now: () => 'Scheduling the task', done: () => 'Scheduled the task' },
   add_calendar_event: { now: (a) => `Adding${quoted(a.title)} to the calendar`, done: (a) => `Added${quoted(a.title)} to the calendar` },
+  move_file: { now: (a) => `Moving ${fileName(a.from)}`, done: (a) => `Moved ${fileName(a.from)}` },
+  copy_file: { now: (a) => `Copying ${fileName(a.from)}`, done: (a) => `Copied ${fileName(a.from)}` },
+  create_folder: { now: (a) => `Making the folder ${fileName(a.path)}`, done: (a) => `Made the folder ${fileName(a.path)}` },
 };
 
 /** The tool's display name, lowercased, or its id in words. */

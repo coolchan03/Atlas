@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Alert, View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
@@ -69,11 +69,11 @@ function RunHeader({ team, run, styles, leader, busy, interrupted, paused, runni
       <Text testID="team-budget" style={styles.meta}>Budget: {run.rounds} of {team.roundLimit} round{team.roundLimit === 1 ? '' : 's'} used. {receipts} tool receipt{receipts === 1 ? '' : 's'} saved.</Text>
       {!!run.modelId && <Text style={styles.meta}>Model: {run.modelId}</Text>}
       {!!run.checkpoint?.activeTool && <Text style={styles.meta}>Now using: {run.checkpoint.activeTool}</Text>}
-      <Text style={styles.meta}>{run.conversationId ? 'Saved to a chat in the project.' : 'Not saved to a chat: the project is locked. Unlock it and run again.'}</Text>
+      <Text style={styles.meta}>{run.conversationId ? 'Saved to a chat in the project.' : 'Not saved to a chat. The project may be locked, or a chat could not be created. Unlock it if needed and run again.'}</Text>
       <View style={styles.row}>
         {running && <PanelButton testID="team-stop" label="Stop" styles={styles} onPress={onStop} />}
         {!running && (interrupted || paused) && <PanelButton testID="team-resume" label={busy ? 'Resuming...' : 'Resume'} styles={styles} onPress={onResume} disabled={busy} />}
-        {!running && !interrupted && <PanelButton testID="team-retry" label={busy ? 'Starting...' : 'Run again'} styles={styles} onPress={onRetry} disabled={busy} />}
+        {!running && !interrupted && !paused && <PanelButton testID="team-retry" label={busy ? 'Starting...' : 'Run again'} styles={styles} onPress={onRetry} disabled={busy} />}
       </View>
     </View>
   );
@@ -111,8 +111,8 @@ function DeliverableCard({ deliverable, styles }: { deliverable: TeamDeliverable
       setFileNote(e instanceof Error ? e.message : 'The files could not be compared.');
     } finally { setFileBusy(false); }
   };
-  const rollback = async () => {
-    if (!exportRecord) return;
+  const rollbackNow = async () => {
+    if (!exportRecord || fileBusy) return;
     setFileBusy(true);
     setFileNote(null);
     try {
@@ -121,6 +121,17 @@ function DeliverableCard({ deliverable, styles }: { deliverable: TeamDeliverable
     } catch (e) {
       setFileNote(e instanceof Error ? e.message : 'The files could not be rolled back.');
     } finally { setFileBusy(false); }
+  };
+  const confirmRollback = () => {
+    if (!exportRecord || fileBusy) return;
+    Alert.alert(
+      'Roll back team files?',
+      'This restores files this run replaced and removes files it added.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Roll back', style: 'destructive', onPress: () => { void rollbackNow(); } },
+      ],
+    );
   };
   return (
     <View testID="team-deliverable" style={styles.card}>
@@ -145,7 +156,7 @@ function DeliverableCard({ deliverable, styles }: { deliverable: TeamDeliverable
           </Text>
           <View style={styles.row}>
             <PanelButton testID="team-artifact-diff" label={fileBusy ? 'Working...' : 'Show file diff'} styles={styles} onPress={showDiff} disabled={fileBusy} />
-            {!exportRecord.rolledBackAt && <PanelButton testID="team-artifact-rollback" label="Rollback files" styles={styles} onPress={rollback} disabled={fileBusy} />}
+            {!exportRecord.rolledBackAt && <PanelButton testID="team-artifact-rollback" label="Rollback files" styles={styles} onPress={confirmRollback} disabled={fileBusy} />}
           </View>
           {fileNote && <Text style={styles.meta}>{fileNote}</Text>}
           {diff?.map((item) => (
@@ -197,7 +208,6 @@ function FindingsAndTranscript({ run, styles }: { run: TeamRunRecord; styles: Pa
 
 /** What to tell the person when the team is too small to run, or null when it can. */
 function missingMembers(team: Team): string | null {
-  if (team.mode === 'parallel') return team.members.length < 2 ? 'Add at least two members above before running the team.' : null;
   return team.members.length ? null : 'Add a member above before running the team.';
 }
 
@@ -233,7 +243,7 @@ export const TeamRunPanel: React.FC<{ team: Team; initialTask?: string }> = ({ t
   return (
     <View>
       <Text style={styles.section}>Run</Text>
-      <TextInput testID="team-task" style={[styles.input, styles.multi]} multiline value={task} onChangeText={setTask} placeholder="What should the writer produce?" placeholderTextColor={colors.textMuted} accessibilityLabel="What should the team produce?" />
+      <TextInput testID="team-task" style={[styles.input, styles.multi]} multiline value={task} onChangeText={setTask} placeholder="What should the team work on?" placeholderTextColor={colors.textMuted} accessibilityLabel="What should the team produce?" />
       {!!missing && <Text style={styles.meta} testID="team-needs-members">{missing}</Text>}
       <TouchableOpacity testID="team-run" onPress={start} disabled={blocked} style={[styles.runBtn, blocked && styles.disabled]}
         accessibilityRole="button" accessibilityLabel={running ? 'Team run in progress' : 'Run team'} accessibilityState={{ disabled: blocked, busy: running }}>

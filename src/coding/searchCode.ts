@@ -39,13 +39,15 @@ export function searchFiles(files: RepoFile[], query: string, opts: SearchOption
   return `${total} match${total === 1 ? '' : 'es'} for "${q}":\n${hits.join('\n')}${more}`;
 }
 
-/** The tool: searches the chat's project folder. */
-export async function runSearchCodeTool(args: Record<string, unknown>, context?: { conversationId?: string }): Promise<string> {
+/** The tool: searches the chat's or project's code folder. */
+export async function runSearchCodeTool(args: Record<string, unknown>, context?: { conversationId?: string; projectId?: string }): Promise<string> {
   const query = typeof args.query === 'string' ? args.query : '';
-  const { workRootForChat } = require('./workFolder') as typeof import('./workFolder');
+  const { workRootForChat, workRootForProject } = require('./workFolder') as typeof import('./workFolder');
   const { readRepoFiles, TEXT_FILE } = require('./repoFiles') as typeof import('./repoFiles');
   const DT = require('../atlasTools/deviceTools') as typeof import('../atlasTools/deviceTools');
-  const root = (await workRootForChat(context?.conversationId).catch(() => null)) ?? await DT.workspaceDir();
+  const root = (await workRootForChat(context?.conversationId).catch(() => null))
+    ?? (await workRootForProject(context?.projectId).catch(() => null))
+    ?? await DT.workspaceDir();
   const files = await readRepoFiles(root, TEXT_FILE);
   return searchFiles(files, query, { regex: args.regex === true, caseSensitive: args.case_sensitive === true, pathFilter: typeof args.path_filter === 'string' ? args.path_filter : undefined });
 }

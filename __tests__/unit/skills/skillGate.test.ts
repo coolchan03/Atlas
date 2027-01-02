@@ -81,6 +81,32 @@ describe('parseSkill metadata and credential gate', () => {
     expect(skillActivationCheck(program).allowed).toBe(false);
     expect(skillActivationCheck(program).reason).toMatch(/curl/);
   });
+
+  it('keeps a skill with an MCP requirement off until the server, tool, schema and fields match', () => {
+    const base = parseSkill(skillText('', 'Read the ledger totals.'));
+    const withMcp = {
+      ...base,
+      mcpRequirements: [{ server: 'aera', tool: 'get_profit_and_loss', schemaHash: 'v2', requiredParams: ['companyId', 'year'] }],
+    };
+    expect(skillActivationCheck(withMcp, { availableTools: [], availablePrograms: [], mcpConnections: {} }).allowed).toBe(false);
+    const wrongSchema = skillActivationCheck(withMcp, {
+      availableTools: [], availablePrograms: [],
+      mcpConnections: { aera: { connected: true, tools: { get_profit_and_loss: { schemaHash: 'v1', requiredParams: ['companyId', 'year'] } } } },
+    });
+    expect(wrongSchema.allowed).toBe(false);
+    expect(wrongSchema.reason).toMatch(/schema/);
+    const missingField = skillActivationCheck(withMcp, {
+      availableTools: [], availablePrograms: [],
+      mcpConnections: { aera: { connected: true, tools: { get_profit_and_loss: { schemaHash: 'v2', requiredParams: ['companyId'] } } } },
+    });
+    expect(missingField.allowed).toBe(false);
+    expect(missingField.reason).toMatch(/missing fields: year/);
+    const ready = skillActivationCheck(withMcp, {
+      availableTools: [], availablePrograms: [],
+      mcpConnections: { aera: { connected: true, tools: { get_profit_and_loss: { schemaHash: 'v2', requiredParams: ['companyId', 'year'] } } } },
+    });
+    expect(ready.allowed).toBe(true);
+  });
 });
 
 describe('skills store and selection gating', () => {

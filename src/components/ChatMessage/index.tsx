@@ -108,6 +108,9 @@ const ToolResultBubbleInner: React.FC<ToolResultBubbleProps> = ({
     <View testID="tool-message" style={styles.systemInfoContainer}>
       <TouchableOpacity
         style={styles.toolStatusRow}
+        accessibilityRole="button"
+        accessibilityLabel={toolLabel}
+        accessibilityState={{ disabled: !hasDetails, expanded }}
         onPress={hasDetails ? toggle : undefined}
         activeOpacity={hasDetails ? 0.6 : 1}
         disabled={!hasDetails}
@@ -353,8 +356,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     ]}
     activeOpacity={0.8}
     onLongPress={onLongPress}
-    delayLongPress={300}
-  >
+    delayLongPress={300} accessibilityLabel={isUser ? "Your message" : "Atlantis reply"}>
     {showGroupHeader && (
       <View style={styles.groupHeader} testID={`message-group-header-${message.id}`}>
         <Text style={styles.groupSender} testID="message-sender">{senderLabel}</Text>

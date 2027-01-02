@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingLeft: SPACING.md,
     borderWidth: 1, minHeight: SIZES.touchTarget,
   },
-  searchInput: { flex: 1, minHeight: SIZES.touchTarget, paddingVertical: 8, fontSize: FONT_SIZE.bodyLarge },
+  searchInput: { flex: 1, minHeight: SIZES.touchTarget, paddingVertical: SPACING.sm, fontSize: FONT_SIZE.bodyLarge },
   iconButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1, marginTop: SPACING.sm },
   scrollContent: { paddingBottom: SPACING.xxl },

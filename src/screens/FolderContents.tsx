@@ -13,12 +13,17 @@ import { projectIconName } from '../projects/projectIcons';
  * shared, the projects directly inside it with their nested counts, and a button to put a new project inside it.
  * Every project in a multi-level folder tree is reachable by tapping, even when the Projects list has the folder closed.
  */
-export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) => void; onNew: (parentId: string) => void }> = ({ projectId, onOpen, onNew }) => {
+export const FolderContents: React.FC<{
+  projectId: string; onOpen: (id: string) => void; onNew: (parentId: string) => void;
+  /** Adds a client project inside a Business project. Offered only when the project is a Business project. */
+  onNewClient?: (parentId: string) => void;
+}> = ({ projectId, onOpen, onNew, onNewClient }) => {
   const { colors } = useTheme();
   const projects = useProjectStore((s) => s.projects);
   const inside = childrenOf(projects, projectId);
   const project = projects.find((p) => p.id === projectId);
   const parent = projects.find((p) => p.id === project?.parentId);
+  const isBusiness = project?.kind === 'business';
   const parentShares = parent?.shareDocumentsWithChildren !== false;
   const sharesWithParent = !!parent && project?.shareContentWithParent !== false;
   const trail = projectPath(projects, projectId).slice(0, -1);
@@ -44,7 +49,17 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
           {sharesWithParent ? 'This project shares its files and chats with the parent folder.' : 'This project keeps its files and chats out of parent folder actions.'}
         </Text>
       )}
-      {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]}>{`Inside this project (${inside.length})`}</Text>}
+      {isBusiness && !!onNewClient && (
+        <>
+          <Text style={[styles.note, { color: colors.textSecondary }]} testID="business-client-folder-note">
+            Client projects live inside this business folder as separate sub-projects. Add one below; parent folder sharing rules apply.
+          </Text>
+          {inside.length > 0 && inside.some((p) => p.kind === 'business') && (
+            <Text style={[styles.head, { color: colors.textSecondary }]} testID="business-client-list-label" accessibilityRole="header">{`Client projects and folders (${inside.filter((p) => p.kind === 'business').length})`}</Text>
+          )}
+        </>
+      )}
+      {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]} accessibilityRole="header">{`Inside this project (${inside.length})`}</Text>}
       {inside.map((p) => {
         const counts = folderCounts(projects, p.id);
         const childIcon = projectIconName(p, counts.children > 0) ?? 'file-text';
@@ -58,7 +73,13 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
           </TouchableOpacity>
         );
       })}
-      <TouchableOpacity onPress={() => onNew(projectId)} style={styles.newLink} accessibilityRole="button" testID="folder-new-inside">
+      {isBusiness && !!onNewClient && (
+        <TouchableOpacity onPress={() => onNewClient(projectId)} style={[styles.clientAction, { borderColor: colors.primary }]} accessibilityRole="button" accessibilityLabel="New client project inside this business" testID="folder-new-client">
+          <Icon name="user-plus" size={16} color={colors.primary} />
+          <Text style={[styles.clientActionText, { color: colors.primary }]}>New client project</Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity onPress={() => onNew(projectId)} style={styles.newLink} accessibilityRole="button" accessibilityLabel="New project inside this project" testID="folder-new-inside">
         <Text style={{ color: colors.primary }}>New project inside this one</Text>
       </TouchableOpacity>
     </View>
@@ -75,4 +96,7 @@ const styles = StyleSheet.create({
   name: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: SIZES.touchTarget + 4, paddingVertical: SPACING.xs },
   newLink: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
+  note: { ...TYPOGRAPHY.bodySmall },
+  clientAction: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, alignSelf: 'flex-start' as const, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 8, borderWidth: 1 },
+  clientActionText: { ...TYPOGRAPHY.bodySmall },
 });

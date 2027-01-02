@@ -47,7 +47,7 @@ export const ConversationActionsSection: React.FC<ConversationActionsSectionProp
   return (
     <View>
       {onOpenProject && (
-        <TouchableOpacity style={styles.actionRow} onPress={handleOpenProject}>
+        <TouchableOpacity style={styles.actionRow} onPress={handleOpenProject} accessibilityRole="button" accessibilityLabel={`Open project ${activeProjectName || 'Default'}`}>
           <Icon name="folder" size={16} color={colors.textSecondary} />
           <Text style={styles.actionText}>
             Project: {activeProjectName || 'Default'}
@@ -56,7 +56,7 @@ export const ConversationActionsSection: React.FC<ConversationActionsSectionProp
         </TouchableOpacity>
       )}
       {onOpenGallery && conversationImageCount > 0 && (
-        <TouchableOpacity style={styles.actionRow} onPress={handleOpenGallery}>
+        <TouchableOpacity style={styles.actionRow} onPress={handleOpenGallery} accessibilityRole="button" accessibilityLabel={`Open gallery, ${conversationImageCount} images`}>
           <Icon name="image" size={16} color={colors.textSecondary} />
           <Text style={styles.actionText}>
             Gallery ({conversationImageCount})
@@ -65,7 +65,7 @@ export const ConversationActionsSection: React.FC<ConversationActionsSectionProp
         </TouchableOpacity>
       )}
       {onDeleteConversation && (
-        <TouchableOpacity style={styles.actionRow} onPress={handleDeleteConversation}>
+        <TouchableOpacity style={styles.actionRow} onPress={handleDeleteConversation} accessibilityRole="button" accessibilityLabel="Delete conversation">
           <Icon name="trash-2" size={16} color={colors.error} />
           <Text style={styles.actionTextError}>Delete Conversation</Text>
         </TouchableOpacity>

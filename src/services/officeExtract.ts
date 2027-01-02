@@ -72,6 +72,10 @@ async function xlsxSheets(dir: string): Promise<Array<{ name: string; rows: stri
         const ref = attrs.match(/r="([A-Z]+\d+)"/)?.[1];
         const type = attrs.match(/t="(\w+)"/)?.[1];
         let v = body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? '';
+        if (v === '' && type !== 's' && type !== 'inlineStr') {
+          const formula = body.match(/<f[^>]*>([\s\S]*?)<\/f>/)?.[1];
+          if (formula) v = `=${decodeEntities(formula)}`;
+        }
         if (type === 's') v = shared[Number(v)] ?? '';
         else if (type === 'inlineStr') v = tidy(body);
         else v = decodeEntities(v);

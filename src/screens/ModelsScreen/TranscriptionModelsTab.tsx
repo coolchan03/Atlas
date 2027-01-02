@@ -155,15 +155,23 @@ export const TranscriptionModelsTab: React.FC = () => {
       </View>
 
       {whisperError && (
-        <TouchableOpacity onPress={clearError} accessibilityRole="button" accessibilityLabel="Dismiss transcription error" style={styles.errorDismiss}>
+        <TouchableOpacity
+          onPress={clearError}
+          accessibilityRole="button"
+          accessibilityLabel={`Transcription error: ${whisperError}. Dismiss error.`}
+          accessibilityHint="Clears this error message"
+          accessibilityLiveRegion="polite"
+          style={styles.errorDismiss}
+          testID="transcription-error-dismiss"
+        >
           <Text style={styles.error}>{whisperError} (tap to dismiss)</Text>
         </TouchableOpacity>
       )}
 
-      <Text style={styles.sectionLabel}>English only</Text>
+      <Text style={styles.sectionLabel} accessibilityRole="header">English only</Text>
       {ENGLISH_MODELS.map((m, i) => renderWhisperCard(m, i))}
 
-      <Text style={styles.sectionLabel}>Multilingual - 99 languages</Text>
+      <Text style={styles.sectionLabel} accessibilityRole="header">Multilingual - 99 languages</Text>
       {MULTI_MODELS.map((m, i) => renderWhisperCard(m, ENGLISH_MODELS.length + i))}
 
       <CustomAlert visible={alertState.visible} title={alertState.title}

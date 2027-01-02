@@ -155,7 +155,7 @@ function finishReview(args: {
   const { findings, transcript, draft } = state;
   const paused = end.paused === true;
   const deliverable = buildTeamDeliverable({
-    teamName: team.name, task: input.task, mode: 'review', draft, status: end.status,
+    teamName: team.name, task: input.task, draft, status: end.status,
     findings, checks: team.checks, documents: input.documents, claimHits: state.claimHits,
     revision: 1 + state.revisions, reviewerUsed: team.members.length > 1,
   });

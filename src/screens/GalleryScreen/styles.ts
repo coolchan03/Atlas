@@ -1,6 +1,7 @@
 import { StyleSheet, Dimensions } from 'react-native';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING } from '../../constants';
+import { SIZES } from '../../design/tokens';
 import { HUE, ON_COLOR, scrim } from '../../design/hues';
 
 const COLUMN_COUNT = 3;
@@ -31,6 +32,10 @@ const createHeaderStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   closeButton: {
     padding: SPACING.xs,
     marginRight: SPACING.md,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   title: {
     ...TYPOGRAPHY.h2,
@@ -45,6 +50,10 @@ const createHeaderStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   headerButton: {
     padding: SPACING.sm,
     marginLeft: SPACING.xs,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   headerButtonDisabled: {
     opacity: 0.5,
@@ -86,7 +95,7 @@ const createGridStyles = (colors: ThemeColors) => ({
   },
   genProgressFill: { height: '100%' as const, backgroundColor: colors.primary, borderRadius: 2 },
   genSteps: { ...TYPOGRAPHY.meta, color: colors.textMuted },
-  genCancelButton: { padding: SPACING.sm - 2 },
+  genCancelButton: { padding: SPACING.sm - 2, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   gridContainer: { padding: GRID_SPACING },
   gridRow: { gap: GRID_SPACING, marginBottom: GRID_SPACING },
   gridItem: {
@@ -150,8 +159,12 @@ const createViewerStyles = (colors: ThemeColors) => ({
   },
   viewerActions: {
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    justifyContent: 'center' as const,
     position: 'absolute' as const,
     bottom: 60,
+    left: SPACING.lg,
+    right: SPACING.lg,
     gap: SPACING.lg + 4,
   },
   viewerButton: {
@@ -201,6 +214,8 @@ const createViewerStyles = (colors: ThemeColors) => ({
     paddingHorizontal: SPACING.sm + 2,
     paddingVertical: SPACING.xs,
     borderRadius: SPACING.sm,
+    minHeight: SIZES.touchTarget,
+    justifyContent: 'center' as const,
   },
   detailChipText: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
   detailDate: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginTop: SPACING.sm + 2 },

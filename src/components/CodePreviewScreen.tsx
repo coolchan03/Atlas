@@ -9,7 +9,7 @@ import { Button } from './Button';
 import { CodePreview } from './CodePreview';
 import type { PreviewLanguage } from '../services/sandbox/previewDocument';
 
-export interface CodePreviewParams { language: PreviewLanguage; code: string; title?: string }
+export interface CodePreviewParams { language: PreviewLanguage; code: string; title?: string; allowScripts?: boolean }
 
 /** A full-screen view of a safe file: the rendered preview, or the source text, with a toggle between them. */
 export const CodePreviewScreen: React.FC<{ route?: { params?: CodePreviewParams } }> = ({ route }) => {
@@ -18,6 +18,7 @@ export const CodePreviewScreen: React.FC<{ route?: { params?: CodePreviewParams 
   const language: PreviewLanguage = route?.params?.language ?? 'html';
   const code = route?.params?.code ?? '';
   const title = route?.params?.title?.trim() || `${language.toUpperCase()} preview`;
+  const allowScripts = route?.params?.allowScripts === true;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -32,8 +33,8 @@ export const CodePreviewScreen: React.FC<{ route?: { params?: CodePreviewParams 
         </ScrollView>
       ) : (
         <View style={styles.body}>
-          <CodePreview language={language} code={code} height={600} />
-          <Text style={styles.note}>Scripts are off in this preview.</Text>
+          <CodePreview language={language} code={code} height={600} allowScripts={allowScripts} />
+          <Text style={styles.note}>{allowScripts ? 'Scripts can run in this site preview. Network access is allowed.' : 'Scripts are off in this preview. Network access is allowed for images, styles and fonts.'}</Text>
         </View>
       )}
     </SafeAreaView>

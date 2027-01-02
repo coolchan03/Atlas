@@ -22,7 +22,7 @@ import { useAppStore } from '../../../src/stores/appStore';
 import { useAuthStore, useChatStore } from '../../../src/stores';
 import { createDownloadedModel } from '../../utils/factories';
 
-beforeEach(() => { mockNav.replace.mockClear(); useIncomingShare.setState({ text: null }); });
+beforeEach(() => { mockNav.replace.mockClear(); useIncomingShare.setState({ text: null, file: null }); });
 
 it('opens a chat with the shared text and the chosen request typed in', () => {
   useAppStore.setState({ downloadedModels: [createDownloadedModel({ id: 'm1' })], activeModelId: 'm1' });
@@ -93,6 +93,30 @@ it('offers a shared picture to the translator, says plainly when a file has no t
   expect(parseSharedFile('{"mime":"image/png"}')).toBeNull();
   expect(parseSharedFile('not json')).toBeNull();
   expect(parseSharedFile(null)).toBeNull();
+});
+
+it('keeps shared text and a shared file together in preview, chat, extraction and intake flushing', async () => {
+  const { waitFor } = require('@testing-library/react-native');
+  const { navigationRef } = require('../../../src/utils/navigationRef');
+  useAppStore.setState({ downloadedModels: [createDownloadedModel({ id: 'm1' })], activeModelId: 'm1' });
+  useChatStore.setState({ conversations: [] });
+  mockRead.mockResolvedValueOnce('File body about the lease.');
+  mockParams = { file: { uri: 'content://docs/9', mime: 'application/pdf' }, text: 'Check section 4' };
+  const screen = render(<ShareScreen />);
+  await waitFor(() => expect(screen.getByTestId('share-preview').props.children).toMatch(/File body about the lease[\s\S]*Check section 4/));
+  fireEvent.press(screen.getByTestId('share-summarize'));
+  expect(mockNav.replace).toHaveBeenCalledWith('Chat', expect.objectContaining({ starter: expect.stringMatching(/File body about the lease[\s\S]*Check section 4/) }));
+  fireEvent.press(screen.getByTestId('share-extract'));
+  expect(mockNav.replace).toHaveBeenCalledWith('Workflows', { job: 'structured-extraction', sharedFile: mockParams.file, sharedText: 'Check section 4' });
+  screen.unmount();
+
+  const ready = jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+  const nav = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
+  useIncomingShare.setState({ text: 'shared caption', file: { uri: 'content://docs/10', mime: 'application/pdf' } });
+  flushShare();
+  expect(nav).toHaveBeenCalledWith('Share', { text: 'shared caption', file: { uri: 'content://docs/10', mime: 'application/pdf' } });
+  expect(useIncomingShare.getState()).toMatchObject({ text: null, file: null });
+  ready.mockRestore(); nav.mockRestore();
 });
 
 it('passes shared text and photos to the extraction helper without starting a model',()=>{

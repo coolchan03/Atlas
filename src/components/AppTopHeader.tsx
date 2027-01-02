@@ -15,6 +15,8 @@ interface Props {
   actions?: React.ReactNode;
   /** Long press on the page name, such as the long press that opens locked chats. */
   onTitleLongPress?: () => void;
+  /** Screen-reader hint for the title long press. */
+  titleLongPressHint?: string;
   /** True for the phone's shared top bar. False on a wide window, where the page keeps a plain header without the emergency shortcut. */
   phone?: boolean;
   /** The page already keeps clear of the status bar, so the bar adds no top inset of its own. */
@@ -22,11 +24,11 @@ interface Props {
   testID?: string;
 }
 
-export const AppTopHeader: React.FC<Props> = ({ title, actions, onTitleLongPress, phone = true, safeTop = true, testID }) => {
+export const AppTopHeader: React.FC<Props> = ({ title, actions, onTitleLongPress, titleLongPressHint, phone = true, safeTop = true, testID }) => {
   if (phone) {
     return (
       <View testID={testID}>
-        <ShellTopBar brand title={title} actions={actions} onTitleLongPress={onTitleLongPress} safeTop={safeTop} />
+        <ShellTopBar brand title={title} actions={actions} onTitleLongPress={onTitleLongPress} titleLongPressHint={titleLongPressHint} safeTop={safeTop} />
       </View>
     );
   }

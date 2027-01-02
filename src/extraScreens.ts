@@ -26,6 +26,7 @@ import { DocumentsWorkspaceScreen } from './hub/DocumentsWorkspaceScreen';
 import { McpServersScreen } from './screens/McpServersScreen';
 import { HelpScreen } from './screens/HelpScreen';
 import { WorkCenterScreen } from './workcenter/WorkCenterScreen';
+import { PowerHubScreen } from './screens/PowerHubScreen';
 import { HooksScreen } from './settings/HooksScreen';
 import { MemoryProviderScreen } from './settings/MemoryProviderScreen';
 import { BackupServersScreen } from './settings/BackupServersScreen';
@@ -90,6 +91,7 @@ registerScreen({ name: 'KnowledgeLibrary', component: KnowledgeLibraryHubScreen 
 registerScreen({ name: 'FilesFolders', component: FilesFoldersHubScreen });
 registerScreen({ name: 'DocumentsData', component: DocumentsDataHubScreen });
 registerScreen({ name: 'ConnectionsAutomation', component: ConnectionsAutomationHubScreen });
+registerScreen({ name: 'PowerHub', component: PowerHubScreen });
 registerScreen({ name: 'Learn', component: LearnHubScreen });
 registerScreen({ name: 'AndroidAgentMode', component: AndroidAgentModeScreen });
 registerScreen({ name: 'SyncConflict', component: SyncConflictScreen });

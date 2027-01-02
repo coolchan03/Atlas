@@ -46,10 +46,13 @@ it('keeps the map row and error when the file is still there, then removes it on
   expect(view.getByTestId('maps-delete-error')).toHaveTextContent(/still on this phone/);
   expect(view.getByTestId('maps-delete-error')).toHaveTextContent(/kept so you can retry/);
   expect(view.getByTestId('map-delete-State')).toBeTruthy();
+  const retry = view.getByTestId('maps-delete-retry');
+  expect(require('react-native').StyleSheet.flatten(retry.props.style).minHeight).toBeGreaterThanOrEqual(48);
+  expect(retry.props.accessibilityLabel).toBe('Retry deleting map');
 
   setExists(false);
   clearInstalled();
-  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('maps-delete-retry')); });
+  await rtl.act(async () => { rtl.fireEvent.press(retry); });
   await rtl.waitFor(() => expect(view.queryByTestId('map-delete-State')).toBeNull());
   expect(view.queryByTestId('maps-delete-error')).toBeNull();
   alert.mockRestore();

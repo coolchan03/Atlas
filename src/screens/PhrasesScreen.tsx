@@ -89,6 +89,8 @@ export const PhrasesScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
       });
       setCustom('');
       setCacheTick((n) => n + 1);
+    } catch {
+      setAiError('Could not translate that phrase. Check your connection, then try again.');
     } finally {
       setBusy(false);
     }
@@ -141,7 +143,7 @@ export const PhrasesScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         <SavedAiList saved={saved} langName={lang.name} colors={colors} accent={accent}
           onShow={(item) => setShown({ text: item.text, ...(item.roman ? { roman: item.roman } : {}), en: item.english, label: 'Saved AI translation', ai: true, cached: true })}
           onPlay={(item) => speakIn(item.text, code)}
-          onClear={() => { const current = lang.code; setSaved([]); void clearCachedPhrases(current).then(() => setCacheTick((n) => n + 1)); }} />
+          onClear={() => { const current = lang.code; setSaved([]); void clearCachedPhrases(current).then(() => setCacheTick((n) => n + 1)).catch(() => setCacheTick((n) => n + 1)); }} />
       </ScrollView>
     </SafeAreaView>
   );

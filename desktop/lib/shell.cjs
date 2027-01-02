@@ -31,6 +31,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const connectedProjects = require('./connectedProjects.cjs');
+const protectedPaths = require('./protectedPaths.cjs');
 
 const TIMEOUT_MS = 30 * 60 * 1000; // long builds and installs are normal for a coding agent
 const OUTPUT_CAP = 4 * 1024 * 1024;
@@ -52,6 +53,15 @@ const BLOCKED = [
   [/\b(bcdedit|bootrec|cipher\s+\/w)\b/i, 'changing boot settings or wiping free space'],
   [/\bset-executionpolicy\b|\breg(\.exe)?\s+(delete|add)\b[^\n]*\b(hklm|hkey_local_machine)\b/i, 'changing system security or the registry'],
   [/\bset-mppreference\b|\bdisable-windowsoptionalfeature\b|\bnetsh\s+advfirewall\s+set\b/i, 'turning off protection'],
+  [/\b(takeown|icacls|cacls|set-acl)\b/i, 'changing file ownership or permissions'],
+  [/\breg(\.exe)?\s+(add|delete|import|copy|restore|load|unload)\b/i, 'changing the registry'],
+  [/\b(set-itemproperty|new-itemproperty|remove-itemproperty|new-item)\b[^\n]*(hklm:|hkcu:|hkey_local_machine|hkey_current_user)/i, 'changing the registry'],
+  [/\b(sc(\.exe)?\s+(create|delete|config|failure|sdset)|new-service|set-service)\b/i, 'changing Windows services'],
+  [/\b(schtasks|register-scheduledtask)\b[^\n]*(\/create|\/ru\s+system|runlevel\s+highest)/i, 'changing scheduled tasks or running as System'],
+  [/\b(start-process|runas|sudo|gsudo)\b[^\n]*(\-verb\s+runas|\/runas|runas)/i, 'raising privileges'],
+  [/\b(vssadmin|wmic\s+shadowcopy|wbadmin)\b[^\n]*delete\b/i, 'deleting backups or shadow copies'],
+  [/\b(manage-bde|fsutil|chkdsk\s+[a-z]:\s*\/f|sfc\s+\/scannow|wevtutil\s+cl|clear-eventlog|auditpol|enable-psremoting)\b/i, 'changing disk, boot or security settings'],
+  [/\bnet\s+(user|localgroup)\b[^\n]*(\/add|administrators)/i, 'changing local accounts or administrator groups'],
 ];
 
 /**
@@ -241,6 +251,7 @@ const active = new Set();
 
 /** Why a command is refused, or null when it may go ahead. */
 function blockedReason(command) {
+  if (protectedPaths.commandMentionsProtected(command)) return 'Atlantis does not run commands that touch a protected Windows system area.';
   for (const [pattern, why] of BLOCKED) if (pattern.test(command)) return why;
   return null;
 }
@@ -283,6 +294,7 @@ function isInsideRoots(target, roots, platform = process.platform) {
 
 /** Refuse a trusted root that would grant the whole drive, Windows folders or the whole user profile. */
 function tooBroadRoot(root, platform = process.platform) {
+  if (platform === 'win32' && protectedPaths.protectedReason(String(root))) return true;
   const resolved = path.resolve(root);
   if (path.dirname(resolved) === resolved) return true;
   if (platform !== 'win32') return false;
@@ -322,6 +334,8 @@ function tokenTarget(token, currentDir, platform) {
  */
 function commandPathProblem(command, cwd, folders, platform = process.platform) {
   if (platform !== 'win32') return null;
+  const protectedHit = protectedPaths.commandMentionsProtected(command);
+  if (protectedHit) return 'Atlantis does not run commands that touch a protected Windows system area.';
   const roots = trustedRootsFor(folders, cwd);
   if (!roots.length) return 'Shell commands on Windows need at least one trusted folder.';
   let current = resolveFolder(cwd);
@@ -332,6 +346,8 @@ function commandPathProblem(command, cwd, folders, platform = process.platform) 
     if (SHELL_CD.has(first)) {
       const arg = tokens.slice(1).find((t) => !t.startsWith('-')) || os.homedir();
       const target = tokenTarget(expandHomeToken(arg), current, platform) || path.resolve(current, expandHomeToken(arg));
+      const cdProtected = protectedPaths.protectedReason(String(target));
+      if (cdProtected) return 'Atlantis does not run commands that touch a protected Windows system area.';
       if (!isInsideRoots(target, roots, platform)) return `The command changes folder to ${arg}, which is outside the trusted folders for Windows shell commands.`;
       current = target;
       continue;
@@ -339,6 +355,7 @@ function commandPathProblem(command, cwd, folders, platform = process.platform) 
     for (const token of tokens) {
       if (isUrlOrFlag(token)) continue;
       const target = tokenTarget(token, current, platform);
+      if (target && protectedPaths.protectedReason(String(target))) return 'Atlantis does not run commands that touch a protected Windows system area.';
       if (target && !isInsideRoots(String(target), roots, platform)) {
         return `The command uses ${token}, which is outside the trusted folders for Windows shell commands.`;
       }
@@ -370,7 +387,7 @@ function refusalFor({ command, cwd, enabled, approved, folders }, platform = pro
   if (!approved) return 'The person has not approved this command.';
   if (typeof command !== 'string' || !command.trim() || command.length > 4000) return 'The command is empty or too long.';
   const blocked = blockedReason(command);
-  if (blocked) return `Atlantis does not run commands that do ${blocked}.`;
+  if (blocked) return blocked.startsWith('Atlantis ') ? blocked : `Atlantis does not run commands that do ${blocked}.`;
   if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return 'Choose a folder that exists.';
   if (!folderAllowed(cwd, folders)) return `The folder ${cwd} is outside the folders allowed under Coding rules.`;
   // Connected accounting projects (Aera, Taxora) are never reachable through broad shell access, even with approval.

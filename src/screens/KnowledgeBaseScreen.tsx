@@ -7,6 +7,7 @@ import { usePrivatePickerAuthorization } from './knowledge/usePrivatePickerAutho
 import { ResearchLibrariesSection } from '../components/ResearchLibrariesSection';
 import { describeLibrary, type LibraryStats } from '../services/rag/libraryStats';
 import { IndexStopped, gate, useIndexControl } from '../services/rag/indexControl';
+/* eslint-disable complexity -- One screen renders the header, indexing banners, error cards and document list. */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -17,6 +18,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -28,6 +30,7 @@ import { localUniqueId } from '../utils/uniqueId';
 import { importZipPack } from '../atlasTools/packImport';
 import logger from '../utils/logger';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { createStyles } from './KnowledgeBaseScreen.styles';
 import { useProjectStore } from '../stores';
 import { ragService } from '../services/rag';
@@ -41,6 +44,12 @@ import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
 import { exportProjectDocument } from '../projects/projectDocumentExport';
 import { projectDocRoute } from '../artifacts/projectFiles';
 import { ConnectButton } from '../connect/ConnectButton';
+import { SIZES } from '../design/tokens';
+
+const hitTarget = { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const };
+const localStyles = StyleSheet.create({
+  docOpen: { minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
+});
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'KnowledgeBase'>;
@@ -63,17 +72,20 @@ export const KnowledgeBaseScreen: React.FC = () => {
   const { projectId } = route.params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(1100);
 
   const [kbDocs, setKbDocs] = useState<RagDocument[]>([]);
   const [indexingFile, setIndexingFile] = useState<string | null>(null);
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const control = useIndexControl();
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [readMixedScans, setReadMixedScans] = useState(false);
   const [indexError, setIndexError] = useState<{ fileName: string; message: string; replacement?:RagDocument } | null>(null);
   const isPickingRef = useRef(false);
+  const fileActionBusy = isPicking || !!indexingFile;
 
   const project = useProjectStore((s) => s.getProject(projectId));
   const privateProject=!!project?.pinVerifier;
@@ -83,19 +95,20 @@ export const KnowledgeBaseScreen: React.FC = () => {
   const loadKbDocs = useCallback(async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const docs=await ragService.getDocumentsByProject(projectId);
       const nextStats=await ragService.libraryStats(projectId).catch(() => null);
       if(privateProject&&!protectedVault.isOpen(projectId))return;
       setKbDocs(docs);setStats(nextStats);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to load documents');
+      setLoadError(err?.message || 'Failed to load documents');
     } finally {
       setIsLoading(false);
     }
   }, [projectId,privateProject]);
 
   useEffect(() => {
-    if(locked){setKbDocs([]);setStats(null);setIndexError(null);return;}
+    if(locked){setKbDocs([]);setStats(null);setIndexError(null);setLoadError(null);return;}
     loadKbDocs();
     // Passages whose indexing was cut off are finished quietly, and the list is read again if any were.
     void ragService.resumeIndexing(projectId).then((n) => { if (n > 0) loadKbDocs(); }).catch(() => undefined);
@@ -254,53 +267,58 @@ export const KnowledgeBaseScreen: React.FC = () => {
   };
 
   const renderDoc = ({ item }: { item: RagDocument }) => (
-    <TouchableOpacity
-      style={styles.docRow}
-      onPress={() => { const r = projectDocRoute(projectId, { id: item.id, name: item.name, path: item.path, size: item.size }); (navigation.navigate as any)(r.screen, r.params); }}
-      activeOpacity={0.7}
-    >
-      <View style={styles.docInfo}>
+    <View style={styles.docRow} testID={`kb-doc-${item.id}`}>
+      <TouchableOpacity
+        style={[styles.docInfo, localStyles.docOpen]}
+        onPress={() => { const r = projectDocRoute(projectId, { id: item.id, name: item.name, path: item.path, size: item.size }); (navigation.navigate as any)(r.screen, r.params); }}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${item.name}`}
+        accessibilityHint="Opens this document"
+      >
         <Text style={styles.docName} numberOfLines={1}>{item.name}</Text>
         <Text style={styles.docSize}>{formatFileSize(item.size)}{stats?.documents.find((d) => d.id === item.id) ? ` · ${stats.documents.find((d) => d.id === item.id)!.chunks.toLocaleString('en-US')} passages` : ''}</Text>
         {item.id>0&&<DocRoleLine name={item.name} names={kbDocs.map((d) => d.name)} projectId={projectId} />}
-      </View>
+      </TouchableOpacity>
       {item.id>0&&<OfficialStandardButton name={item.name} />}
       <Switch accessibilityLabel={`Use ${item.name}`}
+        accessibilityState={{ checked: item.enabled === 1, disabled: fileActionBusy }}
+        disabled={fileActionBusy}
         value={item.enabled === 1}
         onValueChange={(val) => handleToggleDocument(item.id, val)}
         trackColor={{ false: colors.border, true: colors.primary }}
       />
-      <TouchableOpacity accessibilityLabel={`Export ${item.name}`} testID={`kb-export-${item.id}`} style={styles.docDelete} onPress={() => { void handleExportDocument(item); }}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Export ${item.name}`} accessibilityState={{ disabled: fileActionBusy }} disabled={fileActionBusy} testID={`kb-export-${item.id}`} style={[styles.docDelete, hitTarget]} onPress={() => { void handleExportDocument(item); }}>
         <Icon name="download" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
-      <TouchableOpacity accessibilityLabel="Replace indexed document" disabled={isPicking} style={styles.docDelete} onPress={()=>handleReplaceDocument(item)}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Replace ${item.name}`} accessibilityState={{ disabled: fileActionBusy }} disabled={fileActionBusy} style={[styles.docDelete, hitTarget]} onPress={()=>handleReplaceDocument(item)}>
         <Icon name="refresh-cw" size={16} color={colors.primary} />
       </TouchableOpacity>
-      <TouchableOpacity accessibilityLabel="Delete" style={styles.docDelete} onPress={() => handleDeleteDocument(item)}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Delete ${item.name}`} accessibilityState={{ disabled: fileActionBusy }} disabled={fileActionBusy} style={[styles.docDelete, hitTarget]} onPress={() => handleDeleteDocument(item)}>
         <Icon name="trash-2" size={16} color={colors.error} />
       </TouchableOpacity>
-    </TouchableOpacity>
+    </View>
   );
 
   if(locked)return <SafeAreaView style={styles.container}><ProjectPinGate projectId={projectId}/></SafeAreaView>;
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={[styles.backButton, hitTarget]}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
             {project?.name || 'Knowledge Base'}
           </Text>
         </View>
-        <TouchableOpacity onPress={() => navigation.navigate('ProjectDocument', { projectId })} style={styles.addButton} accessibilityLabel="Write a shared document">
+        <TouchableOpacity onPress={() => navigation.navigate('ProjectDocument', { projectId })} style={[styles.addButton, hitTarget]} accessibilityRole="button" accessibilityLabel="Write a shared document">
           <Icon name="edit-3" size={20} color={colors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleImportPack} style={styles.addButton} disabled={isPicking || !!indexingFile} accessibilityLabel="Import a .zip pack">
+        <TouchableOpacity onPress={handleImportPack} style={[styles.addButton, hitTarget]} disabled={fileActionBusy} accessibilityRole="button" accessibilityLabel="Import a .zip pack" accessibilityState={{ disabled: fileActionBusy }}>
           <Icon name="package" size={20} color={colors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity accessibilityLabel="Add" onPress={() => setAddOpen(true)} style={styles.addButton} disabled={isPicking || !!indexingFile}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add a document" accessibilityState={{ disabled: fileActionBusy }} onPress={() => setAddOpen(true)} style={[styles.addButton, hitTarget]} disabled={fileActionBusy}>
           {indexingFile ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : (
@@ -318,8 +336,8 @@ export const KnowledgeBaseScreen: React.FC = () => {
         <View style={styles.indexingBanner}>
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={styles.indexingText}>{control.paused ? 'Pause asked: waits at the next page or embedding batch. ' : ''}{/^(Adding|Copying|Unpacking|Reading|Embedding)/.test(indexingFile) ? indexingFile : `Indexing ${indexingFile}…`}</Text>
-          <TouchableOpacity onPress={control.paused ? control.resume : control.pause} accessibilityRole="button" testID="kb-pause"><Text style={{ color: colors.primary }}>{control.paused ? 'Resume' : 'Pause'}</Text></TouchableOpacity>
-          <TouchableOpacity onPress={control.stop} accessibilityRole="button" testID="kb-stop"><Text style={{ color: colors.error }}>Stop</Text></TouchableOpacity>
+          <TouchableOpacity onPress={control.paused ? control.resume : control.pause} accessibilityRole="button" accessibilityLabel={control.paused ? 'Resume indexing' : 'Pause indexing'} testID="kb-pause" style={hitTarget}><Text style={{ color: colors.primary }}>{control.paused ? 'Resume' : 'Pause'}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={control.stop} accessibilityRole="button" accessibilityLabel="Stop indexing" testID="kb-stop" style={hitTarget}><Text style={{ color: colors.error }}>Stop</Text></TouchableOpacity>
         </View>
       )}
 
@@ -338,10 +356,33 @@ export const KnowledgeBaseScreen: React.FC = () => {
             <Text style={styles.errorMessage} numberOfLines={3} testID="kb-index-error-message">{indexError.message}</Text>
           </View>
           <TouchableOpacity
-            style={styles.errorRetry}
+            style={[styles.errorRetry, hitTarget]}
             testID="kb-index-retry"
+            accessibilityRole="button"
+            accessibilityLabel={`Retry ${indexError.fileName}`}
+            accessibilityState={{ disabled: isPicking }}
             onPress={()=>{pickAndIndex(indexError.replacement);}}
             disabled={isPicking}
+          >
+            <Text style={styles.errorRetryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      {loadError && !indexingFile && (
+        <View style={styles.errorCard} testID="kb-load-error-card" accessibilityRole="alert">
+          <Icon name="alert-triangle" size={16} color={colors.error} />
+          <View style={styles.errorTextWrap}>
+            <Text style={styles.errorTitle} numberOfLines={2}>Couldn't load documents</Text>
+            <Text style={styles.errorMessage} numberOfLines={3} testID="kb-load-error-message">{loadError}</Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.errorRetry, hitTarget]}
+            testID="kb-load-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading documents"
+            accessibilityState={{ disabled: isLoading }}
+            onPress={() => { void loadKbDocs(); }}
+            disabled={isLoading}
           >
             <Text style={styles.errorRetryText}>Retry</Text>
           </TouchableOpacity>
@@ -353,16 +394,18 @@ export const KnowledgeBaseScreen: React.FC = () => {
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : kbDocs.length === 0 ? (
-        <View style={styles.centered}>
-          <EmptyState icon="file-text" title="No documents yet" body="Add a PDF, Word or text file, or create a text file in Atlantis. Atlantis reads it on this phone and answers from it." action={{ label: 'Add Document', onPress: () => setAddOpen(true), disabled: isPicking }} testID="kb-empty" />
-        </View>
+        loadError ? null : (
+          <View style={styles.centered}>
+            <EmptyState icon="file-text" title="No documents yet" body="Add a PDF, Word or text file, or create a text file in Atlantis. Atlantis reads it on this phone and answers from it." action={{ label: 'Add Document', onPress: () => setAddOpen(true), disabled: isPicking }} testID="kb-empty" />
+          </View>
+        )
       ) : (
         <FlatList
           data={kbDocs}
           renderItem={renderDoc}
           keyExtractor={(item) => String(item.id)}
           style={styles.list}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, wide.column]}
           showsVerticalScrollIndicator={false}
         />
       )}

@@ -36,6 +36,14 @@ it('shows each template with its own font, and every slide layout changes the pr
   expect(rendered()).toBeTruthy();
 });
 
+it('labels each template and offers export controls on every platform', () => {
+  const view = render(<PresentationScreen />);
+  expect(view.getByLabelText('Minimal template')).toBeTruthy();
+  expect(view.getByLabelText('PowerPoint (.pptx)')).toBeTruthy();
+  expect(view.getByLabelText('PDF (.pdf)')).toBeTruthy();
+  expect(view.queryByText(/available in the Android app/)).toBeNull();
+});
+
 function StyleSheetFlatten(style: any): Record<string, any> {
   return Array.isArray(style) ? Object.assign({}, ...style.map(StyleSheetFlatten)) : style ?? {};
 }

@@ -91,7 +91,10 @@ async function editDocument(args: Record<string, unknown>, path: string, convers
 
 async function createDocument(args: Record<string, unknown>, conversationId?: string): Promise<string> {
   const format = requiredText(args, 'format');
-  if (format === 'pdf') return require('../services/pdf/pdfTool').runWritePdfTool(args);
+  if (format === 'pdf') {
+    const targetPath = typeof args.path === 'string' && args.path.trim() ? await pathForChat(args.path.trim(), conversationId) : undefined;
+    return require('../services/pdf/pdfTool').runWritePdfTool(args, targetPath ? { targetPath } : {});
+  }
   const extensions: Record<string, string> = { word: 'docx', spreadsheet: 'xlsx', presentation: 'pptx' };
   const names: Record<string, string> = { word: 'create_document', spreadsheet: 'create_spreadsheet', presentation: 'create_presentation' };
   const ext = extensions[format];

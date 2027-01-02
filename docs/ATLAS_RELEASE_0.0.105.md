@@ -2,6 +2,120 @@
 
 ## Release notes
 
+- 0.615: Audit pass fixes for project cleanup, backups, date checks, Android sharing, widgets and release tooling.
+
+  ## Project cleanup and backups
+
+  - Deleting a project removes its leads, lead searches, outreach prospects, scheduled lead checks, Business Profile, clients, book pipeline and runs, documents, and widgets placed or pinned in that project. Other projects and Home widgets stay.
+  - Text export and backup omit protected-project business data until the project is unlocked; the sealed protected blob is still backed up.
+  - Backups no longer include device-only shell preferences, Home layout or open widget instances; the backup coverage test now checks every stored key, including `atlantis-*` keys.
+  - Moving a chat out of a protected project keeps the chat's own PIN protection.
+  - Sharing text and a file or picture in the same Android share now keeps both in the share screen and Workflows handoff.
+
+  ## Safer inputs and tools
+
+  - Impossible calendar dates such as 30 February are refused by calendar events, study plans, exam line import, vacation pauses and overnight social plans. Unclear watch times are refused instead of quietly changing to 08:00.
+  - Practice, CRM, business, job, mail and social-calendar tools reject invalid dates and bad input, and business tools refuse locked projects until unlocked.
+  - Approvals are included when screen records are read, and scheduled tasks keep their project context.
+  - The mail list limit is capped instead of accepting unbounded values.
+
+  ## Verification
+
+  - Added and updated unit and integration tests for cleanup, backup coverage, date validation, sharing, project undo and release evidence.
+
+- 0.614: A full drawing mini app in the photo editor, sensors that answer questions with their latest readings, client projects inside a business folder, freer browser agent tools, Windows file tools and a cleaner Studio hub.
+
+  ## Drawing mini app
+
+  - The photo editor now has a blank canvas, brush with colours, paint bucket fill, eraser, layers you can add, select and delete, pictures and emojis you can place, move and resize, undo and redo.
+  - Shape tools draw lines, rectangles, ellipses and triangles with the current colour and brush size. Rectangles, ellipses and triangles can be outlines or filled shapes.
+  - Save to gallery saves the drawing as a new picture. The original photo is never overwritten.
+  - Describe what you drew with the vision model, or send the picture to the loaded vision model with a question and read its answer as words. An image model can still improve the drawing and you can use or save the new picture.
+
+  ## Sensors
+
+  - Ask the model about your sensors. The latest readings and recent history are sent as context without exact coordinates.
+
+  ## Projects
+
+  - Business projects have a New client project action that makes a client sub-project inside the business folder.
+
+  ## Agent mode and Windows
+
+  - Browser agent can press a link or button by its words, fill a field by its label and wait for text or the page to load.
+  - Windows agent can move, copy and make folders inside allowed folders and open installed Start menu apps, always after approval.
+  - Windows window starts at a desktop size.
+
+  ## Cleanup
+
+  - The Studio hub keeps only working local tabs: Artifacts, Spaces and Memory. Empty placeholder tabs were removed.
+
+  ## Full audit fixes
+
+  - Screens use centred wide layouts on tablets and desktops. Pressable controls and form fields have screen-reader labels, and several forms show visible labels.
+  - Presentation export works on Android, iOS, Windows and web, and never overwrites an earlier export.
+  - Windows Agent mode uses the run session in the live tool loop: it checks scope, needs a fresh screen look before actions, stops at risky steps until you agree, and keeps finished effects from replaying.
+  - Screen looks and waits no longer ask for approval each time while screen control is on. Clicks, typing and other actions still ask.
+  - Agent Activity and Approvals empty states offer a next step.
+
+- 0.613: One pass over the shared controls for screen readers, touch and motion, plus small conveniences.
+
+  ## Screen readers and touch
+
+  - The blinking setup dot on Home is a labelled button. A screen reader says "Open Atlantis setup tips".
+  - Alert buttons say what they do and cannot be tapped twice while an alert is saving.
+  - Undo buttons on the undo bar are full buttons with a 48 dp touch area.
+  - Empty and error screens use 48 dp buttons and say when a button is disabled.
+  - A dropdown tells a screen reader that it is open and reads each choice with its hint.
+  - The app tells a screen reader when a bottom sheet is open.
+  - The page title in the top bar is a button for screen readers when a long press has an action. The Chats title says that a long press opens or closes locked chats, and screen readers can run that action on phones and wide windows.
+
+  ## Motion
+
+  - A swipe down on a bottom sheet now runs the same after-close step as Done and the backdrop.
+  - A swipe close and the tab bar icon follow the reduced motion setting.
+
+  ## Startup
+
+  - If startup fails, the app says what to do and offers Try again. Before, it opened with half its state.
+  - Startup runs once per launch. Turning the app lock on or off no longer repeats hardware detection and the update check.
+
+  ## Conveniences
+
+  - Settings search has a Clear button and uses the search key on the keyboard.
+  - Tools library search has a Clear button and uses the search key on the keyboard.
+  - Home and the floating New button follow the shared spacing scale.
+
+  ## Skills
+
+  - Search skills and filter them by All, Installed, Ready, Needs setup or Off.
+  - "Needs setup" lists blocked skills and what each one needs, with a shortcut to fix it.
+  - 15 bundled skill packs are included and checked for complete data.
+
+  ## Chat
+
+  - Each chat has a More button, and right-click opens Rename, Pin, Export, Move to project and Delete.
+  - Team chats open correctly even when the route has no chat ID.
+  - One offline strip now covers the whole app, and queued messages say they send when you choose a model.
+
+  ## Appearance
+
+  - The live preview now follows text size, spacing, shapes, chat layout, colours and effects.
+
+  ## Screen pass
+
+  - All visible screens got a second pass for screen readers, 48 dp touch targets, busy guards and clear error messages.
+  - Moving a chat to and from a project is available from the chat menu.
+  - Model Settings, Home tools, Field Calc, Field Guides, Compass, Statistics, Sync Conflict and the core hubs have clearer states and recovery actions.
+  - Offline device sync shows the last issue with a Try again button, and the last successful sync time beside each paired device.
+  - Settings → Diagnostics can share a redacted diagnostic summary.
+  - Errors with Share details now include the redacted logs, and the crash screen has Share details.
+  - Backup & sync has a Backup status card with last backup, restore test, next automatic backup and Back up now.
+  - Home shows a short What's new card once after an update.
+  - Self-check has a Release check checklist for Android, Windows and Web that copies to a report without changing release evidence.
+  - First steps on Home includes Try a skill.
+  - Moving a protected chat out of a project keeps its own PIN protection.
+
 - 0.612: Fixes and additions after trying 0.611.
 
   ## Round table and teams

@@ -7,14 +7,13 @@
  */
 import { runCheck } from './checks';
 import type {
-  CheckHit, Finding, TeamArtifact, TeamArtifactExport, TeamCheck, TeamDeliverable, TeamMode, TeamTestProvenance,
+  CheckHit, Finding, TeamArtifact, TeamArtifactExport, TeamCheck, TeamDeliverable, TeamTestProvenance,
   TeamTestResult, WorkstreamSummary,
 } from './types';
 
 export interface DeliverableInput {
   teamName: string;
   task: string;
-  mode?: TeamMode;
   draft?: string;
   status: 'clean' | 'open' | 'error';
   findings: Finding[];

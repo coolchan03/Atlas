@@ -177,7 +177,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
           <AgentChip onSelect={(id) => { if (activeConversationId) useChatStore.getState().setConversationAgent(activeConversationId, id); }} colors={colors} styles={{ headerProjectRow: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }, headerSubtitle: { fontSize: FONT_SIZE.body } }} />
         </View>
         {onOpenModels && (
-          <TouchableOpacity onPress={onOpenModels} style={chatRowStyles.modelRow} testID="chat-settings-change-model">
+          <TouchableOpacity onPress={onOpenModels} accessibilityRole="button" accessibilityLabel="Change model" style={chatRowStyles.modelRow} testID="chat-settings-change-model">
             <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Models</Text>
             <Icon name="chevron-right" size={18} color={colors.textMuted} />
           </TouchableOpacity>
@@ -228,6 +228,10 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
           ]}
           onPress={() => setImageSettingsOpen(!imageSettingsOpen)}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Image generation settings"
+          accessibilityState={{ expanded: imageSettingsOpen }}
+          testID="image-settings-toggle"
         >
           <Text style={styles.accordionTitle}>IMAGE GENERATION</Text>
           <Icon
@@ -243,6 +247,10 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
           style={styles.accordionHeader}
           onPress={() => setTextSettingsOpen(!textSettingsOpen)}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Text generation settings"
+          accessibilityState={{ expanded: textSettingsOpen }}
+          testID="text-settings-toggle"
         >
           <Text style={styles.accordionTitle}>TEXT GENERATION</Text>
           <Icon
@@ -273,6 +281,10 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
               style={styles.accordionHeader}
               onPress={() => setTtsSettingsOpen(!ttsSettingsOpen)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Text to speech settings"
+              accessibilityState={{ expanded: ttsSettingsOpen }}
+              testID="tts-settings-toggle"
             >
               <Text style={styles.accordionTitle}>TEXT TO SPEECH</Text>
               <Icon
@@ -287,7 +299,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
           </>
         )}
 
-        <TouchableOpacity style={styles.resetButton} onPress={handleResetDefaults}>
+        <TouchableOpacity style={styles.resetButton} onPress={handleResetDefaults} accessibilityRole="button" accessibilityLabel="Reset chat settings to defaults" testID="chat-settings-reset">
           <Text style={styles.resetButtonText}>Reset to Defaults</Text>
         </TouchableOpacity>
 

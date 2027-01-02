@@ -120,7 +120,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   modelMeta: {
     ...TYPOGRAPHY.meta,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
   modelSize: {
     ...TYPOGRAPHY.body,
@@ -167,7 +167,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   orphanedMeta: {
     ...TYPOGRAPHY.meta,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: SPACING.xxs,
   },
   deleteButton: {
     minWidth: SIZES.touchTarget,

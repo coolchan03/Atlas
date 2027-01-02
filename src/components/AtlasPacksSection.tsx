@@ -98,7 +98,7 @@ export function AtlasPacksSection() {
       <View style={styles.wrap}>
         {TIERS.map((t) => (
           <TouchableOpacity key={t.id} onPress={() => setTier(t.id)} testID={`tier-${t.id}`} accessibilityRole="button" accessibilityState={{ selected: tier === t.id }}
-            style={tier === t.id ? styles.tierOn : styles.tier}>
+            style={tier === t.id ? styles.tierOn : styles.tier} accessibilityLabel={`${t.name} pack`}>
             <Text style={tier === t.id ? styles.link : styles.text}>{t.name}</Text>
           </TouchableOpacity>
         ))}
@@ -110,15 +110,15 @@ export function AtlasPacksSection() {
       {!!missing.length && <Text style={styles.error}>Incomplete published tier: missing subject {missing.join(', ')}.</Text>}
       <View style={styles.wrap}>
         <TouchableOpacity disabled={!!busy || !tierPacks.length || !!missing.length} onPress={addTier} testID="tier-add" accessibilityRole="button"
-          style={busy || !tierPacks.length ? styles.buttonOff : styles.button}>
+          style={busy || !tierPacks.length ? styles.buttonOff : styles.button} accessibilityLabel="Add this tier to this phone">
           <Text style={styles.link}>Add to this phone</Text>
         </TouchableOpacity>
         <TouchableOpacity disabled={!!busy || !tierPacks.length || !!missing.length} onPress={toDrive} testID="tier-save" accessibilityRole="button"
-          style={busy || !tierPacks.length ? styles.buttonOff : styles.button}>
+          style={busy || !tierPacks.length ? styles.buttonOff : styles.button} accessibilityLabel="Save this tier to an SD card or flash drive">
           <Text style={styles.link}>Save to SD card or flash drive</Text>
         </TouchableOpacity>
         <TouchableOpacity disabled={!!busy} onPress={fromDrive} testID="tier-import" accessibilityRole="button"
-          style={busy ? styles.plainButtonOff : styles.plainButton}>
+          style={busy ? styles.plainButtonOff : styles.plainButton} accessibilityLabel="Import a tier from a drive">
           <Text style={styles.text}>Import from a drive</Text>
         </TouchableOpacity>
       </View>
@@ -147,7 +147,7 @@ export function AtlasPacksSection() {
                 <Text style={styles.link}>Added</Text>
               </View>
             ) : (
-              <TouchableOpacity disabled={!!busy} onPress={() => install(p)} style={busy ? styles.smallButtonOff : styles.smallButton}>
+              <TouchableOpacity disabled={!!busy} onPress={() => install(p)} style={busy ? styles.smallButtonOff : styles.smallButton} accessibilityLabel={`${outdated ? "Update" : "Get"} ${p.label} pack`}>
                 <Text style={styles.link}>{outdated ? 'Update' : 'Get'}</Text>
               </TouchableOpacity>
             )}
@@ -159,9 +159,9 @@ export function AtlasPacksSection() {
 }
 
 const makeStyles = (colors: ThemeColors) => {
-  const outlined = { borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 };
-  const plain = { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 };
-  const tier = { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 7 };
+  const outlined = { borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: 'center' as const };
+  const plain = { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: 'center' as const };
+  const tier = { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 7, minHeight: 44, justifyContent: 'center' as const };
   const body = { color: colors.textSecondary, fontSize: FONT_SIZE.compact, lineHeight: 18 };
   return {
     card: { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 12 },

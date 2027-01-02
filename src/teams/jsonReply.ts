@@ -1,4 +1,4 @@
-/** Reads the JSON object from a model reply. Shared by the team loops and the parallel workstreams. */
+/** Reads the JSON object from a model reply. Shared by the team review loop. */
 export class TeamReplyError extends Error {}
 
 export function parseJsonObject(text: string): Record<string, unknown> {

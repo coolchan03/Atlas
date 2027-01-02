@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { ADDONS, Addon, useAddonDownloads, downloadAddon, cancelAddon, deleteAddon, installedAddonPath, newerVersionOf, resolveAddon } from '../atlasTools/addons';
 import { whatToTry } from '../utils/whatToTry';
 import { FONT_SIZE, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const addonStyles = StyleSheet.create({
   card: { borderRadius: 10, padding: 14, marginBottom: SPACING.md },
@@ -17,10 +18,10 @@ const addonStyles = StyleSheet.create({
   bar: { height: 4 },
   barTrack: { borderRadius: 2, marginTop: 6 },
   barFill: { borderRadius: 2 },
-  inlineRow: { flexDirection: 'row', alignItems: 'center' },
+  inlineRow: { flexDirection: 'row', alignItems: 'center', minHeight: SIZES.touchTarget },
   inlineLabel: { marginLeft: 6 },
   pill: { borderWidth: 1 },
-  pillButton: { borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: 6 },
+  pillButton: { borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: 6, minHeight: SIZES.touchTarget, justifyContent: 'center' },
 });
 
 
@@ -73,13 +74,14 @@ export function AddonsSection() {
 
   return (
     <View style={[{ backgroundColor: colors.surface }, addonStyles.card]}>
-      <Text style={[{ color: colors.text }, addonStyles.cardTitle]}>Add-ons to download</Text>
+      <Text accessibilityRole="header" style={[{ color: colors.text }, addonStyles.cardTitle]}>Add-ons to download</Text>
       <Text style={[{ color: colors.textSecondary }, addonStyles.cardNote]}>
         Optional offline encyclopedias. Nothing is downloaded unless you choose it. Stored in this app's folder (deleted if you uninstall the app).
       </Text>
       {ADDONS.map((a) => {
         const p = progress[a.id];
         const busy = p !== undefined;
+        const percent = Math.round((p || 0) * 100);
         return (
           <View key={a.id} style={[addonStyles.row, { borderTopColor: colors.border }]}>
             <View style={addonStyles.rowText}>
@@ -88,30 +90,30 @@ export function AddonsSection() {
               {failed[a.id] && (
                 <View testID={`addon-error-${a.id}`} accessibilityRole="alert">
                   <Text style={[{ color: colors.error }, addonStyles.detail]}>{failed[a.id]}</Text>
-                  <TouchableOpacity onPress={() => { void remove(a); }} disabled={removing === a.id} accessibilityRole="button" testID={`addon-retry-${a.id}`}>
+                  <TouchableOpacity onPress={() => { void remove(a); }} disabled={removing === a.id} accessibilityRole="button" accessibilityLabel={`Retry removing ${a.name}`} accessibilityState={{ disabled: removing === a.id, busy: removing === a.id }} testID={`addon-retry-${a.id}`}>
                     <Text style={[{ color: colors.primary }, addonStyles.detail]}>{removing === a.id ? 'Removing…' : 'Retry removal'}</Text>
                   </TouchableOpacity>
                 </View>
               )}
               {busy && (
-                <View style={[addonStyles.bar, { backgroundColor: colors.border }, addonStyles.barTrack]}>
-                  <View style={[addonStyles.bar, { width: `${Math.round((p || 0) * 100)}%`, backgroundColor: colors.primary }, addonStyles.barFill]} />
+                <View accessibilityRole="progressbar" accessibilityLabel={`Downloading ${a.name}`} accessibilityValue={{ min: 0, max: 100, now: percent }} style={[addonStyles.bar, { backgroundColor: colors.border }, addonStyles.barTrack]}>
+                  <View style={[addonStyles.bar, { width: `${percent}%`, backgroundColor: colors.primary }, addonStyles.barFill]} />
                 </View>
               )}
             </View>
             {busy ? (
-              <TouchableOpacity onPress={() => cancelAddon(a)} style={addonStyles.inlineRow}>
+              <TouchableOpacity onPress={() => cancelAddon(a)} accessibilityRole="button" accessibilityLabel={`Stop downloading ${a.name}`} accessibilityState={{ busy: true }} style={addonStyles.inlineRow} testID={`addon-stop-${a.id}`}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={[{ color: colors.textSecondary }, addonStyles.inlineLabel]}>{Math.round((p || 0) * 100)}% · Stop</Text>
+                <Text style={[{ color: colors.textSecondary }, addonStyles.inlineLabel]}>{percent}% · Stop</Text>
               </TouchableOpacity>
             ) : installed[a.id] ? (
               <View style={addonStyles.inlineRow}>
                 {!!newer[a.id] && (
-                  <TouchableOpacity onPress={() => get(a)} style={[addonStyles.pill, { borderColor: colors.primary }, addonStyles.pillButton]} testID={`addon-update-${a.id}`}>
+                  <TouchableOpacity onPress={() => get(a)} accessibilityRole="button" accessibilityLabel={`Update ${a.name}`} style={[addonStyles.pill, { borderColor: colors.primary }, addonStyles.pillButton]} testID={`addon-update-${a.id}`}>
                     <Text style={{ color: colors.primary }}>Update</Text>
                   </TouchableOpacity>
                 )}
-              <TouchableOpacity disabled={removing === a.id} onPress={() => Alert.alert('Remove add-on?', a.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { void remove(a); } }])}>
+              <TouchableOpacity disabled={removing === a.id} accessibilityRole="button" accessibilityLabel={`Remove ${a.name}`} accessibilityState={{ disabled: removing === a.id, busy: removing === a.id }} onPress={() => Alert.alert('Remove add-on?', a.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { void remove(a); } }])} testID={`addon-remove-${a.id}`}>
                 <View style={addonStyles.inlineRow}>
                   <Icon name="check" size={14} color={colors.primary} />
                   <Text style={[{ color: colors.primary }, addonStyles.inlineLabel]}>{removing === a.id ? 'Removing…' : 'Installed'}</Text>
@@ -119,7 +121,7 @@ export function AddonsSection() {
               </TouchableOpacity>
               </View>
             ) : (
-              <TouchableOpacity onPress={() => get(a)} style={[addonStyles.pill, { borderColor: colors.primary }, addonStyles.pillButton]}>
+              <TouchableOpacity onPress={() => get(a)} accessibilityRole="button" accessibilityLabel={`Download ${a.name}`} style={[addonStyles.pill, { borderColor: colors.primary }, addonStyles.pillButton]} testID={`addon-get-${a.id}`}>
                 <Text style={{ color: colors.primary }}>Get</Text>
               </TouchableOpacity>
             )}

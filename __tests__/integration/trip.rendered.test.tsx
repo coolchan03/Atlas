@@ -70,6 +70,7 @@ it('starts a trip, translates the basic phrases for its language, ticks off pack
   rtl.fireEvent.changeText(view.getByTestId('trip-name'), 'Berlin');
   rtl.fireEvent.press(view.getByTestId('trip-start'));
   expect(useTrips.getState().trips).toHaveLength(2);
+  expect(useTrips.getState().trips.find((t: { name: string }) => t.name === 'Berlin')?.home).toBe('GBP');
   // One tap asks first; the trip is still there until the person says Delete.
   const { Alert } = require('react-native');
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

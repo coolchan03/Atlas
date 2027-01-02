@@ -9,6 +9,7 @@ import { useNavigation } from '@react-navigation/native';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
 import { ErrorState } from './ErrorState';
 import { FONT_SIZE, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const OPACITY_0_5 = 0.5;
 const OPACITY_1 = 1;
@@ -16,11 +17,11 @@ const pinGateStyles = StyleSheet.create({
   gate: { flex: 1, justifyContent: 'center', padding: SPACING.xxl, gap: 18 },
   title: { fontSize: FONT_SIZE.displayLg, fontWeight: '400' },
   pinInput: { padding: SPACING.md, borderRadius: 9, borderWidth: 1 },
-  backButton: { padding: 10 },
+  backButton: { padding: 10, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   centerText: { textAlign: 'center' },
-  primaryButton: { padding: 14, borderRadius: 10 },
+  primaryButton: { padding: 14, minHeight: SIZES.touchTarget, justifyContent: 'center', borderRadius: 10 },
   primaryText: { textAlign: 'center', fontWeight: '400' },
-  secondaryButton: { padding: SPACING.md, borderRadius: 10, borderWidth: 1 },
+  secondaryButton: { padding: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center', borderRadius: 10, borderWidth: 1 },
 });
 
 
@@ -68,15 +69,17 @@ export function ChatPinGate({ conversationId }: { conversationId?: string | null
   };
   return <Modal visible={locked} animationType="fade" onRequestClose={() => navigation.goBack()} transparent={false}>
     <KeyboardSafeView style={[pinGateStyles.gate, { backgroundColor: colors.background }]}>
-      <Text style={[{ color: colors.text }, pinGateStyles.title]}>Locked conversation</Text>
+      <Text style={[{ color: colors.text }, pinGateStyles.title]} accessibilityRole="header">Locked conversation</Text>
       <Text style={{ color: colors.textSecondary }}>Enter this chat's PIN to open it.</Text>
-      <TextInput value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted} style={[{ color: colors.text }, pinGateStyles.pinInput, { borderColor: colors.border }]} />
+      <TextInput value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted} accessibilityLabel="Chat PIN" style={[{ color: colors.text }, pinGateStyles.pinInput, { borderColor: colors.border }]} />
       {!!error && <ErrorState message={String(error)} />}
-      <TouchableOpacity onPress={() => navigation.goBack()} style={pinGateStyles.backButton}><Text style={[{ color: colors.text }, pinGateStyles.centerText]}>Back to chats</Text></TouchableOpacity>
-      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(false)} style={[{ backgroundColor: colors.primary }, pinGateStyles.primaryButton, { opacity: busy ? OPACITY_0_5 : OPACITY_1 }]}>
-        <Text style={[{ color: colors.background }, pinGateStyles.primaryText]}>Unlock this chat</Text>
+      <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to chats" style={pinGateStyles.backButton}><Text style={[{ color: colors.text }, pinGateStyles.centerText]}>Back to chats</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(false)} accessibilityRole="button" accessibilityLabel={busy ? 'Unlocking chat' : 'Unlock this chat'}
+        accessibilityState={{ disabled: busy || pin.length < 4, busy }} style={[{ backgroundColor: colors.primary }, pinGateStyles.primaryButton, { opacity: busy ? OPACITY_0_5 : OPACITY_1 }]}>
+        <Text style={[{ color: colors.background }, pinGateStyles.primaryText]}>{busy ? 'Unlocking…' : 'Unlock this chat'}</Text>
       </TouchableOpacity>
-      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(true)} style={[pinGateStyles.secondaryButton, { borderColor: colors.border }]}>
+      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(true)} accessibilityRole="button" accessibilityLabel="Unlock other chats using the same PIN"
+        accessibilityState={{ disabled: busy || pin.length < 4, busy }} style={[pinGateStyles.secondaryButton, { borderColor: colors.border }]}>
         <Text style={[{ color: colors.text }, pinGateStyles.centerText]}>Unlock other chats using the same PIN</Text>
       </TouchableOpacity>
     </KeyboardSafeView>

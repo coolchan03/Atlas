@@ -108,6 +108,8 @@ describe('the text model test', () => {
 
   it('passes with speeds, memory, abilities and a good verdict, then lets the person switch back', async () => {
     const { view, press, active, useAppStore } = setup({ gpu: true });
+    expect(view.getByRole('header', { name: 'Test model' })).toBeTruthy();
+    expect(view.getByLabelText('Start test').props.accessibilityRole).toBe('button');
     await press('Start test');
     expect(view.getByText(/This model works well on this device/)).toBeTruthy();
     expect(view.getByText(/word-pieces per second/)).toBeTruthy();

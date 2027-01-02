@@ -11,6 +11,10 @@ it('shows which rubric criteria the draft skips', () => {
   const React = require('react');
   const { RubricScreen } = require('../../src/screens/RubricScreen');
   const r = rtl.render(React.createElement(RubricScreen));
+  expect(r.getByRole('header', { name: 'Rubric check' })).toBeTruthy();
+  expect(r.getByLabelText('Back').props.accessibilityRole).toBe('button');
+  expect(r.getByLabelText('Assignment rubric')).toBeTruthy();
+  expect(r.getByLabelText('Your draft')).toBeTruthy();
   rtl.fireEvent.press(r.getByTestId('rubric-run'));
   expect(r.getByText(/No criteria found/)).toBeTruthy();
 

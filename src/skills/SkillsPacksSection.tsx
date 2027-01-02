@@ -1,4 +1,4 @@
-/** Skills screen sections for the 14 bundled packs: installed pack skills and the pack browser. */
+/** Skills screen sections for the 15 bundled packs: installed pack skills and the pack browser. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -12,6 +12,7 @@ import {
   type BundledPackGroup, type BundledPackSummary,
 } from './catalog';
 import { skillsForThisBuild } from './skillsHere';
+import { entryMatches, type SkillFilter } from './skillScreenFilter';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -51,11 +52,12 @@ const installedPackHint = (on: number): string => {
 };
 
 /** Installed skills that came from the bundled packs, shown in the installed area with their pack and source. */
-export function InstalledPackCard({ skills, colors, onAdd, onRemove, SkillRowComponent }: {
+export function InstalledPackCard({ skills, colors, onAdd, onRemove, SkillRowComponent, forceOpen = false }: {
   skills: InstalledSkill[]; colors: Colors; onAdd: (s: ParsedSkill) => void; onRemove: (name: string) => void;
-  SkillRowComponent: SkillRowComponent;
+  SkillRowComponent: SkillRowComponent; forceOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+  const open = forceOpen || userOpen;
   const [limit, setLimit] = useState(25);
   const packSkills = useMemo(
     () => skills
@@ -68,7 +70,7 @@ export function InstalledPackCard({ skills, colors, onAdd, onRemove, SkillRowCom
   const shown = packSkills.slice(0, limit);
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="skill-installed-packs-card">
-      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="skill-installed-packs-toggle">
+      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={() => setUserOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="skill-installed-packs-toggle">
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.text }]}>Bundled pack skills</Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>{installedPackHint(on)}</Text>
@@ -85,53 +87,62 @@ export function InstalledPackCard({ skills, colors, onAdd, onRemove, SkillRowCom
   );
 }
 
-/** Search and add skills from the 14 bundled packs. Pack data loads only when this card is opened. */
-export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onAddMany, onRemove, SkillRowComponent }: {
+/** Search and add skills from the 15 bundled packs. Pack data loads only when this card is opened. */
+export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onAddMany, onRemove, SkillRowComponent, externalQuery = '', globalFilter = 'all', forceOpen = false, onPackMatches }: {
   skills: InstalledSkill[]; colors: Colors; retentionLimit: number;
   onAdd: (s: ParsedSkill) => void; onAddMany: (skills: ParsedSkill[]) => void; onRemove: (name: string) => void;
-  SkillRowComponent: SkillRowComponent;
+  SkillRowComponent: SkillRowComponent; externalQuery?: string; globalFilter?: SkillFilter; forceOpen?: boolean;
+  onPackMatches?: (matches: number | null, key: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+  const open = forceOpen || userOpen;
   const [loaded, setLoaded] = useState(false);
   const [groups, setGroups] = useState<BundledPackGroup[]>([]);
   const [summary, setSummary] = useState<BundledPackSummary | null>(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const activeQuery = externalQuery.trim() ? externalQuery : search;
   const [packId, setPackId] = useState('all');
+  const [reloadKey, setReloadKey] = useState(0);
   const [limit, setLimit] = useState(20);
   const installedByName = useMemo(() => new Map(skills.map((s) => [s.name, s] as const)), [skills]);
 
   useEffect(() => {
     if (!open || loaded) return undefined;
     let alive = true;
+    setError('');
     const timer = setTimeout(() => {
       try {
         const nextGroups = bundledPackGroups().map((group) => ({ ...group, skills: skillsForThisBuild(group.skills) }));
         const nextSummary = { ...bundledPackSummary(), available: nextGroups.reduce((n, group) => n + group.skills.length, 0) };
-        if (alive) { setGroups(nextGroups); setSummary(nextSummary); setLoaded(true); }
+        if (alive) { setGroups(nextGroups); setSummary(nextSummary); setLoaded(true); setError(''); }
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : String(e));
       }
     }, 0);
     return () => { alive = false; clearTimeout(timer); };
-  }, [open, loaded]);
+  }, [open, loaded, reloadKey]);
 
-  useEffect(() => { setLimit(20); }, [search, packId]);
+  useEffect(() => { setLimit(20); }, [activeQuery, packId, globalFilter]);
 
   const selectedGroup = loaded ? groups.find((group) => group.id === packId) : undefined;
   const results = useMemo(() => {
     if (!loaded) return [];
-    const q = search.trim().toLowerCase();
     const out: Array<{ skill: ParsedSkill; pack: BundledPackGroup }> = [];
     for (const group of groups) {
       if (packId !== 'all' && group.id !== packId) continue;
       for (const skill of group.skills) {
-        if (q && !`${skill.name} ${skill.description} ${group.title}`.toLowerCase().includes(q)) continue;
+        if (!entryMatches({ skill, installed: installedByName.get(skill.name), packTitle: group.title }, activeQuery, globalFilter)) continue;
         out.push({ skill, pack: group });
       }
     }
     return out;
-  }, [loaded, groups, packId, search]);
+  }, [loaded, groups, packId, activeQuery, globalFilter, installedByName]);
+
+  const resultsKey = `${externalQuery}\u0000${globalFilter}`;
+  useEffect(() => {
+    onPackMatches?.(loaded ? results.length : null, resultsKey);
+  }, [loaded, results.length, resultsKey, onPackMatches]);
 
   const confirmAddAll = (group: BundledPackGroup) => {
     Alert.alert(
@@ -147,7 +158,7 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
   const shown = results.slice(0, limit);
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="skill-packs-card">
-      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="skill-packs-toggle">
+      <TouchableOpacity style={[styles.row, styles.tapRow]} onPress={() => setUserOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="skill-packs-toggle">
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.text }]}>Bundled packs</Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>{`Search and add skills from ${BUNDLED_PACKS.length} skill packs that come with Atlantis.`}</Text>
@@ -156,16 +167,20 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
       </TouchableOpacity>
       {open ? (
         <View style={styles.form}>
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search bundled packs by skill name or what it does"
-            placeholderTextColor={colors.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={[styles.input, styles.urlInput, { color: colors.text, borderColor: colors.border }]}
-            testID="skill-pack-search"
-          />
+          {!externalQuery.trim() ? (
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search bundled packs by skill name or what it does"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              accessibilityLabel="Search bundled packs"
+              style={[styles.input, styles.urlInput, { color: colors.text, borderColor: colors.border }]}
+              testID="skill-pack-search"
+            />
+          ) : null}
           <View style={styles.chipRow}>
             <Button title="All packs" variant="outline" size="small" active={packId === 'all'} onPress={() => setPackId('all')} testID="skill-pack-filter-all" />
             {BUNDLED_PACKS.map((pack) => {
@@ -177,7 +192,12 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
             })}
           </View>
           {!loaded && !error ? <Text style={[styles.meta, { color: colors.textMuted }]} testID="skill-pack-loading">Loading bundled packs…</Text> : null}
-          {error ? <Text style={[styles.warn, { color: colors.error }]} testID="skill-pack-load-error">{error}</Text> : null}
+          {error ? (
+            <>
+              <Text style={[styles.warn, { color: colors.error }]} testID="skill-pack-load-error">{error}</Text>
+              <Button title="Try again" variant="outline" onPress={() => { setError(''); setReloadKey((value) => value + 1); }} testID="skill-pack-retry" />
+            </>
+          ) : null}
           {loaded && summary ? (
             <>
               <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skill-pack-summary">{summaryText(summary)}</Text>
@@ -191,7 +211,7 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
                 </Text>
               ) : null}
               <Text style={[styles.meta, { color: colors.textMuted }]} testID="skill-pack-count">
-                {results.length ? `Showing ${shown.length} of ${results.length} skill${results.length === 1 ? '' : 's'}.` : 'No bundled pack skill matches your search.'}
+                {results.length ? `Showing ${shown.length} of ${results.length} skill${results.length === 1 ? '' : 's'}.` : (activeQuery.trim() ? 'No bundled pack skill matches your search.' : 'No bundled pack skill matches this filter.')}
               </Text>
               {shown.map(({ skill, pack }) => (
                 <SkillRowComponent key={skill.name} skill={skill} installed={installedByName.get(skill.name)} colors={colors}

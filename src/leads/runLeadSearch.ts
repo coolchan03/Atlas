@@ -47,7 +47,7 @@ export interface LeadSearchResult {
 }
 
 const SOURCE_LABEL: Record<LeadSource, string> = {
-  reddit: 'Reddit', craigslist: 'Craigslist', hackernews: 'Hacker News', remotive: 'Remotive', web: 'Public web',
+  reddit: 'Reddit', craigslist: 'Craigslist', hackernews: 'Hacker News', remotive: 'Remotive', web: 'Public web', minutes: 'Public meeting minutes',
 };
 
 export const leadSourceLabel = (source: LeadSource): string => SOURCE_LABEL[source] ?? 'Public web';
@@ -175,9 +175,13 @@ export function createLeadWatch(input: { query?: string; kind?: LeadKind; area?:
   const area = input.area?.trim() || undefined;
   const tasks = useSchedule.getState().tasks;
   const existing = tasks.find((t) => t.kind === 'leads' && t.enabled && t.prompt === query
-    && (t.lead?.kind ?? 'clients') === kind && (t.lead?.projectId ?? '') === (input.projectId ?? ''));
+    && (t.lead?.kind ?? 'clients') === kind && (t.lead?.projectId ?? '') === (input.projectId ?? '')
+    && (t.lead?.area ?? '') === (area ?? ''));
   const timeText = `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`;
-  if (existing) return `A lead check for "${query}" is already set for ${timeText} every day. Change it in Scheduled tasks.`;
+  if (existing) {
+    const existingTime = `${String(existing.hour).padStart(2, '0')}:${String(existing.minute).padStart(2, '0')}`;
+    return `A lead check for "${query}"${area ? ` in ${area}` : ''} is already set for ${existingTime} every day. Change it in Scheduled tasks.`;
+  }
   const name = `${kind === 'jobs' ? 'Job leads' : 'Client leads'}: ${query}`.slice(0, 60);
   useSchedule.getState().add({
     name, kind: 'leads', prompt: query, repeat: 'daily', hour: clock.hour, minute: clock.minute,

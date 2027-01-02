@@ -59,6 +59,17 @@ function makeCtl({ freshFor = () => null, enabled = () => true } = {}) {
   await assert.rejects(ok.ctl.click(screen.hostRequest({ element: 1 })), /Look at the screen first/);
   await assert.rejects(ok.ctl.type(screen.hostRequest({ text: 'x' })), /Look at the screen first/);
 
+  // Scrolling without a point uses the middle of the active window, not the mouse position.
+  const scrollCtl = makeCtl();
+  await scrollCtl.ctl.look(screen.hostRequest({}));
+  const scrolled = await scrollCtl.ctl.scroll(screen.hostRequest({ direction: 'down', times: 2 }));
+  assert.strictEqual(scrolled.x, 600);
+  assert.strictEqual(scrolled.y, 400);
+  assert.strictEqual(scrollCtl.actions.length, 1);
+  assert.strictEqual(scrollCtl.actions[0].x, 600);
+  assert.strictEqual(scrollCtl.actions[0].y, 400);
+  assert.strictEqual(scrollCtl.actions[0].times, 2);
+
   // Fake/forged renderer fields and missing host mark are refused before any PowerShell runs.
   const raw = makeCtl();
   await assert.rejects(raw.ctl.look({ approved: true }), /host has not approved/);

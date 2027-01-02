@@ -4,8 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { Button } from '../components';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { useAppStore } from '../stores/appStore';
 import { useAgentStore } from '../stores/agentStore';
 import { useProjectStore } from '../stores/projectStore';
@@ -25,7 +27,7 @@ const Choices: React.FC<{ title: string; hint?: string; options: Option[]; value
       {!!hint && <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text>}
       <View style={styles.chips}>
         {options.map((o) => (
-          <TouchableOpacity key={o.id || 'none'} onPress={() => onPick(o.id)} accessibilityRole="radio" accessibilityState={{ selected: value === o.id }} testID={`${testID}-${o.id || 'none'}`}
+          <TouchableOpacity key={o.id || 'none'} onPress={() => onPick(o.id)} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected: value === o.id }} testID={`${testID}-${o.id || 'none'}`}
             style={[styles.chip, { borderColor: value === o.id ? colors.primary : colors.border, backgroundColor: value === o.id ? colors.primary : colors.surface }]}>
             <Text style={{ color: value === o.id ? colors.background : colors.text }}>{o.label}</Text>
           </TouchableOpacity>
@@ -38,6 +40,7 @@ const Choices: React.FC<{ title: string; hint?: string; options: Option[]; value
 /** Call any agent, with any model, from any project folder: the therapist with your therapy folder, Jake, or no agent at all. */
 export const CallSetupScreen: React.FC = () => {
   const { colors } = useTheme();
+  const wide = useWideLayout(920);
   const navigation = useNavigation<any>();
   const agents = useAgentStore((s) => s.agents);
   const projects = useProjectStore((s) => s.projects);
@@ -54,11 +57,10 @@ export const CallSetupScreen: React.FC = () => {
   const call = async () => {
     setBusy(true);
     remember(choice);
-    await startCall((screen, params) => navigation.navigate(screen, params), choice);
-    setBusy(false);
+    try { await startCall((screen, params) => navigation.navigate(screen, params), choice); } finally { setBusy(false); }
   };
   const lastName = last.agentId ? agents.find((a) => a.id === last.agentId)?.name : undefined;
-  const callAgain = async () => { setBusy(true); await startCall((screen, params) => navigation.navigate(screen, params), last); setBusy(false); };
+  const callAgain = async () => { setBusy(true); try { await startCall((screen, params) => navigation.navigate(screen, params), last); } finally { setBusy(false); } };
   const save = () => {
     addShortcut({ title: callTitle(choice.agentId), action: 'call', agentId: choice.agentId, modelId: choice.modelId, projectId: choice.projectId, voiceProfileId: choice.voiceProfileId });
     Alert.alert('Saved on Home', `${callTitle(choice.agentId)} is now a one-tap button on the Home screen.`);
@@ -67,7 +69,7 @@ export const CallSetupScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Call" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, wide.column]}>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>Talk hands-free with any agent. Choose who, which model and which project folder it can use, then call. Your choice is remembered.</Text>
         {Object.keys(last).length > 0 && <Button title={lastName ? `Call ${lastName} again` : 'Call again'} onPress={callAgain} disabled={busy} testID="call-again" />}
         <Choices testID="call-agent" title="Who to call" options={[{ id: '', label: 'No agent' }, ...agents.map((a) => ({ id: a.id, label: a.name }))]} value={choice.agentId ?? ''} onPick={(id) => set({ agentId: id || undefined })} />
@@ -92,5 +94,5 @@ const styles = StyleSheet.create({
   label: { ...TYPOGRAPHY.h3, marginTop: SPACING.sm },
   hint: { ...TYPOGRAPHY.bodySmall },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.xs },
-  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget, justifyContent: 'center' },
 });

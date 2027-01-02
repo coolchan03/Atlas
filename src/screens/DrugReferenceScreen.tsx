@@ -37,7 +37,7 @@ const LabelView: React.FC<{ label: DrugLabel; onBack: () => void }> = ({ label, 
   const [other, setOther] = useState<DrugLabel | null>(null);
   return (
     <View style={styles.block} testID="drug-label">
-      <TouchableOpacity onPress={onBack} style={styles.back} accessibilityRole="button" testID="drug-back">
+      <TouchableOpacity onPress={onBack} style={styles.back} accessibilityRole="button" testID="drug-back" accessibilityLabel={"All results"} >
         <Icon name="arrow-left" size={18} color={colors.primary} />
         <Text style={{ color: colors.primary }}>All results</Text>
       </TouchableOpacity>
@@ -56,7 +56,7 @@ const LabelView: React.FC<{ label: DrugLabel; onBack: () => void }> = ({ label, 
           <Text style={[styles.meta, { color: colors.textSecondary }]}>Pick a saved label to see whether either label names the other.</Text>
           <View style={styles.row}>
             {others.map((x) => (
-              <TouchableOpacity key={x.id} onPress={() => setOther(other?.id === x.id ? null : x)} accessibilityRole="button" testID={`drug-compare-${x.id}`}
+              <TouchableOpacity key={x.id} onPress={() => setOther(other?.id === x.id ? null : x)} accessibilityRole="button" accessibilityLabel={`Compare with ${nameOf(x)}`} testID={`drug-compare-${x.id}`}
                 style={[styles.action, { borderColor: other?.id === x.id ? colors.primary : colors.border }]}>
                 <Text style={{ color: colors.text }}>{nameOf(x)}</Text>
               </TouchableOpacity>
@@ -81,12 +81,18 @@ export const DrugReferenceScreen: React.FC = () => {
   const [open, setOpen] = useState<DrugLabel | null>(null);
 
   const search = async () => {
-    if (!query.trim()) return;
+    if (!query.trim() || busy) return;
     setBusy(true); setNote(''); setOpen(null);
-    const r = await lookupDrug(query);
-    setResults(r.labels);
-    setNote(r.source === 'saved' ? `No connection to the FDA service (${r.reason}). Showing labels saved on this phone.` : r.labels.length ? '' : 'The FDA label data has nothing under that name. Try the generic name or check the spelling.');
-    setBusy(false);
+    try {
+      const r = await lookupDrug(query);
+      setResults(r.labels);
+      setNote(r.source === 'saved' ? `No connection to the FDA service (${r.reason}). Showing labels saved on this phone.` : r.labels.length ? '' : 'The FDA label data has nothing under that name. Try the generic name or check the spelling.');
+    } catch {
+      setResults([]);
+      setNote('Could not look up that medicine. Check your connection, then try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const list = results ?? saved;
@@ -98,10 +104,11 @@ export const DrugReferenceScreen: React.FC = () => {
           The FDA's printed label for a medicine: what it is for, dose, warnings, who must not use it, and interactions. A first lookup needs a connection; every label you open is kept here for later with no signal. This is the manufacturer's text, not medical advice.
         </Text>
         <View style={styles.row}>
-          <TextInput testID="drug-query" value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" autoCapitalize="none"
+          <TextInput testID="drug-query" value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" autoCapitalize="none" autoCorrect={false}
+            accessibilityLabel="Medicine name"
             placeholder="Medicine name, such as ibuprofen" placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-          <TouchableOpacity accessibilityLabel="Search" onPress={search} disabled={busy || !query.trim()} style={[styles.action, { borderColor: colors.primary }]} testID="drug-search" accessibilityRole="button">
+          <TouchableOpacity accessibilityLabel="Search" onPress={search} disabled={busy || !query.trim()} style={[styles.action, { borderColor: colors.primary }, (busy || !query.trim()) && styles.actionDisabled]} testID="drug-search" accessibilityRole="button" accessibilityState={{ disabled: busy || !query.trim(), busy }}>
             {busy ? <ActivityIndicator color={colors.primary} /> : <Icon name="search" size={20} color={colors.primary} />}
           </TouchableOpacity>
         </View>
@@ -112,12 +119,12 @@ export const DrugReferenceScreen: React.FC = () => {
             {!list.length && !results && <Text style={[styles.meta, { color: colors.textSecondary }]}>Nothing saved yet. Search for a medicine above.</Text>}
             {list.map((l) => (
               <View key={l.id} style={[styles.card, styles.listRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <TouchableOpacity style={styles.grow} onPress={() => setOpen(l)} accessibilityRole="button" testID={`drug-open-${l.id}`}>
+                <TouchableOpacity style={styles.grow} onPress={() => setOpen(l)} accessibilityRole="button" accessibilityLabel={`Open details for ${nameOf(l)}`} testID={`drug-open-${l.id}`}>
                   <Text style={[styles.sectionTitle, { color: colors.text }]}>{nameOf(l)}</Text>
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>{subtitle(l)}</Text>
                 </TouchableOpacity>
                 {!results && (
-                  <TouchableOpacity style={ICON_BUTTON} onPress={() => remove(l.id)} accessibilityLabel={`Remove ${nameOf(l)}`} testID={`drug-remove-${l.id}`}>
+                  <TouchableOpacity style={ICON_BUTTON} onPress={() => remove(l.id)} accessibilityRole="button" accessibilityLabel={`Remove ${nameOf(l)}`} testID={`drug-remove-${l.id}`}>
                     <Icon name="trash-2" size={18} color={colors.textMuted} />
                   </TouchableOpacity>
                 )}
@@ -132,11 +139,12 @@ export const DrugReferenceScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { padding: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.md },
+  body: { padding: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.md, width: '100%' as const, maxWidth: 920, alignSelf: 'center' as const },
   block: { gap: SPACING.sm },
   row: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'center' },
   input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: SPACING.md },
-  action: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, alignItems: 'center', justifyContent: 'center' },
+  action: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, alignItems: 'center', justifyContent: 'center', minWidth: 48, minHeight: 48 },
+  actionDisabled: { opacity: 0.5 },
   back: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   title: { ...TYPOGRAPHY.h2 },
   sectionTitle: { ...TYPOGRAPHY.h3 },

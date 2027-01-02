@@ -1,7 +1,7 @@
 /**
  * One catalog for the curated built-in skills and the bundled skill packs.
  *
- * The curated library is small and is always available. The 14 bundled packs hold about 20 MB of JSON, so
+ * The curated library is small and is always available. The 15 bundled packs hold about 20 MB of JSON, so
  * packs.ts is required lazily: a lookup that finds a curated skill, or a chat whose agent only names curated
  * skills, never loads the pack data. Opening the pack browser, searching the agent picker, or resolving an
  * assigned pack skill loads the packs once and keeps the index for the rest of the session.
@@ -235,7 +235,7 @@ export function catalogEntry(name: string): CatalogEntry | undefined {
   return packByCanonical?.get(key) ?? packByCanonical?.get(key.toLowerCase());
 }
 
-/** Every catalog entry: 58 curated skills plus every bundled pack skill (shared names under their qualified id). */
+/** Every catalog entry: 60 curated skills plus every bundled pack skill (shared names under their qualified id). */
 export function allCatalogEntries(): CatalogEntry[] {
   return [...curatedEntries, ...ensurePackCatalog()];
 }
@@ -246,7 +246,7 @@ export function catalogSkills(): ParsedSkill[] {
   return catalogSkillsCache;
 }
 
-/** The 14 bundled packs with every skill they contain. */
+/** The 15 bundled packs with every skill they contain. */
 export function bundledPackGroups(): BundledPackGroup[] {
   ensurePackCatalog();
   return packGroups ?? [];

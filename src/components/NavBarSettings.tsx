@@ -60,7 +60,7 @@ export const NavBarSettings: React.FC = () => {
           onValueChange={v => updateSettings({ navBar: { ...(navBar ?? {}), labels: v } })}
           trackColor={{ false: colors.border, true: colors.primary }} />
       </View>
-      <TouchableOpacity testID="navbar-reset" accessibilityRole="button" onPress={() => updateSettings({ navBar: undefined })} style={styles.reset}>
+      <TouchableOpacity testID="navbar-reset" accessibilityRole="button" onPress={() => updateSettings({ navBar: undefined })} style={styles.reset} accessibilityLabel="Reset navigation bar to default">
         <Text style={styles.resetText}>Reset to the default bar</Text>
       </TouchableOpacity>
     </View>

@@ -38,20 +38,20 @@ export function filterChats(chats: Conversation[], filters: ChatFilters, now: nu
     (filters.projectId === null || chat.projectId === filters.projectId)
     && (filters.agentId === null || (chat.agentId ?? null) === filters.agentId)
     && withinRange(chat, filters.dateRange, now)
-    && (!filters.lockedOnly || !!chat.pinVerifier)
+    && (!filters.lockedOnly || !!chat.pinVerifier || !!chat.protectedBlob)
     && (!filters.withDocuments || chatHasDocuments(chat)));
 }
 
 /** The projects and agents that have at least one chat in `chats`, for the filter chips. Protected projects are never offered. */
 export function filterOptionsFor(
   chats: Conversation[],
-  projects: Array<{ id: string; name: string; pinVerifier?: string }>,
+  projects: Array<{ id: string; name: string; pinVerifier?: string; protectedBlob?: unknown }>,
   agents: Array<{ id: string; name: string }>,
 ): { projects: Array<{ id: string; name: string }>; agents: Array<{ id: string; name: string }> } {
   const projectIds = new Set(chats.map((c) => c.projectId).filter((id): id is string => !!id));
   const agentIds = new Set(chats.map((c) => c.agentId).filter((id): id is string => !!id));
   return {
-    projects: projects.filter((p) => projectIds.has(p.id) && !p.pinVerifier).map((p) => ({ id: p.id, name: p.name })),
+    projects: projects.filter((p) => projectIds.has(p.id) && !p.pinVerifier && !p.protectedBlob).map((p) => ({ id: p.id, name: p.name })),
     agents: agents.filter((a) => agentIds.has(a.id)).map((a) => ({ id: a.id, name: a.name })),
   };
 }
